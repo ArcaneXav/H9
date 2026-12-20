@@ -9,34 +9,37 @@
   const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const colorOf = s => V.COLORS[s.color % V.COLORS.length];
+  const E = V.econ, money = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+  const per = n => '$' + (n % 1 ? n.toFixed(2) : n);
+  const BONUS = { 5: 100, 10: 200, 15: 300, 20: 500 };            // GUESS: extra salary at the reward points
   const RESETS = {                                               // GUESS: two reset modes
-    points: ['Points only', 'Points go back to 0. The tower, its rooms and unspent credits stay.'],
-    tower: ['New tower', 'Points, credits and every room are cleared. Names stay.']
+    points: ['Points only', 'Points go back to 0. The tower, its rooms and everyone’s money stay.'],
+    tower: ['New tower', 'Points, money and every room are cleared. Names stay.']
   };
   const PRAISE = ['What a wonderful place!', 'Best room in the whole tower!', 'I am telling all my friends!', 'Five stars, no question!', 'This is first-class work!'];
 
   const store = { classes: {}, deleted: [], lowFx: false, current: null };
   const dirty = new Set();
-  let atHome = true, selId = null;
+  let atHome = true, selId = null, placing = null;
   const cur = () => (atHome ? null : store.classes[store.current] || null);
   const stu = id => { const c = cur(); return c && c.students.find(s => s.id === id); };
 
   /* ================= data ================= */
   const freshB = () => ({ neon: 0, gold: 0, landmark: 0, crown: 0, stars: 0, vips: 0 });
-  function newStudent(name, color) { return { id: uid(), name: String(name).trim().slice(0, 20), color, points: 0, credits: 0, today: 0, b: freshB() }; }
-  function newClass(code) { return { code, updatedAt: 0, session: 1, sinceReset: 0, day: 0, visitors: 0, settings: { cadence: 0, resetMode: 'points', dayLen: 75 }, students: [], rooms: [] }; }
+  function newStudent(name, color) { return { id: uid(), name: String(name).trim().slice(0, 20), color, points: 0, money: 0, earned: 0, today: 0, b: freshB() }; }
+  function newClass(code) { return { code, updatedAt: 0, session: 1, sinceReset: 0, day: 0, visitors: 0, season: 0, sinceSeason: 0, settings: { cadence: 0, resetMode: 'points', dayLen: 75, seasonLen: 1 }, students: [], rooms: [] }; }
   function normalizeClass(c) {
     if (!c || typeof c !== 'object') return null;
     const code = cleanCode(c.code); if (!code) return null;
     const out = newClass(code), s = c.settings || {};
-    out.updatedAt = Number(c.updatedAt) || 0; out.session = int(c.session, 1, 1, 9999); out.sinceReset = int(c.sinceReset, 0, 0, 99); out.day = int(c.day, 0, 0, 99999); out.visitors = int(c.visitors, 0, 0, 1e9);
-    out.settings = { cadence: int(s.cadence, 0, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points', dayLen: [60, 75, 90].includes(Number(s.dayLen)) ? Number(s.dayLen) : 75 };
+    out.updatedAt = Number(c.updatedAt) || 0; out.session = int(c.session, 1, 1, 9999); out.sinceReset = int(c.sinceReset, 0, 0, 99); out.day = int(c.day, 0, 0, 99999); out.season = int(c.season, 0, 0, 3); out.sinceSeason = int(c.sinceSeason, 0, 0, 9); out.visitors = int(c.visitors, 0, 0, 1e9);
+    out.settings = { cadence: int(s.cadence, 0, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points', dayLen: [60, 75, 90].includes(Number(s.dayLen)) ? Number(s.dayLen) : 75, seasonLen: int(s.seasonLen, 1, 1, 2) };
     const ids = {};
     for (const h of (Array.isArray(c.students) ? c.students : []).slice(0, MAX_STUDENTS)) {
       if (!h || !String(h.name || '').trim()) continue;
       const n = newStudent(h.name, int(h.color, out.students.length, 0, 99)), b = h.b || {};
       n.id = String(h.id || n.id).slice(0, 16); if (ids[n.id]) n.id = uid(); ids[n.id] = 1;
-      n.points = int(h.points, 0, 0, 999); n.credits = int(h.credits, 0, 0, 999); n.today = int(h.today, 0, 0, 999);
+      n.points = int(h.points, 0, 0, 999); n.money = h.money === undefined ? int(h.credits, 0, 0, 999) * 100 : int(h.money, 0, -1e7, 1e9); n.earned = int(h.earned, 0, -1e9, 1e9); n.today = int(h.today, 0, 0, 999);
       for (const k in n.b) n.b[k] = int(b[k], 0, 0, 99);
       out.students.push(n);
     }
@@ -44,7 +47,7 @@
     for (const r of (Array.isArray(c.rooms) ? c.rooms : []).slice(0, 600)) {
       if (!r || !V.ALL[r.type] || !ids[r.owner]) continue;
       const f = int(r.floor, 0, 1, 200), sl = int(r.slot, -1, 0, V.SLOTS - 1); if (!f || sl < 0 || used[f + ':' + sl]) continue; used[f + ':' + sl] = 1;
-      out.rooms.push({ id: String(r.id || uid()).slice(0, 16), owner: r.owner, type: r.type, level: int(r.level, 1, 1, 3), floor: f, slot: sl, visits: int(r.visits, 0, 0, 1e9) });
+      out.rooms.push({ id: String(r.id || uid()).slice(0, 16), owner: r.owner, type: r.type, level: int(r.level, 1, 1, 3), minors: int(r.minors, 0, 0, 2), floor: f, slot: sl, visits: int(r.visits, 0, 0, 1e9), spent: int(r.spent, V.ALL[r.type].cost, 0, 1e7), last: int(r.last, 0, -1e7, 1e7) });
     }
     return out;
   }
@@ -65,60 +68,62 @@
   const ownedLandmarks = (c, s) => c.rooms.filter(r => r.owner === s.id && V.LANDMARKS[r.type]).length;
   const landmarkTokens = (c, s) => Math.max(0, s.b.landmark - ownedLandmarks(c, s));
   function award(s) {
-    s.points++; s.credits++; s.today++;
-    const p = s.points, c = cur();
-    if (p === 5) { s.credits++; s.b.neon++; toast(s.name + ' reached 5 points: a bonus credit and a neon sign!'); }   // GUESS: 5 point reward
-    else if (p === 10) { s.b.gold++; s.b.vips++; showVip(s, 1, 'A VIP visits ' + s.name + '’s best room. It becomes a gold room!'); }
-    else if (p === 15) { s.b.landmark++; showVip(s, 0, 'EXTREMELY RARE: a landmark room is unlocked. Press Build to choose it.', 'LANDMARK UNLOCKED'); }   // GUESS: 15 point reward
-    else if (p === 20) { s.b.crown++; s.b.vips += 2; showVip(s, 3, 'ULTRA RARE: 3 VIP compliments in total, and a crown on the roof!'); }
+    s.points++; s.today++;
+    const p = s.points; s.money += E.SAL + (BONUS[p] || 0);
+    if (p === 5) { s.b.neon++; toast(s.name + ' reached 5 points: ' + money(BONUS[5]) + ' bonus and a neon sign!'); }   // GUESS: 5 point reward
+    else if (p === 10) { s.b.gold++; s.b.vips++; showVip(s, 1, 'A VIP visits ' + s.name + '’s best room. It becomes a gold room, with a ' + money(BONUS[10]) + ' bonus!'); }
+    else if (p === 15) { s.b.landmark++; showVip(s, 0, 'EXTREMELY RARE: a free landmark room and a ' + money(BONUS[15]) + ' bonus. Press Build to choose it.', 'LANDMARK UNLOCKED'); }   // GUESS: 15 point reward
+    else if (p === 20) { s.b.crown++; s.b.vips += 2; showVip(s, 3, 'ULTRA RARE: 3 VIP compliments in total, a crown on the roof and a ' + money(BONUS[20]) + ' bonus!'); }
     else if (p > 20 && p % 5 === 0) { s.b.stars++; toast(s.name + ' put a star on the roof!'); }
-    else if (!c.rooms.some(r => r.owner === s.id) && s.credits === 1) toast(s.name + ' can build a first room. Press Build.');
     save(); render();
   }
   function unaward(s) {
     if (s.points <= 0) return;
     const p = s.points, dec = k => { s.b[k] = Math.max(0, s.b[k] - 1); };
-    if (p === 5) { s.credits--; dec('neon'); } else if (p === 10) { dec('gold'); dec('vips'); } else if (p === 15) dec('landmark');
+    if (p === 5) dec('neon'); else if (p === 10) { dec('gold'); dec('vips'); } else if (p === 15) dec('landmark');
     else if (p === 20) { dec('crown'); dec('vips'); dec('vips'); } else if (p > 20 && p % 5 === 0) dec('stars');
-    s.points--; s.credits = Math.max(0, s.credits - 1); s.today = Math.max(0, s.today - 1);
+    s.money -= E.SAL + (BONUS[p] || 0); s.points--; s.today = Math.max(0, s.today - 1);
     save(); render();
   }
-  function build(s, type) {
-    const c = cur(), lm = !!V.LANDMARKS[type];
-    if (lm ? landmarkTokens(c, s) < 1 : s.credits < 1) return null;
-    const n = V.nextSlot(), r = { id: uid(), owner: s.id, type, level: lm ? 3 : 1, floor: n.floor, slot: n.slot, visits: 0 };
-    if (!lm) s.credits--;
+  function canPlace(f, sl) { const c = cur(); return !!c && f >= 1 && f <= V.placeTop() && sl >= 0 && sl < V.SLOTS && !c.rooms.some(r => r.floor === f && r.slot === sl); }
+  function build(s, type, floor, slot) {
+    const c = cur(), T = V.ALL[type], lm = !!V.LANDMARKS[type];
+    if (!T || !canPlace(floor, slot) || (lm ? landmarkTokens(c, s) < 1 : s.money < T.cost)) return null;
+    const r = { id: uid(), owner: s.id, type, level: lm ? 3 : 1, minors: 0, floor, slot, visits: 0, spent: lm ? 0 : T.cost, last: 0 };
+    if (!lm) s.money -= T.cost;
     c.rooms.push(r); c.builtToday = (c.builtToday || 0) + 1; save(); return r;
   }
-  function upgrade(r) {
-    const s = stu(r.owner); if (!s || s.credits < 1 || r.level >= 3 || V.LANDMARKS[r.type]) return false;
-    s.credits--; r.level++; save(); return true;
+  function upgrade(r, kind) {
+    const s = stu(r.owner); if (!s || V.LANDMARKS[r.type]) return false;
+    if (kind === 'minor') { const k = E.minorCost(r); if (r.minors >= 2 || s.money < k) return false; s.money -= k; r.spent += k; r.minors++; }
+    else { const k = E.majorCost(r); if (r.level >= 3 || s.money < k) return false; s.money -= k; r.spent += k; r.level++; r.minors = 0; }
+    const c = cur(); c.builtToday = (c.builtToday || 0) + 1; save(); return true;
   }
   function removeRoom(r) {
     const c = cur(), s = stu(r.owner);
-    c.rooms = c.rooms.filter(x => x !== r); if (s && !V.LANDMARKS[r.type]) s.credits += r.level;      // credits come back
+    c.rooms = c.rooms.filter(x => x !== r); if (s) s.money += Math.round((r.spent || 0) / 2);       // half the money comes back
     save();
   }
   function doReset(c, mode) {
-    for (const s of c.students) { s.points = 0; s.today = 0; if (mode === 'tower') { s.credits = 0; s.b = freshB(); } }
-    if (mode === 'tower') { c.rooms = []; c.day = 0; c.visitors = 0; }
+    for (const s of c.students) { s.points = 0; s.today = 0; if (mode === 'tower') { s.money = 0; s.earned = 0; s.b = freshB(); } }
+    if (mode === 'tower') { c.rooms = []; c.day = 0; c.visitors = 0; c.season = 0; c.sinceSeason = 0; }
     c.sinceReset = 0;
   }
   function endSession() {
     const c = cur(), sum = { code: c.code, session: c.session, rows: c.students.map(s => ({ name: s.name, color: colorOf(s), today: s.today, points: s.points })).sort((a, b) => b.today - a.today), built: c.builtToday || 0, rooms: c.rooms.length, reset: null };
-    c.session++; c.sinceReset++; c.builtToday = 0; for (const s of c.students) s.today = 0;
+    c.session++; c.sinceReset++; c.builtToday = 0; c.sinceSeason++; if (c.sinceSeason >= c.settings.seasonLen) { c.sinceSeason = 0; c.season = (c.season + 1) % 4; sum.season = c.season; } for (const s of c.students) s.today = 0;
     if (c.settings.cadence && c.sinceReset >= c.settings.cadence) { doReset(c, c.settings.resetMode); sum.reset = c.settings.resetMode; }
     save(); return sum;
   }
   function applyDay(res) {
     const c = cur(); if (!c) return null;
-    c.day++; c.visitors += res.total;
+    const season = c.season; c.day++; c.visitors += res.total;
     const per = {}, rows = [];
-    for (const r of c.rooms) { const n = res.visits[r.id] || 0; r.visits += n; per[r.owner] = (per[r.owner] || 0) + n; if (n) rows.push({ r, n }); }
-    rows.sort((a, b) => b.n - a.n); save();
-    return { day: c.day, total: res.total, top: rows.slice(0, 3), per };
+    for (const r of c.rooms) { const n = res.visits[r.id] || 0, net = Math.round((res.income[r.id] || 0) - E.upkeepOf(r)); r.visits += n; r.last = net; per[r.owner] = (per[r.owner] || 0) + net; rows.push({ r, n, net }); }
+    for (const s of c.students) { const v = per[s.id] || 0; s.money += v; s.earned += v; }
+    rows.sort((a, b) => b.net - a.net); save();
+    return { day: c.day, season, total: res.total, top: rows.slice(0, 3), worst: rows.length > 4 ? rows[rows.length - 1] : null, per };
   }
-
   /* ================= effects ================= */
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; const box = $('#toasts'); while (box.children.length >= 3) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3200); }
   function sparkles(n) { let h = ''; for (let i = 0; i < n; i++) h += `<span class="spark" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.6).toFixed(2)}s">✦</span>`; return h; }
@@ -137,27 +142,32 @@
   function render() {
     const c = cur();
     document.body.classList.toggle('home', !c); document.body.classList.toggle('lowfx', store.lowFx);
-    $('#sessionInfo').textContent = c ? `${c.code} · class ${c.session} · day ${c.day}` : '';
+    $('#sessionInfo').textContent = c ? `${c.code} · class ${c.session} · day ${c.day + 1} · ${E.SEASONS[c.season]}` : '';
     $('#playBtn').disabled = V.running();
     if (c && selId && !stu(selId)) selId = null;
-    V.setClass(c); V.select(selId);
+    if (placing && (!c || !stu(placing.sid) || V.running())) placing = null;
+    V.setClass(c); V.select(selId); V.setPlacing(!!placing);
+    const se = $('#season'); se.hidden = !c; if (c) { se.textContent = ['🌸', '☀️', '🍂', '❄️'][c.season] + ' ' + E.SEASONS[c.season]; se.className = 'sn' + c.season; }
     renderSide();
-    $('#hint').textContent = !c ? '' : V.running() ? '' : c.rooms.length ? 'Click a room to upgrade it.' + (V.canScroll() ? ' Scroll the mouse wheel to see higher floors.' : '') : 'Give a point with +1, then press Build.';
+    const hint = $('#hint'), ps = placing && stu(placing.sid);
+    hint.classList.toggle('act', !!ps);
+    if (ps) hint.innerHTML = `Click a green space for <b style="color:${colorOf(ps)}">${esc(ps.name)}</b>’s ${esc(V.ALL[placing.type].name)}. <button class="btn sm" data-act="cancelPlace">Cancel</button>`;
+    else hint.textContent = !c ? '' : V.running() ? '' : c.rooms.length ? 'Click a room to see it or upgrade it.' + (V.canScroll() ? ' Scroll the mouse wheel to see higher floors.' : '') : 'Give a point with +1, then press Build.';
   }
   function renderSide() {
     const c = cur(), el = $('#side'); if (!c) { el.innerHTML = ''; return; }
     if (!c.students.length) { el.innerHTML = '<div class="empty">No students yet.<br><br><button class="btn primary" data-act="roster">Open the roster</button></div>'; return; }
+    const lead = c.students.reduce((a, s) => (s.earned > 0 && (!a || s.earned > a.earned) ? s : a), null);
     el.innerHTML = `<div class="sidehead"><span>${c.students.length} students · ${c.rooms.length} rooms</span><span class="grow"></span><span>points</span></div>` + c.students.map(s => {
-      const lm = landmarkTokens(c, s), can = s.credits > 0 || lm > 0, next = s.points < 20 ? (Math.floor(s.points / 5) + 1) * 5 : 0;
+      const lm = landmarkTokens(c, s), can = s.money >= 300 || lm > 0 || (s.money >= 100 && c.rooms.some(r => r.owner === s.id && !V.LANDMARKS[r.type] && r.minors < 2));
       return `<div class="srow ${s.id === selId ? 'sel' : ''}" style="--sc:${colorOf(s)}" data-act="select" data-id="${s.id}">
-        <div class="nm"><b>${esc(s.name)}</b><small>🔨 ${s.credits} credit${s.credits === 1 ? '' : 's'}${lm ? ' · ★ landmark' : ''}${next ? ' · next: ' + next : ''}</small></div>
+        <div class="nm"><b>${s === lead ? '👑 ' : ''}${esc(s.name)}</b><small><span class="cash ${s.money < 0 ? 'neg' : ''}">${money(s.money)}</span>${lm ? ' · ★ landmark' : ''} · earned ${money(s.earned)}</small></div>
         <button class="btn bld ${can ? 'ready' : ''}" data-act="build" data-id="${s.id}" title="Build or upgrade a room">Build</button>
         <span class="pts">${s.points}</span>
-        <button class="btn plus" data-act="award" data-id="${s.id}" title="Give 1 point">+1</button>
+        <button class="btn plus" data-act="award" data-id="${s.id}" title="Give 1 point (${money(E.SAL)} salary)">+1</button>
         <button class="btn minus" data-act="unaward" data-id="${s.id}" title="Take 1 point back">−</button></div>`;
     }).join('');
   }
-
   /* ================= dialogs ================= */
   function modal(html, cls) { $('#modalRoot').innerHTML = `<div class="veil" data-act="veil"><div class="modal ${cls || ''}" role="dialog">${html}</div></div>`; return $('#modalRoot .modal'); }
   function closeModal() { $('#modalRoot').innerHTML = ''; }
@@ -193,7 +203,7 @@
   function openRoster() {
     const c = cur(); if (!c) return openClasses();
     const rows = c.students.map(s => `<div class="lrow" style="--sc:${colorOf(s)}"><span class="dot"></span><input class="in grow" data-rename="${s.id}" maxlength="20" value="${esc(s.name)}">
-      <span class="dim">${s.points} pts</span><button class="btn sm danger" data-act="delStudent" data-id="${s.id}">Remove</button></div>`).join('') || '<p class="dim">No students yet.</p>';
+      <span class="dim">${s.points} pts · ${money(s.money)}</span><button class="btn sm danger" data-act="delStudent" data-id="${s.id}">Remove</button></div>`).join('') || '<p class="dim">No students yet.</p>';
     const full = c.students.length >= MAX_STUDENTS;
     modal(`<h2>Roster for ${esc(c.code)} <span class="dim">${c.students.length} / ${MAX_STUDENTS}</span></h2><div class="list">${rows}</div>
       <h3>Add names</h3><p class="dim" style="margin:0">One name per line. You can paste a whole list.</p>
@@ -211,49 +221,62 @@
     return added;
   }
   function typeCard(type, s, lm) {
-    const T = V.ALL[type];
-    return `<button class="tcard ${lm ? 'lm' : ''}" data-act="buildGo" data-id="${s.id}" data-type="${type}"><img alt="" src="${V.preview(type, lm ? 3 : 1, { owner: s.name, color: colorOf(s) })}">${esc(T.name)}${lm ? ' · free' : ''}</button>`;
+    const T = V.ALL[type], ok = lm || s.money >= T.cost, best = T.seas.indexOf(Math.max(...T.seas));
+    return `<button class="tcard ${lm ? 'lm' : ''}" data-act="buildGo" data-id="${s.id}" data-type="${type}" ${ok ? '' : 'disabled'}><img alt="" src="${V.preview(type, lm ? 3 : 1, { owner: s.name, color: colorOf(s) })}">${esc(T.name)} <b class="gold">${lm ? 'free' : money(T.cost)}</b>
+      <small>${per(T.price)} per visitor${T.upkeep ? ' · costs ' + money(T.upkeep) + ' a day' : ''}<br>best in ${E.SEASONS[best].toLowerCase()}${T.noise > 0 ? ' · noisy' : T.noise < 0 ? ' · needs quiet' : ''}</small></button>`;
+  }
+  function upButtons(r, s, from) {
+    if (V.LANDMARKS[r.type]) return '';
+    const U = E.UPG[r.type], mc = E.minorCost(r), jc = E.majorCost(r);
+    return (r.minors < 2 ? `<button class="btn sm ${s.money >= mc ? 'primary' : ''}" data-act="upgrade" data-kind="minor" data-rid="${r.id}" data-from="${from}" ${s.money >= mc ? '' : 'disabled'} title="Minor update: a few more visitors, a little more money per visitor">Minor: ${U.minor[r.minors]} · ${money(mc)}</button>` : '') +
+      (r.level < 3 ? `<button class="btn sm ${s.money >= jc ? 'primary' : ''}" data-act="upgrade" data-kind="major" data-rid="${r.id}" data-from="${from}" ${s.money >= jc ? '' : 'disabled'} title="Major update: new look, many more visitors, but it costs more to run each day">Major: ${U.major[r.level - 1]} · ${money(jc)}</button>` : '<span class="gold">★★★ top level</span>');
   }
   function openBuild(id) {
     const c = cur(), s = stu(id); if (!s) return;
     if (V.running()) return toast('Wait for the day to end before building.');
     const lm = landmarkTokens(c, s), mine = c.rooms.filter(r => r.owner === s.id);
-    const mineHtml = mine.map(r => `<div class="lrow"><div class="grow"><b>${esc(V.ALL[r.type].name)}</b> <span class="dim">floor ${r.floor} · ${V.LANDMARKS[r.type] ? 'landmark' : 'level ' + r.level} · ${r.visits} visitors</span></div>
-      ${V.LANDMARKS[r.type] ? '' : r.level >= 3 ? '<span class="gold">★★★ top level</span>' : `<button class="btn sm ${s.credits ? 'primary' : ''}" data-act="upgrade" data-rid="${r.id}" data-from="build" ${s.credits ? '' : 'disabled'}>Upgrade to level ${r.level + 1}</button>`}</div>`).join('');
-    modal(`<h2><span style="color:${colorOf(s)}">${esc(s.name)}</span> builds <span class="dim">🔨 ${s.credits} credit${s.credits === 1 ? '' : 's'}</span></h2>
+    const mineHtml = mine.map(r => `<div class="lrow wrap"><div class="grow"><b>${esc(V.ALL[r.type].name)}</b> <span class="dim">floor ${r.floor} · ${V.LANDMARKS[r.type] ? 'landmark' : 'level ' + r.level} · last day ${money(r.last)}</span></div>${upButtons(r, s, 'build')}</div>`).join('');
+    modal(`<h2><span style="color:${colorOf(s)}">${esc(s.name)}</span> builds <span class="gold">${money(s.money)}</span></h2>
       ${lm ? `<h3 class="gold">★ Landmark unlocked (free, choose one)</h3><div class="grid">${Object.keys(V.LANDMARKS).map(t => typeCard(t, s, true)).join('')}</div>` : ''}
-      ${mine.length ? `<h3>Upgrade a room (1 credit)</h3><div class="list" style="max-height:22vh">${mineHtml}</div>` : ''}
-      <h3>New room (1 credit)</h3>${s.credits ? `<div class="grid five">${Object.keys(V.TYPES).map(t => typeCard(t, s, false)).join('')}</div>` : '<p class="dim">No credits left. Each point gives 1 credit.</p>'}
-      <div class="row end"><button class="btn" data-act="close">Close</button></div>`);
+      ${mine.length ? `<h3>Update a room</h3><div class="list" style="max-height:20vh">${mineHtml}</div>` : ''}
+      <h3>New room: choose it, then click where it goes</h3><div class="grid five">${Object.keys(V.TYPES).sort((a, b) => V.ALL[a].cost - V.ALL[b].cost).map(t => typeCard(t, s, false)).join('')}</div>
+      <p class="dim tip">Tips: noisy rooms (arcade, cinema, gym) beside or above a quiet room (hotel, office, bookshop) cost it visitors. Shops and cafes do best on floors 1 and 2. Hotels and restaurants like high floors. Cafes and restaurants like an office or hotel next door. Season now: <b>${E.SEASONS[c.season]}</b>, then <b>${E.SEASONS[(c.season + 1) % 4]}</b>.</p>
+      <div class="row end"><button class="btn" data-act="close">Close</button></div>`, 'wide');
   }
   function openRoom(r) {
-    const s = stu(r.owner), T = V.ALL[r.type], lm = !!V.LANDMARKS[r.type];
+    const c = cur(), s = stu(r.owner), T = V.ALL[r.type], lm = !!V.LANDMARKS[r.type], ap = E.appeal(r, c.season, c.rooms);
     modal(`<h2>${esc(T.name)} <span class="dim">floor ${r.floor}</span></h2><img class="rprev" alt="" src="${V.preview(r.type, r.level, V.roomOpts(r))}">
-      <p>Owner: <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : '?'}</b> · ${lm ? 'landmark' : 'level ' + r.level + ' of 3'} · ${r.visits} visitors so far${s ? ' · 🔨 ' + s.credits + ' credits' : ''}</p>
-      <div class="row end"><button class="btn danger sm" data-act="removeRoom" data-rid="${r.id}">Remove room</button><span class="grow"></span>
-      ${lm || r.level >= 3 ? '' : `<button class="btn primary" data-act="upgrade" data-rid="${r.id}" ${s && s.credits ? '' : 'disabled'}>Upgrade to level ${r.level + 1} (1 credit)</button>`}<button class="btn" data-act="close">Close</button></div>`, 'narrow');
+      <p>Owner: <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : '?'}</b>${s ? ' (' + money(s.money) + ')' : ''} · ${lm ? 'landmark' : 'level ' + r.level + ' of 3, ' + r.minors + ' minor update' + (r.minors === 1 ? '' : 's')}</p>
+      <p>${per(E.priceOf(r))} per visitor · costs ${money(E.upkeepOf(r))} a day · last day <b class="${r.last < 0 ? 'warn' : 'gold'}">${money(r.last)}</b> · ${r.visits} visitors so far</p>
+      ${ap.notes.length ? '<p class="dim">Visitors this season: ' + ap.notes.map(esc).join(', ') + '</p>' : ''}
+      <div class="row wrap">${s ? upButtons(r, s, 'room') : ''}</div>
+      <div class="row end"><button class="btn danger sm" data-act="removeRoom" data-rid="${r.id}">Remove room</button><span class="grow"></span><button class="btn" data-act="close">Close</button></div>`, 'narrow');
   }
   function openStandings() {
     const c = cur(); if (!c) return;
-    const rows = c.students.map(s => ({ s, rooms: c.rooms.filter(r => r.owner === s.id), })).map(o => Object.assign(o, { vis: o.rooms.reduce((a, r) => a + r.visits, 0) })).sort((a, b) => b.s.points - a.s.points || b.vis - a.vis);
-    modal(`<h2>Standings · ${esc(c.code)}</h2><table class="st"><tr><th></th><th>Student</th><th>Points</th><th>Rooms</th><th>Visitors</th><th>VIP</th></tr>
-      ${rows.map((o, i) => `<tr style="--sc:${colorOf(o.s)}"><td>${i + 1}</td><td><span class="dot" style="display:inline-block;vertical-align:middle"></span> <b>${esc(o.s.name)}</b></td><td class="gold"><b>${o.s.points}</b></td><td>${o.rooms.length}</td><td>${o.vis}</td><td>${'★'.repeat(Math.min(6, o.s.b.vips))}</td></tr>`).join('')}</table>
+    const rows = c.students.map(s => ({ s, rooms: c.rooms.filter(r => r.owner === s.id).length })).sort((a, b) => b.s.earned - a.s.earned || b.s.points - a.s.points);
+    modal(`<h2>Standings · ${esc(c.code)}</h2><table class="st"><tr><th></th><th>Student</th><th>Earned from visitors</th><th>Cash now</th><th>Points</th><th>Rooms</th><th>VIP</th></tr>
+      ${rows.map((o, i) => `<tr style="--sc:${colorOf(o.s)}"><td>${i + 1}</td><td><span class="dot" style="display:inline-block;vertical-align:middle"></span> <b>${esc(o.s.name)}</b></td><td class="gold"><b>${money(o.s.earned)}</b></td><td>${money(o.s.money)}</td><td>${o.s.points}</td><td>${o.rooms}</td><td>${'★'.repeat(Math.min(6, o.s.b.vips))}</td></tr>`).join('')}</table>
       <p class="dim">Tower: ${c.rooms.length} rooms on ${c.rooms.reduce((m, r) => Math.max(m, r.floor), 0)} floors · ${c.visitors} visitors in ${c.day} day${c.day === 1 ? '' : 's'}.</p>
       <div class="row end"><button class="btn primary" data-act="close">Close</button></div>`);
   }
   function showDayReport(rep) {
     const c = cur(); if (!c || !rep) return;
-    const max = Math.max(1, ...c.students.map(s => rep.per[s.id] || 0));
-    modal(`<h2>Day ${rep.day} report</h2><p class="big"><span class="gold">${rep.total}</span> visitors today</p>
-      ${rep.top.length ? '<h3>Busiest rooms</h3>' + rep.top.map((t, i) => { const s = stu(t.r.owner); return `<div class="lrow"><b>${i + 1}.</b><div class="grow"><b>${esc(V.ALL[t.r.type].name)}</b> <span class="dim">floor ${t.r.floor}</span> · <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : ''}</b></div><b>${t.n} visitors</b></div>`; }).join('') : '<p class="dim">Nobody came. Build some rooms first.</p>'}
-      <h3>Visitors by student</h3>${c.students.map(s => `<div class="row tight" style="--sc:${colorOf(s)};margin-top:4px"><span style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span><div class="grow"><div class="bar" style="width:${Math.round((rep.per[s.id] || 0) / max * 100)}%"></div></div><b style="width:34px;text-align:right">${rep.per[s.id] || 0}</b></div>`).join('')}
+    const max = Math.max(1, ...c.students.map(s => Math.abs(rep.per[s.id] || 0))), nx = (c.season + 1) % 4, left = c.settings.seasonLen - c.sinceSeason;
+    const busy = Object.keys(V.ALL).filter(t => V.ALL[t].seas[nx] >= 1.3).map(t => V.ALL[t].name), slow = Object.keys(V.ALL).filter(t => V.ALL[t].seas[nx] <= 0.9).map(t => V.ALL[t].name);
+    const line = (t, i) => { const s = stu(t.r.owner); return `<div class="lrow"><b>${i}</b><div class="grow"><b>${esc(V.ALL[t.r.type].name)}</b> <span class="dim">floor ${t.r.floor}</span> · <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : ''}</b> <span class="dim">${t.n} visitors</span></div><b class="${t.net < 0 ? 'warn' : 'gold'}">${money(t.net)}</b></div>`; };
+    const order = c.students.slice().sort((a, b) => (rep.per[b.id] || 0) - (rep.per[a.id] || 0));
+    modal(`<h2>Day ${rep.day} report · ${E.SEASONS[rep.season]}</h2><p class="big"><span class="gold">${rep.total}</span> visitors today</p>
+      <h3>Money made today</h3>${order.map(s => { const v = rep.per[s.id] || 0; return `<div class="row tight" style="--sc:${colorOf(s)};margin-top:3px"><span style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span><div class="grow"><div class="bar" style="width:${Math.round(Math.abs(v) / max * 100)}%;${v < 0 ? 'opacity:.35' : ''}"></div></div><b style="width:70px;text-align:right" class="${v < 0 ? 'warn' : ''}">${money(v)}</b></div>`; }).join('')}
+      ${rep.top.length ? '<h3>Best rooms</h3>' + rep.top.map((t, i) => line(t, i + 1 + '.')).join('') + (rep.worst && rep.worst.net < 0 ? '<h3>Lost money today (too few visitors for its running cost)</h3>' + line(rep.worst, '▼') : '') : ''}
+      <p class="dim tip">It stays ${E.SEASONS[c.season].toLowerCase()} until the end of ${left > 1 ? 'the next class' : 'this class'}. Then: <b>${E.SEASONS[nx]}</b>.${busy.length ? ' Busy: ' + busy.join(', ') + '.' : ''}${slow.length ? ' Slow: ' + slow.join(', ') + '.' : ''}</p>
       <div class="row end"><button class="btn primary" data-act="close">Close</button></div>`);
   }
   function playDay() {
     const c = cur(); if (!c || V.running()) return;
     if (!c.rooms.length) return toast('Build at least one room first.');
     closeModal(); $('#hud').hidden = false;
-    V.startDay({ len: c.settings.dayLen, onTick: (hour, total) => { const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors'; } },
+    placing = null; V.startDay({ len: c.settings.dayLen, season: c.season, onTick: (hour, total, cash) => { const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors · ' + money(cash); } },
       res => { $('#hud').hidden = true; const rep = applyDay(res); render(); showDayReport(rep); });
     render();
   }
@@ -264,7 +287,7 @@
       const sum = endSession();
       modal(`<h2>Class ${sum.session} of ${esc(sum.code)} is saved</h2><p>${sum.built} room${sum.built === 1 ? '' : 's'} built or upgraded today · ${sum.rooms} rooms in the tower.</p>
         <table class="st"><tr><th>Student</th><th>Points today</th><th>Total</th></tr>${sum.rows.map(r => `<tr style="--sc:${r.color}"><td><span class="dot" style="display:inline-block;vertical-align:middle"></span> ${esc(r.name)}</td><td class="gold"><b>+${r.today}</b></td><td>${r.points}</td></tr>`).join('')}</table>
-        ${sum.reset ? `<p class="warn">Reset done: ${RESETS[sum.reset][0]}.</p>` : ''}
+        ${sum.reset ? `<p class="warn">Reset done: ${RESETS[sum.reset][0]}.</p>` : ''}${sum.season !== undefined ? `<p>The season changes. Next class is <b class="gold">${E.SEASONS[sum.season]}</b>.</p>` : ''}
         <div class="row end"><button class="btn" data-act="close">Stay in this class</button><button class="btn primary" data-act="goHome">Back to the class list</button></div>`);
       render();
     });
@@ -281,6 +304,7 @@
     modal(`<h2>Settings · ${esc(c.code)}</h2>
       <div class="fl"><span>Automatic reset</span><div class="row tight wrap">${opt('cadence', 1, 'Every class')}${opt('cadence', 2, 'Every 2 classes')}${opt('cadence', 3, 'Every 3 classes')}${opt('cadence', 0, 'Only when I choose')}</div></div>
       <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
+      <div class="fl"><span>A season lasts</span><div class="row tight wrap">${opt('seasonLen', 1, '1 class')}${opt('seasonLen', 2, '2 classes')}</div></div>
       <div class="fl"><span>A day lasts</span><div class="row tight wrap">${opt('dayLen', 60, '60 seconds')}${opt('dayLen', 75, '75 seconds')}${opt('dayLen', 90, '90 seconds')}</div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple (slow PC)</button></div></div>
       <h3>Save file</h3><p class="dim">This class saves by itself after every click. A backup lets you keep a copy or move the class to another computer.</p>
@@ -358,9 +382,10 @@
       case 'award': if (s) { e.stopPropagation(); award(s); } break;
       case 'unaward': if (s) unaward(s); break;
       case 'build': if (s) openBuild(s.id); break;
-      case 'buildGo': if (s) { const r = build(s, t.dataset.type); if (!r) return toast('No credit for that.'); closeModal(); selId = null; render(); V.ensureVisible(r); V.redraw(); V.flash(r.id); toast(s.name + ' built a ' + V.ALL[r.type].name + ' on floor ' + r.floor + '.'); } break;
-      case 'upgrade': if (room && upgrade(room)) { const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o && o.credits) openBuild(o.id); else closeModal(); V.flash(room.id); toast(V.ALL[room.type].name + ' is now level ' + room.level + '.'); } break;
-      case 'removeRoom': if (room) askConfirm('Remove this ' + esc(V.ALL[room.type].name) + '?', '<p>The room is taken out of the tower. Its credits go back to the owner.</p>', 'Remove', () => { removeRoom(room); render(); }, true); break;
+      case 'buildGo': if (s) { placing = { sid: s.id, type: t.dataset.type }; closeModal(); selId = null; render(); } break;
+      case 'cancelPlace': placing = null; render(); break;
+      case 'upgrade': if (room && upgrade(room, t.dataset.kind)) { const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o) openBuild(o.id); else openRoom(room); V.flash(room.id); toast(V.ALL[room.type].name + ': ' + (t.dataset.kind === 'minor' ? E.UPG[room.type].minor[room.minors - 1] : E.UPG[room.type].major[room.level - 2]) + '.'); } break;
+      case 'removeRoom': if (room) askConfirm('Remove this ' + esc(V.ALL[room.type].name) + '?', '<p>The room is taken out of the tower. Half of the money spent on it (' + money((room.spent || 0) / 2) + ') goes back to the owner.</p>', 'Remove', () => { removeRoom(room); render(); }, true); break;
       case 'standings': openStandings(); break;
       case 'play': playDay(); break;
       case 'skip': V.skip(); break;
@@ -383,9 +408,15 @@
     const id = e.target.dataset && e.target.dataset.rename, s = id && stu(id); if (!s) return;
     const v = e.target.value.trim().slice(0, 20); if (v) { s.name = v; save(); render(); } else e.target.value = s.name;
   });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) { placing = null; render(); } });
   $('#cv').addEventListener('click', e => {
     const c = cur(); if (!c || V.running()) return;
     const b = e.currentTarget.getBoundingClientRect(), h = V.hit(e.clientX - b.left, e.clientY - b.top);
+    if (placing) {
+      const s = stu(placing.sid), r = h && !h.room && s ? build(s, placing.type, h.floor, h.slot) : null;
+      if (!r) return toast('Click a green space, or press Cancel.');
+      placing = null; render(); V.ensureVisible(r); V.redraw(); V.flash(r.id); toast(s.name + ' built a ' + V.ALL[r.type].name + ' on floor ' + r.floor + '.'); return;
+    }
     if (h && h.room) openRoom(h.room); else if (h && selId) openBuild(selId);
   });
 
@@ -462,5 +493,5 @@
   if (hotApi && hotApi.snapshot) hotApi.snapshot(() => ({ inClass: !atHome, store: { current: store.current, classes: store.classes } }));
   if (hotApi && hotApi.ready) hotApi.ready(start); else start((hotApi && hotApi.data) || {});
 
-  window.__tower = { store: () => store, cur, stu, award, unaward, build, upgrade, endSession, doReset, applyDay, landmarkTokens };   // for testing
+  window.__tower = { store: () => store, cur, stu, award, unaward, build, upgrade, removeRoom, canPlace, endSession, doReset, applyDay, landmarkTokens };   // for testing
 })();

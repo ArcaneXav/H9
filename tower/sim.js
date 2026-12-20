@@ -1,7 +1,7 @@
 /* Highrise Homeroom: tower drawing and the "play a day" simulation (canvas, original art). */
 (function () {
   'use strict';
-  const RW = 150, RH = 72, LW = 56, TW = RW * 4 + LW, GROUND = 46, ROOF = 120, SLOTS = 4;
+  const RW = 150, RH = 72, LW = 84, SLOTS = 8, LX = RW * 4, TW = RW * SLOTS + LW, GROUND = 46, ROOF = 120, CARS = 3;
   const TYPES = {
     cafe: { name: 'Cafe', wall: '#f6e3c5', acc: '#b5651d', win: [[6, 11]], stay: [3, 6] },
     restaurant: { name: 'Restaurant', wall: '#f9d8d3', acc: '#c0392b', win: [[11, 14], [18, 21.5]], stay: [5, 8] },
@@ -19,16 +19,47 @@
     observatory: { name: 'Observatory', wall: '#1c1846', acc: '#b9a4ff', win: [[17, 23.5]], stay: [4, 7], lm: 1 }
   };
   const ALL = Object.assign({}, TYPES, LANDMARKS);
+  /* Money rules. GUESS: every number here. cost, pay per visitor, upkeep per day, noise (1 noisy, -1 needs quiet), busy factor for spring / summer / autumn / winter */
+  const ECON = { cafe: [300, 2.5, 10, 0, [1.1, 0.9, 1.1, 1.3]], shop: [350, 2.5, 12, 0, [1, 1, 1.1, 1.5]], bookshop: [350, 3, 12, -1, [1, 0.8, 1.4, 1.2]], office: [450, 8, 20, -1, [1, 1, 1, 1]],
+    gym: [450, 4, 25, 1, [1.4, 1.1, 0.8, 1]], restaurant: [500, 5, 30, 0, [1.1, 1, 1.3, 1.1]], arcade: [500, 5, 30, 1, [1, 1.5, 0.9, 1.1]], hotel: [600, 14, 40, -1, [1.1, 1.5, 0.9, 0.8]], cinema: [700, 7, 50, 1, [0.9, 1.3, 1, 1.3]],
+    garden: [0, 4, 0, 0, [1.5, 1.3, 1, 0.5]], aquarium: [0, 4, 0, 0, [1, 1.4, 1, 1.1]], observatory: [0, 4, 0, 0, [1, 1.1, 1.2, 1.4]] };
+  for (const k in ECON) { const e = ECON[k]; Object.assign(ALL[k], { cost: e[0], price: e[1], upkeep: e[2], noise: e[3], seas: e[4] }); }
+  const UPG = { cafe: { minor: ['New menu', 'Better coffee beans'], major: ['Bigger counter and seating', 'Designer interior'] }, restaurant: { minor: ['New menu', 'Dessert cart'], major: ['New chef and dining room', 'Fine dining interior'] },
+    shop: { minor: ['Window display', 'Sale signs'], major: ['More shelves', 'Flagship store'] }, bookshop: { minor: ['New arrivals table', 'Reading corner'], major: ['More bookcases', 'Grand library look'] },
+    arcade: { minor: ['New game', 'Prize counter'], major: ['More machines', 'Neon mega arcade'] }, hotel: { minor: ['Fresh linen', 'Room service'], major: ['Deluxe room', 'Luxury suite'] },
+    cinema: { minor: ['Popcorn stand', 'New film'], major: ['Colour screen', 'Premium seats'] }, gym: { minor: ['New weights', 'Juice bar'], major: ['More machines', 'Full fitness club'] }, office: { minor: ['Coffee machine', 'Faster computers'], major: ['More desks', 'Head office'] } };
+  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const econ = { SAL: 100, SEASONS, UPG,
+    minorCost: () => 100,                                            // one point of salary (James: a single point can buy a minor update)
+    majorCost: r => Math.round(ALL[r.type].cost * (r.level === 1 ? 0.8 : 1.2) / 10) * 10,
+    priceOf: r => Math.round(ALL[r.type].price * [0, 1, 1.3, 1.7][r.level] * (1 + 0.08 * (r.minors || 0)) * 10) / 10,
+    upkeepOf: r => Math.round(ALL[r.type].upkeep * [0, 1, 1.5, 2.2][r.level]),
+    /* how strongly a room pulls visitors: level, minor updates, season and where it sits */
+    appeal(r, season, rooms) {
+      const T = ALL[r.type], notes = []; let m = [0, 1, 1.5, 2.1][r.level] * (1 + 0.1 * (r.minors || 0));
+      const add = (k, txt) => { m *= k; notes.push((k >= 1 ? '+' : '−') + Math.round(Math.abs(k - 1) * 100) + '% ' + txt); };
+      if (T.seas[season] !== 1) add(T.seas[season], SEASONS[season].toLowerCase() + ' season');
+      for (const n of rooms) {
+        if (n === r) continue;
+        const side = n.floor === r.floor && Math.abs(n.slot - r.slot) === 1 && (n.slot < 4) === (r.slot < 4), vert = n.slot === r.slot && Math.abs(n.floor - r.floor) === 1;
+        if (!side && !vert) continue; const N = ALL[n.type];
+        if (T.noise < 0 && N.noise > 0) add(0.75, 'noisy neighbour (' + N.name + ')');
+        if ((r.type === 'cafe' || r.type === 'restaurant') && side && (n.type === 'office' || n.type === 'hotel')) add(1.15, 'customers next door (' + N.name + ')');
+      }
+      if ((r.type === 'shop' || r.type === 'cafe') && r.floor <= 2) add(1.2, 'near the street');
+      if ((r.type === 'hotel' || r.type === 'restaurant' || T.lm) && r.floor > 3) add(1 + Math.min(0.3, (r.floor - 3) * 0.06), 'high floor view');
+      return { m, notes };
+    } };
   const COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b', '#b197fc', '#ff922b', '#22d3c5', '#f783ac', '#a9e34b', '#748ffc', '#e599f7', '#ffa8a8', '#63e6be'];
   const SKIN = ['#f6d3b3', '#e8b88f', '#c99367', '#9a6a45', '#fbe0c8'];
   const CLOTH = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ecf0f1', '#34495e', '#fd79a8'];
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const slotX = s => s < 2 ? s * RW : 2 * RW + LW + (s - 2) * RW;
+  const slotX = s => s < 4 ? s * RW : LX + LW + (s - 4) * RW;
   const FONT = "'Fredoka','Segoe UI',sans-serif";
 
   let cv, ctx, layer, lctx, W = 0, H = 0, dpr = 1, scale = 1, scroll = 0, maxScroll = 0, ox = 0, gy = 0;
-  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null;
+  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null, placing = false;
 
   /* ---------- helpers ---------- */
   function R(c, x, y, w, h, col, r) {
@@ -50,6 +81,7 @@
     return b;
   }
   function topFloor() { let m = 1; if (cls) for (const r of cls.rooms) m = Math.max(m, r.floor); return m; }
+  function placeTop() { let m = 0; if (cls) for (const r of cls.rooms) m = Math.max(m, r.floor); return m + 1; }
   function nextSlot() {
     const used = {}; for (const r of cls.rooms) used[r.floor + ':' + r.slot] = 1;
     for (let f = 1; ; f++) for (let s = 0; s < SLOTS; s++) if (!used[f + ':' + s]) return { floor: f, slot: s };
@@ -135,24 +167,27 @@
         c.save(); c.translate(104, fy - 14); c.rotate(-0.6); R(c, -4, -22, 8, 26, '#eceff1', 2); R(c, -5, -26, 10, 5, '#b9a4ff', 1); c.restore(); R(c, 102, fy - 12, 3, 12, '#78909c'); C(c, 132, 22, 6, '#ffe9a8');
         break;
     }
+    const mn = (o && o.minors) || 0;                                // minor updates show as bunting, then an award and flowers
+    if (mn >= 1) for (let i = 0; i < 8; i++) { c.fillStyle = ['#ff6b6b', '#ffd35a', '#4dabf7'][i % 3]; c.beginPath(); c.moveTo(8 + i * 12, 20); c.lineTo(18 + i * 12, 20); c.lineTo(13 + i * 12, 27); c.fill(); }
+    if (mn >= 2) { R(c, RW - 34, 21, 18, 13, '#fff', 2); star(c, RW - 25, 27.5, 5, '#ff6b6b'); C(c, 8, fy - 3, 3, '#ff6b9d'); C(c, 14, fy - 3, 3, '#ffd35a'); R(c, 5, fy - 1, 12, 1.5, '#2e9d57'); }
     /* sign and owner tag */
     const gold = o && o.gold, name = T.name + (T.lm ? ' ★' : '');
-    c.font = '600 11px ' + FONT; c.textBaseline = 'middle';
+    c.font = '600 13px ' + FONT; c.textBaseline = 'middle';
     const sw = c.measureText(name).width + 10;
-    R(c, 5, 5, sw, 14, o && o.neon ? '#111' : T.acc, 3);
-    c.fillStyle = o && o.neon ? '#7dffb0' : '#fff'; c.fillText(name, 10, 12.5);
-    if (o && o.neon) { c.strokeStyle = '#7dffb0'; c.lineWidth = 1; c.strokeRect(5.5, 5.5, sw - 1, 13); }
+    R(c, 5, 5, sw, 16, o && o.neon ? '#111' : T.acc, 3);
+    c.fillStyle = o && o.neon ? '#7dffb0' : '#fff'; c.fillText(name, 10, 13.5);
+    if (o && o.neon) { c.strokeStyle = '#7dffb0'; c.lineWidth = 1; c.strokeRect(5.5, 5.5, sw - 1, 15); }
     if (!T.lm) for (let i = 0; i < level; i++) star(c, RW - 12 - i * 12, 12, 5.5, '#ffd35a');
     if (o && o.owner) {
-      c.font = '600 12px ' + FONT; const nw = Math.min(84, c.measureText(o.owner).width + 10);
-      R(c, RW - nw - 4, RH - 21, nw, 14, o.color || '#fff', 4); c.fillStyle = '#111'; c.save(); c.beginPath(); c.rect(RW - nw - 4, RH - 21, nw, 14); c.clip(); c.fillText(o.owner, RW - nw + 1, RH - 13.5); c.restore();
+      c.font = '600 14px ' + FONT; const nw = Math.min(96, c.measureText(o.owner).width + 10);
+      R(c, RW - nw - 4, RH - 23, nw, 16, o.color || '#fff', 4); c.fillStyle = '#111'; c.save(); c.beginPath(); c.rect(RW - nw - 4, RH - 23, nw, 16); c.clip(); c.fillText(o.owner, RW - nw + 1, RH - 14.5); c.restore();
     }
     R(c, 0, RH - 4, RW, 4, '#2a2d45');
     if (gold || T.lm) { c.strokeStyle = '#ffd35a'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, RW - 3, RH - 7); c.strokeStyle = '#fff3b0'; c.lineWidth = 1; c.strokeRect(4, 4, RW - 8, RH - 12); }
   }
   function roomOpts(r) {
     const s = student(r.owner), b = s && s.b, best = s && bestRoom(s.id);
-    return { owner: s ? s.name : '', color: s ? COLORS[s.color % COLORS.length] : '#ccc', neon: !!(b && b.neon > 0 && best === r), gold: !!(b && b.gold > 0 && best === r) };
+    return { owner: s ? s.name : '', color: s ? COLORS[s.color % COLORS.length] : '#ccc', minors: r.minors || 0, neon: !!(b && b.neon > 0 && best === r), gold: !!(b && b.gold > 0 && best === r) };
   }
   function preview(type, level, o) {
     const p = document.createElement('canvas'); p.width = RW * 2; p.height = RH * 2; const c = p.getContext('2d'); c.scale(2, 2); drawRoom(c, type, level, o || {}); return p.toDataURL();
@@ -163,8 +198,8 @@
     const rect = cv.parentNode.getBoundingClientRect(); W = Math.max(200, Math.floor(rect.width)); H = Math.max(200, Math.floor(rect.height));
     dpr = Math.min(window.devicePixelRatio || 1, lowFx ? 1 : 1.5);
     for (const k of [cv, layer]) { k.width = Math.round(W * dpr); k.height = Math.round(H * dpr); }
-    const worldH = (topFloor() + 1) * RH + ROOF + GROUND;
-    scale = clamp(Math.min((W - 30) / (TW + 240), H / worldH), 0.55, 1.3);
+    const worldH = (topFloor() + 2) * RH + ROOF + GROUND;
+    scale = clamp(Math.min((W - 20) / (TW + 90), H / worldH), 0.55, 1.3);
     maxScroll = Math.max(0, Math.round(worldH * scale - H)); scroll = clamp(scroll, 0, maxScroll);
     ox = (W - TW * scale) / 2; gy = H - GROUND * scale + scroll;
   }
@@ -175,8 +210,10 @@
     /* street */
     R(c, -far, 0, far * 2, GROUND + 400, '#3f4a5a'); R(c, -far, 0, far * 2, 5, '#7f8c9d');
     for (let x = -1200; x < 1900; x += 90) R(c, x, 22, 40, 3, '#cfd8dc');
-    for (const x of [-150, -330, TW + 110, TW + 300]) { R(c, x - 3, -46, 6, 46, '#6d4c41'); C(c, x, -58, 22, '#2e9d57'); C(c, x - 14, -44, 14, '#3cb371'); C(c, x + 14, -44, 14, '#3cb371'); }
-    for (const x of [-60, TW + 50]) { R(c, x, -64, 3, 64, '#455a64'); R(c, x - 6, -68, 15, 5, '#ffe9a8', 2); }
+    const sn = cls ? (cls.season || 0) % 4 : 1, leaf = [['#ff9ecb', '#ffc1dd'], ['#2e9d57', '#3cb371'], ['#e67e22', '#f0a04b'], ['#dfeaf2', '#ffffff']][sn];
+    if (sn === 3) R(c, -far, 0, far * 2, 6, '#fff');
+    for (const x of [-60, -200, -340, TW + 60, TW + 200, TW + 340]) { R(c, x - 3, -46, 6, 46, '#6d4c41'); C(c, x, -58, 22, leaf[0]); C(c, x - 14, -44, 14, leaf[1]); C(c, x + 14, -44, 14, leaf[1]); }
+    for (const x of [-130, TW + 126]) { R(c, x, -64, 3, 64, '#455a64'); R(c, x - 6, -68, 15, 5, '#ffe9a8', 2); }
     /* shell */
     R(c, -10, roofY - 6, TW + 20, -roofY + 6, '#565b82'); R(c, -10, roofY - 6, 10, -roofY + 6, '#454a70'); R(c, TW, roofY - 6, 10, -roofY + 6, '#454a70');
     /* lobby */
@@ -193,31 +230,34 @@
       if (selId && r.owner === selId) { c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([6, 4]); c.strokeRect(2, 2, RW - 4, RH - 8); c.setLineDash([]); }
       c.restore();
     }
-    const nx = cls && !day ? nextSlot() : null;
     for (let f = 1; f <= top; f++) for (let s = 0; s < SLOTS; s++) if (!used[f + ':' + s]) {
       const x = slotX(s), y = -(f + 1) * RH;
       R(c, x, y, RW, RH, '#3b3f5c'); R(c, x + 3, y + 4, RW - 6, RH - 10, '#70759c'); R(c, x, y + RH - 4, RW, 4, '#2a2d45');
       c.strokeStyle = '#8a8fb5'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 10, y + RH - 10); c.lineTo(x + RW - 10, y + 10); c.moveTo(x + 10, y + 10); c.lineTo(x + RW - 10, y + RH - 10); c.stroke();
-      if (nx && nx.floor === f && nx.slot === s) { c.font = '600 12px ' + FONT; c.fillStyle = '#fff'; c.textAlign = 'center'; R(c, x + RW / 2 - 40, y + RH / 2 - 10, 80, 18, '#3d6bff', 6); c.fillStyle = '#fff'; c.fillText('next room', x + RW / 2, y + RH / 2); c.textAlign = 'left'; }
     }
     /* lift shaft */
-    R(c, 2 * RW, roofY, LW, -roofY, '#1d2036'); R(c, 2 * RW + LW / 2 - 1, roofY, 2, -roofY, '#3c4168');
-    for (let f = 0; f <= top; f++) R(c, 2 * RW, -f * RH - 4, LW, 4, '#2a2d45');
+    R(c, LX, roofY, LW, -roofY, '#1d2036'); R(c, LX + 27, roofY, 2, -roofY, '#3c4168'); R(c, LX + 55, roofY, 2, -roofY, '#3c4168');
+    for (let f = 0; f <= top; f++) R(c, LX, -f * RH - 4, LW, 4, '#2a2d45');
     /* roof */
-    R(c, -16, roofY - 12, TW + 32, 12, '#3d4166', 3); R(c, 2 * RW - 8, roofY - 34, LW + 16, 24, '#565b82', 3); R(c, 2 * RW + LW / 2 - 2, roofY - 70, 4, 38, '#9aa0c8'); C(c, 2 * RW + LW / 2, roofY - 72, 4, '#ff6b6b');
+    R(c, -16, roofY - 12, TW + 32, 12, '#3d4166', 3); R(c, LX - 8, roofY - 34, LW + 16, 24, '#565b82', 3); R(c, LX + LW / 2 - 2, roofY - 70, 4, 38, '#9aa0c8'); C(c, LX + LW / 2, roofY - 72, 4, '#ff6b6b');
     if (cls) {
       let i = 0, st = 0;
       for (const s of cls.students) if (s.b && s.b.crown > 0) {
-        const x = 40 + (i % 4) * 68 + (i % 4 >= 2 ? LW + 150 : 0), y = roofY - 12; i++;
+        let x = 50 + i * 92; if (x > LX - 50) x += LW + 100; const y = roofY - 12; i++;
         R(c, x - 3, y - 34, 6, 34, '#d4af37'); c.fillStyle = '#ffd35a'; c.beginPath(); c.moveTo(x - 16, y - 34); c.lineTo(x - 16, y - 54); c.lineTo(x - 8, y - 44); c.lineTo(x, y - 58); c.lineTo(x + 8, y - 44); c.lineTo(x + 16, y - 54); c.lineTo(x + 16, y - 34); c.closePath(); c.fill();
         C(c, x, y - 58, 3, '#ff6b9d'); c.font = '600 10px ' + FONT; c.textAlign = 'center'; R(c, x - 28, y - 30, 56, 12, COLORS[s.color % COLORS.length], 4); c.fillStyle = '#111'; c.fillText(s.name.slice(0, 9), x, y - 24); c.textAlign = 'left';
         st += s.b.stars || 0;
       } else if (s.b) st += s.b.stars || 0;
-      for (let k = 0; k < Math.min(st, 12); k++) star(c, 2 * RW + LW / 2 + (k - (Math.min(st, 12) - 1) / 2) * 20, roofY - 92, 8, '#ffd35a');
+      for (let k = 0; k < Math.min(st, 12); k++) star(c, LX + LW / 2 + (k - (Math.min(st, 12) - 1) / 2) * 20, roofY - 92, 8, '#ffd35a');
     }
-    if (cls && !day && top >= 1) {
-      const n = nextSlot();
-      if (n.floor > top) { const x = slotX(n.slot), y = -(n.floor + 1) * RH; c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2; c.setLineDash([7, 5]); c.strokeRect(x + 2, y + 2, RW - 4, RH - 4); c.setLineDash([]); c.font = '600 12px ' + FONT; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('next room: new floor', x + RW / 2, y + RH / 2); c.textAlign = 'left'; }
+    if (cls && placing && !day) {
+      c.textAlign = 'center'; c.font = '700 28px ' + FONT;
+      for (let f = 1; f <= placeTop(); f++) for (let k = 0; k < SLOTS; k++) if (!used[f + ':' + k]) {
+        const x = slotX(k), y = -(f + 1) * RH;
+        R(c, x + 3, y + 3, RW - 6, RH - 8, f > top ? 'rgba(18,70,45,.82)' : 'rgba(46,204,113,.45)', 4);
+        c.strokeStyle = '#7dffb0'; c.lineWidth = 3; c.setLineDash([8, 5]); c.strokeRect(x + 4, y + 4, RW - 8, RH - 10); c.setLineDash([]); c.fillStyle = '#eafff2'; c.fillText('+', x + RW / 2, y + RH / 2);
+      }
+      c.textAlign = 'left';
     }
   }
 
@@ -251,11 +291,10 @@
     if (p.vip) { R(c, x - 5, fy - 30 + bob, 10, 5, '#111', 1); R(c, x - 7, fy - 26 + bob, 14, 2, '#111'); star(c, x, fy - 38 + Math.sin(p.ph * 0.4) * 1.5, 5, '#ffd35a'); }
     c.restore();
   }
-  const liftX = i => 2 * RW + 14 + i * 28;                         // car centre
+  const liftX = i => LX + 14 + i * 28;                         // car centre
   function weight(r, hour) {
     const T = ALL[r.type]; let inWin = false; for (const w of T.win) if (hour >= w[0] && hour <= w[1]) inWin = true;
-    const o = roomOpts(r);
-    return (inWin ? 3 : (r.type === 'office' || r.type === 'hotel') ? 0.1 : 0.5) * (T.lm ? 3.2 : [0, 1, 1.8, 2.8][r.level] || 1) * (o.gold ? 1.5 : 1);
+    return (inWin ? 3 : (r.type === 'office' || r.type === 'hotel') ? 0.1 : 0.5) * day.app[r.id];
   }
   function chooseRoom(hour, not) {
     let tot = 0; const ws = day.rooms.map(r => { const w = r === not ? 0 : weight(r, hour); tot += w; return w; });
@@ -263,10 +302,10 @@
     return day.rooms[0];
   }
   function spawn(vipRoom) {
-    const side = Math.random() < 0.5 ? -1 : 1, hour = day.hour, p = { x: side < 0 ? Math.max(-320, -ox / scale - 20) : Math.min(TW + 320, (W - ox) / scale + 20), floor: 0, state: 'walk', ph: rnd(0, 6), speed: rnd(95, 135), side,
-      cloth: vipRoom ? '#d4af37' : pick(CLOTH), skin: pick(SKIN), hair: pick(['#2d2016', '#5a3825', '#111', '#c9a227', '#8d4a2a', '#6b7280']), vip: !!vipRoom, plan: [], lift: Math.random() < 0.5 ? 0 : 1, t: 0, car: null };
+    const side = Math.random() < 0.5 ? -1 : 1, hour = day.hour, p = { x: side < 0 ? Math.max(-320, -ox / scale - 20) : Math.min(TW + 320, (W - ox) / scale + 20), floor: 0, state: 'walk', ph: rnd(0, 6), speed: rnd(130, 180), side,
+      cloth: vipRoom ? '#d4af37' : pick(CLOTH), skin: pick(SKIN), hair: pick(['#2d2016', '#5a3825', '#111', '#c9a227', '#8d4a2a', '#6b7280']), vip: !!vipRoom, plan: [], lift: Math.floor(Math.random() * CARS), t: 0, car: null };
     if (vipRoom) { p.plan = [vipRoom]; p.speed = 80; }
-    else { const n = 1 + (Math.random() < 0.45 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); let last = null; for (let i = 0; i < n; i++) { last = chooseRoom(hour, last); p.plan.push(last); } }
+    else { const n = 2 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.2 ? 1 : 0); let last = null; for (let i = 0; i < n; i++) { last = chooseRoom(hour, last); p.plan.push(last); } }
     newGoal(p); day.people.push(p);
   }
   function newGoal(p) {
@@ -287,11 +326,12 @@
     if (p.floor !== p.gf) { p.state = 'wait'; return; }
     const r = p.plan[0];
     if (!r) { p.dead = true; return; }
-    p.state = 'in'; const st = ALL[r.type].stay; p.t = rnd(st[0], st[1]) * (day.len / 75);
-    day.visits[r.id] = (day.visits[r.id] || 0) + 1; day.total++;
-    day.pops.push({ x: p.x, y: -r.floor * RH - 34, t: 0, txt: p.vip ? '★ VIP: “' + pick(['Superb!', 'Wonderful!', 'Five stars!', 'Simply the best!']) + '”' : '+1', vip: p.vip, col: roomOpts(r).color });
+    p.state = 'in'; const st = ALL[r.type].stay; p.t = rnd(st[0], st[1]) * (day.len / 75) * 0.45;
+    const pay = econ.priceOf(r) * (p.vip ? 5 : 1);
+    day.visits[r.id] = (day.visits[r.id] || 0) + 1; day.income[r.id] = (day.income[r.id] || 0) + pay; day.total++; day.cash += pay;
+    day.pops.push({ x: p.x, y: -r.floor * RH - 34, t: 0, txt: p.vip ? '★ VIP: “' + pick(['Superb!', 'Wonderful!', 'Five stars!', 'Simply the best!']) + '”' : '+$' + Math.round(pay), vip: p.vip, col: roomOpts(r).color });
   }
-  const CAP = 10;
+  const CAP = 14;
   function carNeeds(c, k) {
     let load = 0, out = false, wait = false;
     for (const p of day.people) { if (p.state === 'ride' && p.car === c) { load++; if (p.gf === k) out = true; } else if (p.state === 'wait' && p.lift === c.i && p.floor === k) wait = true; }
@@ -301,7 +341,7 @@
     let load = 0;
     for (const p of day.people) if (p.state === 'ride' && p.car === c) { if (p.gf === k) { p.state = 'walk'; p.floor = k; p.car = null; } else load++; }
     for (const p of day.people) if (p.state === 'wait' && p.lift === c.i && p.floor === k && load < CAP) { p.state = 'ride'; p.car = c; p.off = rnd(-7, 7); load++; }
-    c.pause = 0.3;
+    c.pause = 0.25;
   }
   function stepCar(c, dt) {
     if (c.pause > 0) { c.pause -= dt; return; }
@@ -313,7 +353,7 @@
     if (!any) return;
     if (c.f === Math.round(c.f) && carNeeds(c, c.f)) { service(c, c.f); return; }
     if (c.dir > 0 && !up) c.dir = -1; else if (c.dir < 0 && !down) c.dir = 1;
-    const nf = c.f + c.dir * 7 * dt, ni = c.dir > 0 ? Math.floor(c.f) + 1 : Math.ceil(c.f) - 1;
+    const nf = c.f + c.dir * 9 * dt, ni = c.dir > 0 ? Math.floor(c.f) + 1 : Math.ceil(c.f) - 1;
     if ((c.dir > 0 && nf >= ni) || (c.dir < 0 && nf <= ni)) {
       if (carNeeds(c, ni) || ni <= 0 || ni >= day.top) { c.f = ni; if (carNeeds(c, ni)) service(c, ni); if (ni <= 0) c.dir = 1; if (ni >= day.top) c.dir = -1; return; }
     }
@@ -348,7 +388,7 @@
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const q of d.pops) {
       if (q.vip) { c.font = '700 13px ' + FONT; const w = c.measureText(q.txt).width + 16; R(c, q.x - w / 2, q.y - 22 - q.t * 3, w, 20, '#ffd35a', 8); c.fillStyle = '#3a2500'; c.fillText(q.txt, q.x, q.y - 12 - q.t * 3); }
-      else { c.globalAlpha = clamp(1 - q.t, 0, 1); c.font = '700 12px ' + FONT; c.fillStyle = '#111'; c.fillText(q.txt, q.x + 0.8, q.y - q.t * 22 + 0.8); c.fillStyle = q.col; c.fillText(q.txt, q.x, q.y - q.t * 22); c.globalAlpha = 1; }
+      else { c.globalAlpha = clamp(1 - q.t, 0, 1); c.font = '700 15px ' + FONT; c.fillStyle = '#111'; c.fillText(q.txt, q.x + 1, q.y - q.t * 22 + 0.8); c.fillStyle = q.col; c.fillText(q.txt, q.x, q.y - q.t * 22); c.globalAlpha = 1; }
     }
     c.textAlign = 'left';
   }
@@ -376,9 +416,10 @@
   function startDay(opts, done) {
     if (day || !cls) return false;
     const rooms = cls.rooms.slice();
-    let w = 0; for (const r of rooms) w += ALL[r.type].lm ? 3 : r.level;
-    day = { t: 0, len: opts.len || 75, hour: 6, rooms, people: [], pops: [], visits: {}, total: 0, spawned: 0, top: topFloor(), speed: 1,
-      want: clamp(Math.round(6 + w * 3.2), 8, lowFx ? 120 : 220), cap: lowFx ? 28 : 56, cars: [{ i: 0, f: 0, dir: 1, pause: 0 }, { i: 1, f: 0, dir: 1, pause: 0 }], vips: [], done, test: opts.test, frames: 0, worst: 0, onTick: opts.onTick };
+    const season = opts.season || 0, app = {}; let w = 0;
+    for (const r of rooms) { const a = econ.appeal(r, season, rooms).m * (roomOpts(r).gold ? 1.3 : 1); app[r.id] = a; w += a; }
+    day = { t: 0, len: opts.len || 75, hour: 6, rooms, app, people: [], pops: [], visits: {}, income: {}, cash: 0, total: 0, spawned: 0, top: topFloor(), speed: 1,
+      want: clamp(Math.round(Math.min(10 + 9 * w, 30 + 60 * Math.sqrt(w))), 12, lowFx ? 300 : 520), cap: lowFx ? 60 : 130, cars: [0, 1, 2].map(i => ({ i, f: 0, dir: 1, pause: 0 })), vips: [], done, test: opts.test, frames: 0, worst: 0, onTick: opts.onTick };
     for (const s of cls.students) if (s.b && s.b.vips > 0) { const r = bestRoom(s.id); if (r) for (let i = 0; i < Math.min(3, s.b.vips); i++) day.vips.push({ room: r, at: rnd(10, 17) }); }
     layout(); drawTower();
     let last = performance.now(); const t0 = last;
@@ -388,9 +429,9 @@
       let left = real * day.speed;
       while (left > 0 && day.t < day.len) { const dt = Math.min(0.05, left); stepDay(dt); left -= dt; }
       drawDay();
-      if (day.onTick) day.onTick(day.hour, day.total);
+      if (day.onTick) day.onTick(day.hour, day.total, day.cash);
       if (day.test && now - t0 >= 5000) { const res = { fps: Math.round(day.frames / ((now - t0) / 1000)), worst: Math.round(day.worst), people: day.people.length }; day = null; done(res); return; }
-      if (day.t >= day.len) { const res = { visits: day.visits, total: day.total }; day = null; redraw(); done(res); return; }
+      if (day.t >= day.len) { const res = { visits: day.visits, income: day.income, total: day.total }; day = null; redraw(); done(res); return; }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -399,9 +440,9 @@
   function speedTest(cb) {
     const keep = cls, rooms = [], types = Object.keys(TYPES), students = [];
     for (let i = 0; i < 12; i++) students.push({ id: 's' + i, name: 'Student ' + (i + 1), color: i, b: { neon: 1, gold: i < 4 ? 1 : 0, vips: 0, crown: i < 2 ? 1 : 0, stars: 0 } });
-    for (let f = 1; f <= 9; f++) for (let s = 0; s < 4; s++) rooms.push({ id: 'r' + f + s, owner: 's' + ((f * 4 + s) % 12), type: types[(f + s * 2) % types.length], level: 1 + (f + s) % 3, floor: f, slot: s });
-    cls = { code: 'TEST', students, rooms }; scroll = 0;
-    startDay({ len: 12, test: true }, res => { cls = keep; redraw(); cb(res); });
+    for (let f = 1; f <= 9; f++) for (let s = 0; s < SLOTS; s++) rooms.push({ id: 'r' + f + s, owner: 's' + ((f * 4 + s) % 12), type: types[(f + s * 2) % types.length], level: 1 + (f + s) % 3, minors: s % 3, floor: f, slot: s });
+    cls = { code: 'TEST', students, rooms, season: 1 }; scroll = 0;
+    startDay({ len: 9, season: 1, test: true }, res => { cls = keep; redraw(); cb(res); });
   }
   function hit(px, py) {
     const wx = (px - ox) / scale, wy = (py - gy) / scale, f = Math.floor(-wy / RH);
@@ -413,7 +454,7 @@
   }
 
   window.TowerView = {
-    TYPES, LANDMARKS, ALL, COLORS, SLOTS, bestRoom, nextSlot, preview, roomOpts, hit, flash, ensureVisible, startDay, speedTest, redraw,
+    TYPES, LANDMARKS, ALL, COLORS, SLOTS, econ, placeTop, bestRoom, nextSlot, preview, roomOpts, hit, flash, ensureVisible, startDay, speedTest, redraw,
     init(canvas, change) {
       cv = canvas; ctx = cv.getContext('2d'); layer = document.createElement('canvas'); lctx = layer.getContext('2d'); onChange = change;
       cv.addEventListener('wheel', e => { if (!maxScroll) return; e.preventDefault(); scroll = clamp(scroll + (e.deltaY < 0 ? 60 : -60), 0, maxScroll); redraw(); }, { passive: false });
@@ -422,8 +463,10 @@
     },
     setClass(c) { if (cls !== c) scroll = 0; cls = c; redraw(); },
     select(id) { selId = id; redraw(); },
+    setPlacing(v) { placing = !!v; redraw(); },
     setLowFx(v) { lowFx = !!v; redraw(); },
     skip() { if (day) day.speed = 14; },
+    pos: (f, k) => ({ x: ox + (slotX(k) + RW / 2) * scale, y: gy - (f + 0.5) * RH * scale }),
     running: () => !!day,
     canScroll: () => maxScroll > 0,
     _day: () => day
