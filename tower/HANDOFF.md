@@ -1,6 +1,6 @@
 # Highrise Homeroom (H9 tower game) handoff
 
-Updated 2026-12-20 12:05 UTC.
+Updated 2026-12-20 12:32 UTC.
 
 ## Exact state
 - Private artifact: https://claude.ai/artifact/JvvF8tihCAwxdckKbtbqqb (slug 913296f2-bc1c-4c79-b522-f34f2a616f82, version 1797768196-b457; fourth build 12:03 UTC). Declares `db` and `downloads`. Stages 1 and 2 (money and seasons) live.
@@ -26,6 +26,13 @@ Updated 2026-12-20 12:05 UTC.
 - Checked: t8 (sound calls logged, notice, visit, verdicts, report, reputation change, sound off) passed several times and fails with a planted fault (no "coming" notice); t5, t6, t7 still pass. Fourth Sonnet checker saw 7 stills (by mistake the notice still came from the planted-fault run, and it caught that); fixed after it: bigger meters, bigger speech bubble above his head, Sound and Volume on separate rows, reasons for good verdicts. The fixed pictures were seen only by the lead.
 - Not checked: nobody has heard the sound (headless browser only logs the calls); Mr. James's look is placeholder art awaiting James's opinion.
 - Answers given to James: ElevenLabs not needed for now (optional later for a real crowd / construction recording, costs his credits, estimate first). Graphics: recommended AI-drawn original sprites in the Heroes Formation knight style (Seedream 5.5, paid: show references, prompt and cost first, one cheap test of one room and one walker), not Blender, not free sprite packs.
+
+## Fifth build (12:31 UTC), after James's 12:13 message and card answer
+- His words 12:13: "The sound effect is not to my liking, it sounds so dull and not like Sim Towers in terms of quality. Additionally can you update the UI so that it looks much more polished? Maybe look through other simulation games that can be learned from, like Sim Towers, Yoot Tower, Fire Emblem Three Houses, Civilization 6 etc." At 12:26 he chose "Test 3 sounds first (330 credits)" on the card.
+- Live (version 1797769886-d36f): sfx.js holds three ElevenLabs sound effects as base64 mp3 (cash register = day end, building = build, crowd loop); sound.js uses them when decoded, otherwise the code-made sound. Settings has a "Listen (new)" row. Source mp3 in /mnt/project-files/h9-tower/sounds/. ElevenLabs flow nqcWdWYyst99wSljX1UD, model eleven_text_to_sound_v3, 4 takes per prompt, about 8.3 credits per take (about 100 credits for all 12, less than the 330 quoted). Takes used: register take 4, construction take 1, crowd take 2 (chosen by measurements, not by ear; the other takes were still being made). sha256: index d3aaf74c77df, tower.js 72a835a5a0ce, sound.js 30fb3f422cb4, sfx.js 953fa7e4163e (live matched).
+- Checked: t9 (samples decode, right length, not silent, Listen buttons) and it fails when a sample is broken; t5, t7, t8 pass. Nobody has heard them.
+- UI polish sample (NOT live, waiting for his yes or no): sheets samples/ui-1main.png to ui-4report.png, source in ui-sample/ (polish.css, index.html, tower.js based on the 12:03 build: re-apply on top of the current files, do not copy over them).
+- Waiting on James: are the 3 sounds good (then make the other 13 or so, about 110 more credits at 4 takes each); UI sample yes or no; proposed rule "sound gets a sample for his OK like art"; paid art test.
 
 ## James's words that drive the design
 - "a big sim tower like hotel building... students are able to design that floor with their own restaurants or shops... hotel room... arcade". Model on the tower-sim genre, "Obviously, don't copy it."

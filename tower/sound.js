@@ -1,14 +1,20 @@
-/* Highrise Homeroom: sound effects made in the browser (Web Audio), no sound files. Original, synthesized. */
+/* Highrise Homeroom: sound effects made in the browser (Web Audio). Three sounds (cash register, building, crowd) use recorded-style samples from sfx.js when they load; the rest are synthesized. */
 (function () {
   'use strict';
   let ctx = null, master = null, crowdGain = null, noiseBuf = null, on = true, vol = 0.6, lastCoin = 0;
-  const log = [];
+  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build' };   // which game sounds use a recorded sample when it is loaded
+  function loadSamples() {
+    const S = window.SFX || {};
+    for (const k in S) { try { const bin = atob(S[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ctx.decodeAudioData(u.buffer, b => { samples[k] = b; }, () => { }); } catch (e) { /* keep the code-made sound */ } }
+  }
+  function sample(k, g) { const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = samples[k]; a.gain.value = g; s.connect(a); a.connect(master); s.start(); }
   function ensure() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => { }); return true; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     try { ctx = new AC(); } catch (e) { return false; }
     master = ctx.createGain(); master.gain.value = on ? vol : 0; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    loadSamples();
     return true;
   }
   /* one note: type, frequency (start, end), start time, length, loudness */
@@ -50,6 +56,7 @@
   function startCrowd() {
     if (crowdGain || !ensure()) return;
     crowdGain = ctx.createGain(); crowdGain.gain.value = 0; crowdGain.connect(master); crowdGain._nodes = [];
+    if (samples.crowd) { const s = ctx.createBufferSource(); s.buffer = samples.crowd; s.loop = true; s.connect(crowdGain); s.start(0, Math.random() * 5); crowdGain._real = true; return; }
     for (const [freq, rate] of [[320, 2.3], [520, 3.1], [760, 4.2], [1150, 3.7], [1700, 5.3], [2400, 2.9]]) {
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), a = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
       s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 2.5; a.gain.value = 0.5; l.frequency.value = rate * (0.9 + Math.random() * 0.2); lg.gain.value = 0.45;
@@ -61,15 +68,15 @@
       log.push(name); if (log.length > 400) log.shift();
       if (!on || !SOUNDS[name] || !ensure()) return;
       if (name === 'coin') { const n = performance.now(); if (n - lastCoin < 140) return; lastCoin = n; }
-      try { SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
+      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], 0.9); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
     },
     crowd(people) {                                               // call often during a day; 0 fades it out
       if (!on || !ensure()) return; if (people > 0) startCrowd(); if (!crowdGain) return;
-      try { crowdGain.gain.setTargetAtTime(Math.min(0.2, 0.03 + people * 0.0016), ctx.currentTime, 0.6); if (people <= 0) crowdGain.gain.setTargetAtTime(0, ctx.currentTime, 0.4); } catch (e) { /* ignore */ }
+      try { crowdGain.gain.setTargetAtTime(crowdGain._real ? Math.min(0.75, 0.15 + people * 0.005) : Math.min(0.2, 0.03 + people * 0.0016), ctx.currentTime, 0.6); if (people <= 0) crowdGain.gain.setTargetAtTime(0, ctx.currentTime, 0.4); } catch (e) { /* ignore */ }
     },
     set(isOn, v) { on = !!isOn; if (v !== undefined) vol = v; if (master) master.gain.value = on ? vol : 0; },
     unlock() { ensure(); },
-    names: () => Object.keys(SOUNDS), _log: log
+    names: () => Object.keys(SOUNDS), sampled: () => Object.keys(samples), _log: log
   };
   document.addEventListener('pointerdown', () => { if (on) ensure(); }, { capture: true });
 })();
