@@ -1,0 +1,431 @@
+/* Highrise Homeroom: tower drawing and the "play a day" simulation (canvas, original art). */
+(function () {
+  'use strict';
+  const RW = 150, RH = 72, LW = 56, TW = RW * 4 + LW, GROUND = 46, ROOF = 120, SLOTS = 4;
+  const TYPES = {
+    cafe: { name: 'Cafe', wall: '#f6e3c5', acc: '#b5651d', win: [[6, 11]], stay: [3, 6] },
+    restaurant: { name: 'Restaurant', wall: '#f9d8d3', acc: '#c0392b', win: [[11, 14], [18, 21.5]], stay: [5, 8] },
+    shop: { name: 'Shop', wall: '#d6eef8', acc: '#2e86c1', win: [[10, 19]], stay: [3, 5] },
+    bookshop: { name: 'Bookshop', wall: '#ece0c8', acc: '#6d4c41', win: [[9, 18]], stay: [4, 7] },
+    arcade: { name: 'Arcade', wall: '#2b2350', acc: '#ff4fd8', win: [[14, 22]], stay: [4, 8] },
+    hotel: { name: 'Hotel room', wall: '#e6e0f5', acc: '#7d5fb5', win: [[17, 23]], stay: [30, 40] },
+    cinema: { name: 'Cinema', wall: '#3a1f2b', acc: '#e74c3c', win: [[15, 22.5]], stay: [7, 10] },
+    gym: { name: 'Gym', wall: '#dff3e3', acc: '#27ae60', win: [[6, 9], [17, 21]], stay: [4, 7] },
+    office: { name: 'Office', wall: '#e3e8ee', acc: '#5d6d7e', win: [[7.5, 10]], stay: [22, 30] }
+  };
+  const LANDMARKS = {
+    garden: { name: 'Sky Garden', wall: '#bfe9ff', acc: '#2e9d57', win: [[9, 20]], stay: [4, 7], lm: 1 },
+    aquarium: { name: 'Aquarium', wall: '#0e3a66', acc: '#35c4e8', win: [[10, 20]], stay: [4, 7], lm: 1 },
+    observatory: { name: 'Observatory', wall: '#1c1846', acc: '#b9a4ff', win: [[17, 23.5]], stay: [4, 7], lm: 1 }
+  };
+  const ALL = Object.assign({}, TYPES, LANDMARKS);
+  const COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b', '#b197fc', '#ff922b', '#22d3c5', '#f783ac', '#a9e34b', '#748ffc', '#e599f7', '#ffa8a8', '#63e6be'];
+  const SKIN = ['#f6d3b3', '#e8b88f', '#c99367', '#9a6a45', '#fbe0c8'];
+  const CLOTH = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ecf0f1', '#34495e', '#fd79a8'];
+  const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const slotX = s => s < 2 ? s * RW : 2 * RW + LW + (s - 2) * RW;
+  const FONT = "'Fredoka','Segoe UI',sans-serif";
+
+  let cv, ctx, layer, lctx, W = 0, H = 0, dpr = 1, scale = 1, scroll = 0, maxScroll = 0, ox = 0, gy = 0;
+  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null;
+
+  /* ---------- helpers ---------- */
+  function R(c, x, y, w, h, col, r) {
+    c.fillStyle = col;
+    if (!r) { c.fillRect(x, y, w, h); return; }
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.fill();
+  }
+  function C(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
+  function star(c, x, y, r, col) {
+    c.fillStyle = col; c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    c.closePath(); c.fill();
+  }
+  const student = id => cls && cls.students.find(s => s.id === id);
+  function bestRoom(sid) {
+    let b = null;
+    for (const r of cls.rooms) if (r.owner === sid && !LANDMARKS[r.type] && (!b || r.level > b.level)) b = r;
+    return b;
+  }
+  function topFloor() { let m = 1; if (cls) for (const r of cls.rooms) m = Math.max(m, r.floor); return m; }
+  function nextSlot() {
+    const used = {}; for (const r of cls.rooms) used[r.floor + ':' + r.slot] = 1;
+    for (let f = 1; ; f++) for (let s = 0; s < SLOTS; s++) if (!used[f + ':' + s]) return { floor: f, slot: s };
+  }
+
+  /* ---------- room art (drawn in a RW x RH box, origin top left) ---------- */
+  function table(c, x, y, col) { R(c, x - 9, y - 10, 18, 3, col, 1); R(c, x - 1, y - 8, 2, 8, '#6b4a2f'); R(c, x - 14, y - 6, 4, 6, '#8d6e63'); R(c, x + 10, y - 6, 4, 6, '#8d6e63'); }
+  function shelf(c, x, y, w, rows, cols) {
+    R(c, x, y, w, rows * 10 + 2, '#8d6e63', 1);
+    for (let i = 0; i < rows; i++) for (let j = 0; j < Math.floor((w - 4) / 6); j++) R(c, x + 3 + j * 6, y + 2 + i * 10, 4, 7, cols[(i * 3 + j * 5 + j * j) % cols.length]);
+  }
+  function plant(c, x, y) { R(c, x - 4, y - 7, 8, 7, '#b5651d', 1); C(c, x, y - 12, 6, '#2e9d57'); C(c, x - 4, y - 9, 4, '#3cb371'); C(c, x + 4, y - 9, 4, '#3cb371'); }
+  function drawRoom(c, type, level, o) {
+    const T = ALL[type] || TYPES.shop, fy = RH - 8;              // fy = floor line
+    R(c, 0, 0, RW, RH, '#3b3f5c');
+    R(c, 3, 4, RW - 6, RH - 10, T.wall);
+    R(c, 3, fy, RW - 6, 4, 'rgba(0,0,0,.18)');
+    const L2 = level >= 2, L3 = level >= 3;
+    switch (type) {
+      case 'cafe':
+        R(c, 8, fy - 16, 38, 16, '#8d5524', 2); R(c, 8, fy - 18, 38, 3, '#d7a86e'); R(c, 14, fy - 30, 10, 12, '#555', 2); C(c, 19, fy - 24, 2, '#e74c3c'); R(c, 30, fy - 24, 5, 6, '#fff');
+        table(c, 72, fy, '#d7a86e'); if (L2) { table(c, 108, fy, '#d7a86e'); R(c, 50, 20, 22, 14, '#4e342e', 2); R(c, 53, 23, 16, 2, '#fff'); R(c, 53, 27, 12, 2, '#fff'); }
+        if (L3) { plant(c, 136, fy); R(c, 96, 18, 30, 3, '#b5651d'); C(c, 102, 15, 3, '#fff'); C(c, 111, 15, 3, '#ffd35a'); C(c, 120, 15, 3, '#fff'); }
+        break;
+      case 'restaurant':
+        table(c, 30, fy, '#fff'); table(c, 76, fy, '#fff'); C(c, 30, fy - 13, 2, '#ffd35a'); C(c, 76, fy - 13, 2, '#ffd35a');
+        if (L2) { table(c, 122, fy, '#fff'); C(c, 122, fy - 13, 2, '#ffd35a'); R(c, 60, 4, 2, 10, '#b8860b'); R(c, 50, 14, 22, 4, '#ffd35a', 2); }
+        if (L3) { R(c, 96, 18, 34, 20, '#7b241c', 2); R(c, 99, 21, 28, 14, '#f5cba7'); plant(c, 142, fy); R(c, 3, fy - 3, RW - 6, 3, '#a93226'); }
+        break;
+      case 'shop':
+        shelf(c, 8, 22, 40, 2, ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db']); R(c, 110, fy - 14, 30, 14, '#2e86c1', 2); R(c, 118, fy - 22, 12, 8, '#333', 1); R(c, 120, fy - 20, 8, 4, '#7fdbff');
+        if (L2) { shelf(c, 54, 22, 40, 2, ['#9b59b6', '#e67e22', '#1abc9c', '#fd79a8']); R(c, 60, fy - 12, 4, 12, '#999'); R(c, 54, fy - 22, 16, 10, '#e74c3c', 2); }
+        if (L3) { R(c, 76, fy - 20, 3, 20, '#999'); R(c, 70, fy - 30, 15, 12, '#f1c40f', 3); R(c, 90, fy - 9, 14, 9, '#f8c471', 1); R(c, 100, 20, 36, 6, '#2e86c1', 2); }
+        break;
+      case 'bookshop':
+        shelf(c, 8, 20, 46, L2 ? 4 : 3, ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#ecf0f1']);
+        R(c, 112, fy - 16, 22, 16, '#a0522d', 4); R(c, 110, fy - 22, 6, 22, '#8b4513', 2); R(c, 132, fy - 30, 2, 30, '#555'); C(c, 133, fy - 32, 5, '#ffe9a8');
+        if (L2) shelf(c, 60, 20, 40, 4, ['#16a085', '#d35400', '#2c3e50', '#f1c40f', '#e84393']);
+        if (L3) { R(c, 66, fy - 8, 30, 8, '#6d4c41', 1); R(c, 70, fy - 12, 8, 4, '#c0392b'); R(c, 82, fy - 11, 8, 3, '#2980b9'); plant(c, 144, fy); }
+        break;
+      case 'arcade': {
+        const cols = ['#ff4fd8', '#35c4e8', '#ffe14d', '#7bff8a'], n = L3 ? 5 : L2 ? 4 : 3;
+        for (let i = 0; i < n; i++) { const x = 10 + i * 27; R(c, x, fy - 30, 18, 30, '#151033', 2); R(c, x + 2, fy - 27, 14, 10, cols[i % 4], 1); R(c, x + 3, fy - 14, 12, 3, '#555'); C(c, x + 6, fy - 15, 1.6, '#e74c3c'); }
+        R(c, 8, 18, RW - 16, 2, '#ff4fd8'); if (L2) R(c, 8, 22, RW - 16, 1, '#35c4e8');
+        if (L3) { star(c, 132, 26, 6, '#ffe14d'); star(c, 20, 28, 4, '#7bff8a'); }
+        break;
+      }
+      case 'hotel':
+        R(c, 12, fy - 10, 46, 10, '#7d5fb5', 2); R(c, 12, fy - 14, 46, 5, '#fff', 2); R(c, 10, fy - 24, 5, 24, '#5b3f8c', 2); R(c, 16, fy - 18, 12, 5, '#f3e9ff', 2);
+        R(c, 96, 20, 30, 24, '#9fd3ff', 2); R(c, 110, 20, 2, 24, '#fff'); R(c, 92, 18, 8, 28, '#b79be0'); R(c, 122, 18, 8, 28, '#b79be0');
+        if (L2) { R(c, 64, fy - 10, 10, 10, '#8d6e63', 1); R(c, 68, fy - 20, 2, 10, '#555'); C(c, 69, fy - 22, 5, '#ffe9a8'); }
+        if (L3) { R(c, 134, fy - 20, 10, 20, '#8d6e63', 1); R(c, 34, 20, 20, 14, '#d4af37', 1); R(c, 36, 22, 16, 10, '#6fa8dc'); plant(c, 84, fy); }
+        break;
+      case 'cinema':
+        R(c, 30, 18, 90, 22, '#111', 2); R(c, 33, 20, 84, 18, L2 ? '#9fd3ff' : '#dfe6e9'); if (L2) { C(c, 60, 30, 5, '#ffd35a'); R(c, 80, 26, 24, 10, '#2e9d57'); }
+        for (let i = 0; i < (L3 ? 9 : 7); i++) R(c, 12 + i * (L3 ? 15 : 19), fy - 9, 11, 9, '#c0392b', 3);
+        R(c, 8, 16, 4, RH - 30, '#7b1f2b'); R(c, RW - 12, 16, 4, RH - 30, '#7b1f2b'); if (L3) { R(c, 126, fy - 20, 12, 12, '#fff', 1); R(c, 126, fy - 20, 12, 3, '#e74c3c'); }
+        break;
+      case 'gym':
+        R(c, 10, fy - 6, 30, 6, '#333', 2); R(c, 34, fy - 22, 3, 18, '#777'); R(c, 28, fy - 24, 12, 4, '#27ae60', 1);
+        R(c, 60, fy - 20, 2, 20, '#777'); R(c, 84, fy - 20, 2, 20, '#777'); R(c, 54, fy - 22, 38, 3, '#555'); C(c, 54, fy - 20, 5, '#222'); C(c, 92, fy - 20, 5, '#222');
+        if (L2) { C(c, 112, fy - 7, 7, '#e74c3c'); R(c, 124, fy - 14, 18, 3, '#555'); R(c, 124, fy - 8, 18, 3, '#555'); C(c, 128, fy - 12, 3, '#222'); C(c, 138, fy - 6, 3, '#222'); }
+        if (L3) { R(c, 100, 18, 40, 20, '#bfe9ff', 1); R(c, 46, fy - 3, 60, 3, '#27ae60'); }
+        break;
+      case 'office':
+        for (let i = 0; i < (L3 ? 4 : L2 ? 3 : 2); i++) { const x = 10 + i * 34; R(c, x, fy - 12, 26, 3, '#a1887f'); R(c, x + 2, fy - 9, 2, 9, '#6d4c41'); R(c, x + 22, fy - 9, 2, 9, '#6d4c41'); R(c, x + 7, fy - 23, 13, 9, '#263238', 1); R(c, x + 8, fy - 22, 11, 7, '#7fdbff'); R(c, x + 12, fy - 14, 3, 2, '#263238'); }
+        if (L2) { R(c, 118, 18, 22, 14, '#fff', 1); R(c, 121, 21, 10, 2, '#e74c3c'); R(c, 121, 25, 15, 2, '#3498db'); }
+        if (L3) plant(c, 143, fy);
+        break;
+      case 'garden':
+        R(c, 3, fy - 4, RW - 6, 4, '#2e9d57');
+        for (const x of [22, 60, 128]) { R(c, x - 2, fy - 22, 4, 18, '#6d4c41'); C(c, x, fy - 28, 11, '#2e9d57'); C(c, x - 7, fy - 22, 7, '#3cb371'); C(c, x + 7, fy - 22, 7, '#3cb371'); }
+        R(c, 84, fy - 10, 24, 6, '#90a4ae', 2); R(c, 94, fy - 20, 4, 10, '#b0bec5'); C(c, 96, fy - 22, 4, '#7fdbff'); C(c, 42, fy - 8, 3, '#ff6b9d'); C(c, 112, fy - 8, 3, '#ffd35a'); C(c, 140, fy - 8, 3, '#ff6b9d');
+        break;
+      case 'aquarium':
+        R(c, 10, 18, RW - 20, 36, '#1565c0', 4); R(c, 12, 20, RW - 24, 32, '#1e88e5', 3);
+        for (const f of [[30, 30, '#ffb347'], [70, 42, '#ff6b9d'], [104, 28, '#ffe14d'], [124, 44, '#7bff8a'], [52, 46, '#fff']]) { C(c, f[0], f[1], 4, f[2]); c.beginPath(); c.moveTo(f[0] - 4, f[1]); c.lineTo(f[0] - 9, f[1] - 4); c.lineTo(f[0] - 9, f[1] + 4); c.fill(); }
+        R(c, 20, 44, 3, 8, '#2e9d57'); R(c, 90, 42, 3, 10, '#2e9d57'); C(c, 40, 24, 1.5, '#cfefff'); C(c, 112, 36, 1.5, '#cfefff');
+        break;
+      case 'observatory':
+        for (const s of [[20, 18], [44, 26], [120, 16], [136, 30], [96, 22], [70, 14]]) C(c, s[0], s[1], 1.3, '#fff');
+        c.fillStyle = '#b0bec5'; c.beginPath(); c.arc(60, fy, 26, Math.PI, 0); c.fill(); R(c, 56, fy - 26, 8, 14, '#1c1846');
+        c.save(); c.translate(104, fy - 14); c.rotate(-0.6); R(c, -4, -22, 8, 26, '#eceff1', 2); R(c, -5, -26, 10, 5, '#b9a4ff', 1); c.restore(); R(c, 102, fy - 12, 3, 12, '#78909c'); C(c, 132, 22, 6, '#ffe9a8');
+        break;
+    }
+    /* sign and owner tag */
+    const gold = o && o.gold, name = T.name + (T.lm ? ' ★' : '');
+    c.font = '600 11px ' + FONT; c.textBaseline = 'middle';
+    const sw = c.measureText(name).width + 10;
+    R(c, 5, 5, sw, 14, o && o.neon ? '#111' : T.acc, 3);
+    c.fillStyle = o && o.neon ? '#7dffb0' : '#fff'; c.fillText(name, 10, 12.5);
+    if (o && o.neon) { c.strokeStyle = '#7dffb0'; c.lineWidth = 1; c.strokeRect(5.5, 5.5, sw - 1, 13); }
+    if (!T.lm) for (let i = 0; i < level; i++) star(c, RW - 12 - i * 12, 12, 5.5, '#ffd35a');
+    if (o && o.owner) {
+      c.font = '600 12px ' + FONT; const nw = Math.min(84, c.measureText(o.owner).width + 10);
+      R(c, RW - nw - 4, RH - 21, nw, 14, o.color || '#fff', 4); c.fillStyle = '#111'; c.save(); c.beginPath(); c.rect(RW - nw - 4, RH - 21, nw, 14); c.clip(); c.fillText(o.owner, RW - nw + 1, RH - 13.5); c.restore();
+    }
+    R(c, 0, RH - 4, RW, 4, '#2a2d45');
+    if (gold || T.lm) { c.strokeStyle = '#ffd35a'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, RW - 3, RH - 7); c.strokeStyle = '#fff3b0'; c.lineWidth = 1; c.strokeRect(4, 4, RW - 8, RH - 12); }
+  }
+  function roomOpts(r) {
+    const s = student(r.owner), b = s && s.b, best = s && bestRoom(s.id);
+    return { owner: s ? s.name : '', color: s ? COLORS[s.color % COLORS.length] : '#ccc', neon: !!(b && b.neon > 0 && best === r), gold: !!(b && b.gold > 0 && best === r) };
+  }
+  function preview(type, level, o) {
+    const p = document.createElement('canvas'); p.width = RW * 2; p.height = RH * 2; const c = p.getContext('2d'); c.scale(2, 2); drawRoom(c, type, level, o || {}); return p.toDataURL();
+  }
+
+  /* ---------- static tower layer ---------- */
+  function layout() {
+    const rect = cv.parentNode.getBoundingClientRect(); W = Math.max(200, Math.floor(rect.width)); H = Math.max(200, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, lowFx ? 1 : 1.5);
+    for (const k of [cv, layer]) { k.width = Math.round(W * dpr); k.height = Math.round(H * dpr); }
+    const worldH = (topFloor() + 1) * RH + ROOF + GROUND;
+    scale = clamp(Math.min((W - 30) / (TW + 240), H / worldH), 0.55, 1.3);
+    maxScroll = Math.max(0, Math.round(worldH * scale - H)); scroll = clamp(scroll, 0, maxScroll);
+    ox = (W - TW * scale) / 2; gy = H - GROUND * scale + scroll;
+  }
+  function world(c) { c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * gy); }
+  function drawTower() {
+    const c = lctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, layer.width, layer.height); world(c);
+    const top = topFloor(), roofY = -(top + 1) * RH, far = 3000;
+    /* street */
+    R(c, -far, 0, far * 2, GROUND + 400, '#3f4a5a'); R(c, -far, 0, far * 2, 5, '#7f8c9d');
+    for (let x = -1200; x < 1900; x += 90) R(c, x, 22, 40, 3, '#cfd8dc');
+    for (const x of [-150, -330, TW + 110, TW + 300]) { R(c, x - 3, -46, 6, 46, '#6d4c41'); C(c, x, -58, 22, '#2e9d57'); C(c, x - 14, -44, 14, '#3cb371'); C(c, x + 14, -44, 14, '#3cb371'); }
+    for (const x of [-60, TW + 50]) { R(c, x, -64, 3, 64, '#455a64'); R(c, x - 6, -68, 15, 5, '#ffe9a8', 2); }
+    /* shell */
+    R(c, -10, roofY - 6, TW + 20, -roofY + 6, '#565b82'); R(c, -10, roofY - 6, 10, -roofY + 6, '#454a70'); R(c, TW, roofY - 6, 10, -roofY + 6, '#454a70');
+    /* lobby */
+    R(c, 0, -RH, TW, RH, '#e9dcc3'); R(c, 0, -8, TW, 8, '#b08d57'); R(c, 0, -RH, TW, 6, '#b08d57');
+    for (const x of [0, TW - 34]) { R(c, x, -50, 34, 50, '#8fd0f5'); R(c, x + 16, -50, 2, 50, '#fff'); }
+    R(c, 96, -30, 90, 22, '#7b5a3a', 3); R(c, 96, -33, 90, 4, '#d7b98a'); plant(c, 70, -8); plant(c, TW - 70, -8); plant(c, 212, -8);
+    R(c, TW - 250, -28, 60, 20, '#c0392b', 5); R(c, TW - 250, -36, 60, 10, '#e05a4b', 4); R(c, TW - 170, -28, 60, 20, '#c0392b', 5); R(c, TW - 170, -36, 60, 10, '#e05a4b', 4);
+    c.font = '700 15px ' + FONT; c.textBaseline = 'middle'; c.fillStyle = '#6b4a2f'; c.fillText(cls ? 'Class ' + cls.code + ' Tower' : 'Lobby', 100, -52);
+    /* floors */
+    const used = {};
+    if (cls) for (const r of cls.rooms) {
+      used[r.floor + ':' + r.slot] = 1;
+      c.save(); c.translate(slotX(r.slot), -(r.floor + 1) * RH); drawRoom(c, r.type, r.level, roomOpts(r));
+      if (selId && r.owner === selId) { c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([6, 4]); c.strokeRect(2, 2, RW - 4, RH - 8); c.setLineDash([]); }
+      c.restore();
+    }
+    const nx = cls && !day ? nextSlot() : null;
+    for (let f = 1; f <= top; f++) for (let s = 0; s < SLOTS; s++) if (!used[f + ':' + s]) {
+      const x = slotX(s), y = -(f + 1) * RH;
+      R(c, x, y, RW, RH, '#3b3f5c'); R(c, x + 3, y + 4, RW - 6, RH - 10, '#70759c'); R(c, x, y + RH - 4, RW, 4, '#2a2d45');
+      c.strokeStyle = '#8a8fb5'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 10, y + RH - 10); c.lineTo(x + RW - 10, y + 10); c.moveTo(x + 10, y + 10); c.lineTo(x + RW - 10, y + RH - 10); c.stroke();
+      if (nx && nx.floor === f && nx.slot === s) { c.font = '600 12px ' + FONT; c.fillStyle = '#fff'; c.textAlign = 'center'; R(c, x + RW / 2 - 40, y + RH / 2 - 10, 80, 18, '#3d6bff', 6); c.fillStyle = '#fff'; c.fillText('next room', x + RW / 2, y + RH / 2); c.textAlign = 'left'; }
+    }
+    /* lift shaft */
+    R(c, 2 * RW, roofY, LW, -roofY, '#1d2036'); R(c, 2 * RW + LW / 2 - 1, roofY, 2, -roofY, '#3c4168');
+    for (let f = 0; f <= top; f++) R(c, 2 * RW, -f * RH - 4, LW, 4, '#2a2d45');
+    /* roof */
+    R(c, -16, roofY - 12, TW + 32, 12, '#3d4166', 3); R(c, 2 * RW - 8, roofY - 34, LW + 16, 24, '#565b82', 3); R(c, 2 * RW + LW / 2 - 2, roofY - 70, 4, 38, '#9aa0c8'); C(c, 2 * RW + LW / 2, roofY - 72, 4, '#ff6b6b');
+    if (cls) {
+      let i = 0, st = 0;
+      for (const s of cls.students) if (s.b && s.b.crown > 0) {
+        const x = 40 + (i % 4) * 68 + (i % 4 >= 2 ? LW + 150 : 0), y = roofY - 12; i++;
+        R(c, x - 3, y - 34, 6, 34, '#d4af37'); c.fillStyle = '#ffd35a'; c.beginPath(); c.moveTo(x - 16, y - 34); c.lineTo(x - 16, y - 54); c.lineTo(x - 8, y - 44); c.lineTo(x, y - 58); c.lineTo(x + 8, y - 44); c.lineTo(x + 16, y - 54); c.lineTo(x + 16, y - 34); c.closePath(); c.fill();
+        C(c, x, y - 58, 3, '#ff6b9d'); c.font = '600 10px ' + FONT; c.textAlign = 'center'; R(c, x - 28, y - 30, 56, 12, COLORS[s.color % COLORS.length], 4); c.fillStyle = '#111'; c.fillText(s.name.slice(0, 9), x, y - 24); c.textAlign = 'left';
+        st += s.b.stars || 0;
+      } else if (s.b) st += s.b.stars || 0;
+      for (let k = 0; k < Math.min(st, 12); k++) star(c, 2 * RW + LW / 2 + (k - (Math.min(st, 12) - 1) / 2) * 20, roofY - 92, 8, '#ffd35a');
+    }
+    if (cls && !day && top >= 1) {
+      const n = nextSlot();
+      if (n.floor > top) { const x = slotX(n.slot), y = -(n.floor + 1) * RH; c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 2; c.setLineDash([7, 5]); c.strokeRect(x + 2, y + 2, RW - 4, RH - 4); c.setLineDash([]); c.font = '600 12px ' + FONT; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('next room: new floor', x + RW / 2, y + RH / 2); c.textAlign = 'left'; }
+    }
+  }
+
+  /* ---------- sky ---------- */
+  const SKY = [[5, '#1b1d4a', '#3a2e6b'], [6.5, '#ff9e7a', '#ffd9a0'], [9, '#5fb4f0', '#c9ecff'], [16, '#4aa3e8', '#bfe6ff'], [18.5, '#ff7e5f', '#feb47b'], [20, '#2b2a66', '#6a4c93'], [21.5, '#0e1030', '#232a5c'], [25, '#0e1030', '#232a5c']];
+  function mix(a, b, t) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16); const f = s => Math.round(((p >> s) & 255) + (((q >> s) & 255) - ((p >> s) & 255)) * t); return 'rgb(' + f(16) + ',' + f(8) + ',' + f(0) + ')'; }
+  const starsBg = []; for (let i = 0; i < 46; i++) starsBg.push([Math.random(), Math.random() * 0.7, Math.random() * 1.2 + 0.5]);
+  const clouds = [[0.1, 0.16, 1], [0.45, 0.08, 0.7], [0.72, 0.24, 1.2], [0.9, 0.12, 0.8]];
+  function drawSky(hour, drift) {
+    const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let i = 0; while (i < SKY.length - 2 && hour >= SKY[i + 1][0]) i++;
+    const a = SKY[i], b = SKY[i + 1], t = clamp((hour - a[0]) / (b[0] - a[0]), 0, 1);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mix(a[1], b[1], t)); g.addColorStop(1, mix(a[2], b[2], t)); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const night = clamp((hour - 19) / 2, 0, 1);
+    if (night > 0) { c.fillStyle = 'rgba(255,255,255,' + (night * 0.9) + ')'; for (const s of starsBg) c.fillRect(s[0] * W, s[1] * H, s[2], s[2]); }
+    const sa = (hour - 6) / 13 * Math.PI;                         // sun arc 6h to 19h
+    if (hour < 19.5) C(c, W * 0.5 - Math.cos(sa) * W * 0.46, H * 0.62 - Math.sin(sa) * H * 0.52, 26, '#fff3b0');
+    if (hour > 19) { const ma = (hour - 19) / 9 * Math.PI; C(c, W * 0.5 - Math.cos(ma) * W * 0.46, H * 0.6 - Math.sin(ma) * H * 0.5, 20, '#eef1ff'); }
+    c.fillStyle = 'rgba(255,255,255,' + (0.85 - night * 0.6) + ')';
+    for (const k of clouds) { const x = ((k[0] + drift * 0.02 * k[2]) % 1.2) * W - 60, y = k[1] * H, s = k[2] * 22; c.beginPath(); c.arc(x, y, s, 0, 6.3); c.arc(x + s, y - s * 0.4, s * 1.1, 0, 6.3); c.arc(x + s * 2.1, y, s * 0.9, 0, 6.3); c.fill(); }
+  }
+
+  /* ---------- people ---------- */
+  function drawPerson(c, p, y) {
+    c.save(); c.translate(p.x, y - 5); c.scale(1.3, 1.3);
+    const x = 0, fy = 0, w = p.state === 'walk' ? Math.sin(p.ph) * 2.6 : 0, bob = p.state === 'in' ? Math.sin(p.ph * 0.5) * 0.6 : 0;
+    c.fillStyle = '#2d3142'; c.fillRect(x - 3 + w * 0.5, fy - 7, 2.6, 7); c.fillRect(x + 0.4 - w * 0.5, fy - 7, 2.6, 7);
+    R(c, x - 4.5, fy - 17 + bob, 9, 11, p.cloth, 3);
+    C(c, x, fy - 21 + bob, 4.6, p.skin);
+    c.fillStyle = p.hair; c.beginPath(); c.arc(x, fy - 22 + bob, 4.8, Math.PI, 0); c.fill();
+    if (p.vip) { R(c, x - 5, fy - 30 + bob, 10, 5, '#111', 1); R(c, x - 7, fy - 26 + bob, 14, 2, '#111'); star(c, x, fy - 38 + Math.sin(p.ph * 0.4) * 1.5, 5, '#ffd35a'); }
+    c.restore();
+  }
+  const liftX = i => 2 * RW + 14 + i * 28;                         // car centre
+  function weight(r, hour) {
+    const T = ALL[r.type]; let inWin = false; for (const w of T.win) if (hour >= w[0] && hour <= w[1]) inWin = true;
+    const o = roomOpts(r);
+    return (inWin ? 3 : (r.type === 'office' || r.type === 'hotel') ? 0.1 : 0.5) * (T.lm ? 3.2 : [0, 1, 1.8, 2.8][r.level] || 1) * (o.gold ? 1.5 : 1);
+  }
+  function chooseRoom(hour, not) {
+    let tot = 0; const ws = day.rooms.map(r => { const w = r === not ? 0 : weight(r, hour); tot += w; return w; });
+    let k = Math.random() * tot; for (let i = 0; i < ws.length; i++) { k -= ws[i]; if (k <= 0) return day.rooms[i]; }
+    return day.rooms[0];
+  }
+  function spawn(vipRoom) {
+    const side = Math.random() < 0.5 ? -1 : 1, hour = day.hour, p = { x: side < 0 ? Math.max(-320, -ox / scale - 20) : Math.min(TW + 320, (W - ox) / scale + 20), floor: 0, state: 'walk', ph: rnd(0, 6), speed: rnd(95, 135), side,
+      cloth: vipRoom ? '#d4af37' : pick(CLOTH), skin: pick(SKIN), hair: pick(['#2d2016', '#5a3825', '#111', '#c9a227', '#8d4a2a', '#6b7280']), vip: !!vipRoom, plan: [], lift: Math.random() < 0.5 ? 0 : 1, t: 0, car: null };
+    if (vipRoom) { p.plan = [vipRoom]; p.speed = 80; }
+    else { const n = 1 + (Math.random() < 0.45 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); let last = null; for (let i = 0; i < n; i++) { last = chooseRoom(hour, last); p.plan.push(last); } }
+    newGoal(p); day.people.push(p);
+  }
+  function newGoal(p) {
+    const r = p.plan[0];
+    if (r) { p.gf = r.floor; p.gx = slotX(r.slot) + 18 + Math.random() * (RW - 36); }
+    else { p.gf = 0; p.gx = p.side < 0 ? Math.max(-330, -ox / scale - 30) : Math.min(TW + 330, (W - ox) / scale + 30); }
+  }
+  function stepPerson(p, dt) {
+    p.ph += dt * 11;
+    if (p.state === 'in') {
+      p.t -= dt; if (p.t <= 0 || day.hour > 23.3) { p.plan.shift(); if (day.hour > 22.3) p.plan.length = 0; newGoal(p); p.state = 'walk'; }
+      return;
+    }
+    if (p.state === 'wait' || p.state === 'ride') { if (p.state === 'ride') p.x = liftX(p.lift) + p.off; return; }
+    const tx = p.floor !== p.gf ? liftX(p.lift) : p.gx, d = tx - p.x, stepLen = p.speed * dt;
+    if (Math.abs(d) > stepLen) { p.x += Math.sign(d) * stepLen; return; }
+    p.x = tx;
+    if (p.floor !== p.gf) { p.state = 'wait'; return; }
+    const r = p.plan[0];
+    if (!r) { p.dead = true; return; }
+    p.state = 'in'; const st = ALL[r.type].stay; p.t = rnd(st[0], st[1]) * (day.len / 75);
+    day.visits[r.id] = (day.visits[r.id] || 0) + 1; day.total++;
+    day.pops.push({ x: p.x, y: -r.floor * RH - 34, t: 0, txt: p.vip ? '★ VIP: “' + pick(['Superb!', 'Wonderful!', 'Five stars!', 'Simply the best!']) + '”' : '+1', vip: p.vip, col: roomOpts(r).color });
+  }
+  const CAP = 10;
+  function carNeeds(c, k) {
+    let load = 0, out = false, wait = false;
+    for (const p of day.people) { if (p.state === 'ride' && p.car === c) { load++; if (p.gf === k) out = true; } else if (p.state === 'wait' && p.lift === c.i && p.floor === k) wait = true; }
+    return out || (wait && load < CAP);
+  }
+  function service(c, k) {
+    let load = 0;
+    for (const p of day.people) if (p.state === 'ride' && p.car === c) { if (p.gf === k) { p.state = 'walk'; p.floor = k; p.car = null; } else load++; }
+    for (const p of day.people) if (p.state === 'wait' && p.lift === c.i && p.floor === k && load < CAP) { p.state = 'ride'; p.car = c; p.off = rnd(-7, 7); load++; }
+    c.pause = 0.3;
+  }
+  function stepCar(c, dt) {
+    if (c.pause > 0) { c.pause -= dt; return; }
+    let up = false, down = false, any = false;
+    for (const p of day.people) {
+      let k = null; if (p.state === 'ride' && p.car === c) k = p.gf; else if (p.state === 'wait' && p.lift === c.i) k = p.floor;
+      if (k === null) continue; any = true; if (k > c.f) up = true; else if (k < c.f) down = true;
+    }
+    if (!any) return;
+    if (c.f === Math.round(c.f) && carNeeds(c, c.f)) { service(c, c.f); return; }
+    if (c.dir > 0 && !up) c.dir = -1; else if (c.dir < 0 && !down) c.dir = 1;
+    const nf = c.f + c.dir * 7 * dt, ni = c.dir > 0 ? Math.floor(c.f) + 1 : Math.ceil(c.f) - 1;
+    if ((c.dir > 0 && nf >= ni) || (c.dir < 0 && nf <= ni)) {
+      if (carNeeds(c, ni) || ni <= 0 || ni >= day.top) { c.f = ni; if (carNeeds(c, ni)) service(c, ni); if (ni <= 0) c.dir = 1; if (ni >= day.top) c.dir = -1; return; }
+    }
+    c.f = nf;
+  }
+  function stepDay(dt) {
+    const d = day; d.t += dt; d.hour = 6 + 18 * d.t / d.len;
+    if (d.rooms.length && d.hour > 6.4 && d.hour < 21.6) {
+      const frac = (d.hour - 6.4) / 15.2;
+      while (d.spawned < frac * d.want && d.people.length < d.cap) { spawn(null); d.spawned++; }
+      if (d.spawned < frac * d.want - 3) d.spawned = Math.floor(frac * d.want - 3);     // do not pile up a backlog
+    }
+    for (const v of d.vips) if (!v.done && d.hour >= v.at) { v.done = true; spawn(v.room); }
+    for (const c of d.cars) stepCar(c, dt);
+    for (const p of d.people) stepPerson(p, dt);
+    if (d.people.some(p => p.dead)) d.people = d.people.filter(p => !p.dead);
+    for (const q of d.pops) q.t += dt; if (d.pops.length && d.pops[0].t > (d.pops[0].vip ? 3.5 : 1)) d.pops.shift();
+  }
+  function drawDay() {
+    const d = day, c = ctx;
+    drawSky(d.hour, d.t);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(layer, 0, 0); world(c);
+    for (const k of d.cars) { const x = liftX(k.i) - 12, y = -(k.f + 1) * RH + 10; R(c, x, y, 24, RH - 14, '#cfd8dc', 3); R(c, x + 2, y + 2, 20, RH - 18, '#f5f7fa', 2); { const ry = -(d.top + 1) * RH; if (y > ry) R(c, x + 11, ry, 1.5, y - ry, '#8a8fb5'); } }
+    for (const p of d.people) drawPerson(c, p, p.state === 'ride' ? -p.car.f * RH : -p.floor * RH);
+    const night = clamp((d.hour - 18.6) / 2.2, 0, 1);
+    if (night > 0) {
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = 'rgba(10,10,44,' + (night * 0.42) + ')'; c.fillRect(0, 0, W, H); world(c);
+      c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,200,110,' + (night * 0.2) + ')';
+      for (const r of d.rooms) if (!(r.type === 'office' && d.hour > 19) && !(d.hour > 23.2)) c.fillRect(slotX(r.slot) + 3, -(r.floor + 1) * RH + 4, RW - 6, RH - 10);
+      c.fillRect(0, -RH + 6, TW, RH - 14); c.globalCompositeOperation = 'source-over';
+    }
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const q of d.pops) {
+      if (q.vip) { c.font = '700 13px ' + FONT; const w = c.measureText(q.txt).width + 16; R(c, q.x - w / 2, q.y - 22 - q.t * 3, w, 20, '#ffd35a', 8); c.fillStyle = '#3a2500'; c.fillText(q.txt, q.x, q.y - 12 - q.t * 3); }
+      else { c.globalAlpha = clamp(1 - q.t, 0, 1); c.font = '700 12px ' + FONT; c.fillStyle = '#111'; c.fillText(q.txt, q.x + 0.8, q.y - q.t * 22 + 0.8); c.fillStyle = q.col; c.fillText(q.txt, q.x, q.y - q.t * 22); c.globalAlpha = 1; }
+    }
+    c.textAlign = 'left';
+  }
+  function redraw() {
+    if (!ctx) return;
+    layout(); drawTower();
+    if (day) { drawDay(); return; }
+    drawSky(10.5, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer, 0, 0);
+    if (flashId && cls) {
+      const r = cls.rooms.find(q => q.id === flashId);
+      if (r) { world(ctx); ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * Math.sin(flashT * 12)) + ')'; ctx.lineWidth = 5; ctx.strokeRect(slotX(r.slot) - 1, -(r.floor + 1) * RH - 1, RW + 2, RH); }
+    }
+  }
+  function flash(id) {
+    flashId = id; flashT = 0; const t0 = performance.now();
+    const tick = now => { if (flashId !== id || day) return; flashT = (now - t0) / 1000; if (flashT > 1.3) { flashId = null; redraw(); return; } redraw(); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  function ensureVisible(r) {
+    layout(); const sy = gy - (r.floor + 1) * RH * scale;            // screen y of the room top
+    if (sy < 10) scroll = clamp(scroll + (10 - sy), 0, maxScroll); else if (sy + RH * scale > H - 10) scroll = clamp(scroll - (sy + RH * scale - H + 10), 0, maxScroll);
+  }
+
+  /* ---------- day control ---------- */
+  function startDay(opts, done) {
+    if (day || !cls) return false;
+    const rooms = cls.rooms.slice();
+    let w = 0; for (const r of rooms) w += ALL[r.type].lm ? 3 : r.level;
+    day = { t: 0, len: opts.len || 75, hour: 6, rooms, people: [], pops: [], visits: {}, total: 0, spawned: 0, top: topFloor(), speed: 1,
+      want: clamp(Math.round(6 + w * 3.2), 8, lowFx ? 120 : 220), cap: lowFx ? 28 : 56, cars: [{ i: 0, f: 0, dir: 1, pause: 0 }, { i: 1, f: 0, dir: 1, pause: 0 }], vips: [], done, test: opts.test, frames: 0, worst: 0, onTick: opts.onTick };
+    for (const s of cls.students) if (s.b && s.b.vips > 0) { const r = bestRoom(s.id); if (r) for (let i = 0; i < Math.min(3, s.b.vips); i++) day.vips.push({ room: r, at: rnd(10, 17) }); }
+    layout(); drawTower();
+    let last = performance.now(); const t0 = last;
+    const tick = now => {
+      if (!day) return;
+      const real = Math.min(0.25, (now - last) / 1000); day.worst = Math.max(day.worst, now - last); last = now; day.frames++;
+      let left = real * day.speed;
+      while (left > 0 && day.t < day.len) { const dt = Math.min(0.05, left); stepDay(dt); left -= dt; }
+      drawDay();
+      if (day.onTick) day.onTick(day.hour, day.total);
+      if (day.test && now - t0 >= 5000) { const res = { fps: Math.round(day.frames / ((now - t0) / 1000)), worst: Math.round(day.worst), people: day.people.length }; day = null; done(res); return; }
+      if (day.t >= day.len) { const res = { visits: day.visits, total: day.total }; day = null; redraw(); done(res); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return true;
+  }
+  function speedTest(cb) {
+    const keep = cls, rooms = [], types = Object.keys(TYPES), students = [];
+    for (let i = 0; i < 12; i++) students.push({ id: 's' + i, name: 'Student ' + (i + 1), color: i, b: { neon: 1, gold: i < 4 ? 1 : 0, vips: 0, crown: i < 2 ? 1 : 0, stars: 0 } });
+    for (let f = 1; f <= 9; f++) for (let s = 0; s < 4; s++) rooms.push({ id: 'r' + f + s, owner: 's' + ((f * 4 + s) % 12), type: types[(f + s * 2) % types.length], level: 1 + (f + s) % 3, floor: f, slot: s });
+    cls = { code: 'TEST', students, rooms }; scroll = 0;
+    startDay({ len: 12, test: true }, res => { cls = keep; redraw(); cb(res); });
+  }
+  function hit(px, py) {
+    const wx = (px - ox) / scale, wy = (py - gy) / scale, f = Math.floor(-wy / RH);
+    if (!cls || f < 1 || wx < 0 || wx > TW) return null;
+    let s = -1; for (let i = 0; i < SLOTS; i++) if (wx >= slotX(i) && wx < slotX(i) + RW) s = i;
+    if (s < 0) return null;
+    const room = cls.rooms.find(r => r.floor === f && r.slot === s);
+    return room ? { room } : { floor: f, slot: s };
+  }
+
+  window.TowerView = {
+    TYPES, LANDMARKS, ALL, COLORS, SLOTS, bestRoom, nextSlot, preview, roomOpts, hit, flash, ensureVisible, startDay, speedTest, redraw,
+    init(canvas, change) {
+      cv = canvas; ctx = cv.getContext('2d'); layer = document.createElement('canvas'); lctx = layer.getContext('2d'); onChange = change;
+      cv.addEventListener('wheel', e => { if (!maxScroll) return; e.preventDefault(); scroll = clamp(scroll + (e.deltaY < 0 ? 60 : -60), 0, maxScroll); redraw(); }, { passive: false });
+      let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(redraw, 120); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+    },
+    setClass(c) { if (cls !== c) scroll = 0; cls = c; redraw(); },
+    select(id) { selId = id; redraw(); },
+    setLowFx(v) { lowFx = !!v; redraw(); },
+    skip() { if (day) day.speed = 14; },
+    running: () => !!day,
+    canScroll: () => maxScroll > 0,
+    _day: () => day
+  };
+})();

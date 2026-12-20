@@ -1,0 +1,466 @@
+/* Highrise Homeroom: classes, roster, points, building, saves. Drawing lives in sim.js. */
+(function () {
+  'use strict';
+  const V = window.TowerView, LS_KEY = 'h9tower.v1', MAX_STUDENTS = 13;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const int = (v, d, a, b) => { v = Math.round(Number(v)); return isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
+  const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const colorOf = s => V.COLORS[s.color % V.COLORS.length];
+  const RESETS = {                                               // GUESS: two reset modes
+    points: ['Points only', 'Points go back to 0. The tower, its rooms and unspent credits stay.'],
+    tower: ['New tower', 'Points, credits and every room are cleared. Names stay.']
+  };
+  const PRAISE = ['What a wonderful place!', 'Best room in the whole tower!', 'I am telling all my friends!', 'Five stars, no question!', 'This is first-class work!'];
+
+  const store = { classes: {}, deleted: [], lowFx: false, current: null };
+  const dirty = new Set();
+  let atHome = true, selId = null;
+  const cur = () => (atHome ? null : store.classes[store.current] || null);
+  const stu = id => { const c = cur(); return c && c.students.find(s => s.id === id); };
+
+  /* ================= data ================= */
+  const freshB = () => ({ neon: 0, gold: 0, landmark: 0, crown: 0, stars: 0, vips: 0 });
+  function newStudent(name, color) { return { id: uid(), name: String(name).trim().slice(0, 20), color, points: 0, credits: 0, today: 0, b: freshB() }; }
+  function newClass(code) { return { code, updatedAt: 0, session: 1, sinceReset: 0, day: 0, visitors: 0, settings: { cadence: 0, resetMode: 'points', dayLen: 75 }, students: [], rooms: [] }; }
+  function normalizeClass(c) {
+    if (!c || typeof c !== 'object') return null;
+    const code = cleanCode(c.code); if (!code) return null;
+    const out = newClass(code), s = c.settings || {};
+    out.updatedAt = Number(c.updatedAt) || 0; out.session = int(c.session, 1, 1, 9999); out.sinceReset = int(c.sinceReset, 0, 0, 99); out.day = int(c.day, 0, 0, 99999); out.visitors = int(c.visitors, 0, 0, 1e9);
+    out.settings = { cadence: int(s.cadence, 0, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points', dayLen: [60, 75, 90].includes(Number(s.dayLen)) ? Number(s.dayLen) : 75 };
+    const ids = {};
+    for (const h of (Array.isArray(c.students) ? c.students : []).slice(0, MAX_STUDENTS)) {
+      if (!h || !String(h.name || '').trim()) continue;
+      const n = newStudent(h.name, int(h.color, out.students.length, 0, 99)), b = h.b || {};
+      n.id = String(h.id || n.id).slice(0, 16); if (ids[n.id]) n.id = uid(); ids[n.id] = 1;
+      n.points = int(h.points, 0, 0, 999); n.credits = int(h.credits, 0, 0, 999); n.today = int(h.today, 0, 0, 999);
+      for (const k in n.b) n.b[k] = int(b[k], 0, 0, 99);
+      out.students.push(n);
+    }
+    const used = {};
+    for (const r of (Array.isArray(c.rooms) ? c.rooms : []).slice(0, 600)) {
+      if (!r || !V.ALL[r.type] || !ids[r.owner]) continue;
+      const f = int(r.floor, 0, 1, 200), sl = int(r.slot, -1, 0, V.SLOTS - 1); if (!f || sl < 0 || used[f + ':' + sl]) continue; used[f + ':' + sl] = 1;
+      out.rooms.push({ id: String(r.id || uid()).slice(0, 16), owner: r.owner, type: r.type, level: int(r.level, 1, 1, 3), floor: f, slot: sl, visits: int(r.visits, 0, 0, 1e9) });
+    }
+    return out;
+  }
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(LS_KEY); if (!raw) return;
+      const s = JSON.parse(raw);
+      for (const k in (s.classes || {})) { const c = normalizeClass(s.classes[k]); if (c) store.classes[c.code] = c; }
+      store.deleted = Array.isArray(s.deleted) ? s.deleted.map(cleanCode).filter(Boolean) : [];
+      store.lowFx = !!s.lowFx;
+      store.current = store.classes[s.current] ? s.current : (Object.keys(store.classes)[0] || null);
+    } catch (e) { /* storage unavailable: run in memory */ }
+  }
+  function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ } }
+  function save() { const c = cur(); if (c) { c.updatedAt = Date.now(); dirty.add(c.code); } saveLocal(); scheduleCloud(); }
+
+  /* ================= rules ================= */
+  const ownedLandmarks = (c, s) => c.rooms.filter(r => r.owner === s.id && V.LANDMARKS[r.type]).length;
+  const landmarkTokens = (c, s) => Math.max(0, s.b.landmark - ownedLandmarks(c, s));
+  function award(s) {
+    s.points++; s.credits++; s.today++;
+    const p = s.points, c = cur();
+    if (p === 5) { s.credits++; s.b.neon++; toast(s.name + ' reached 5 points: a bonus credit and a neon sign!'); }   // GUESS: 5 point reward
+    else if (p === 10) { s.b.gold++; s.b.vips++; showVip(s, 1, 'A VIP visits ' + s.name + '’s best room. It becomes a gold room!'); }
+    else if (p === 15) { s.b.landmark++; showVip(s, 0, 'EXTREMELY RARE: a landmark room is unlocked. Press Build to choose it.', 'LANDMARK UNLOCKED'); }   // GUESS: 15 point reward
+    else if (p === 20) { s.b.crown++; s.b.vips += 2; showVip(s, 3, 'ULTRA RARE: 3 VIP compliments in total, and a crown on the roof!'); }
+    else if (p > 20 && p % 5 === 0) { s.b.stars++; toast(s.name + ' put a star on the roof!'); }
+    else if (!c.rooms.some(r => r.owner === s.id) && s.credits === 1) toast(s.name + ' can build a first room. Press Build.');
+    save(); render();
+  }
+  function unaward(s) {
+    if (s.points <= 0) return;
+    const p = s.points, dec = k => { s.b[k] = Math.max(0, s.b[k] - 1); };
+    if (p === 5) { s.credits--; dec('neon'); } else if (p === 10) { dec('gold'); dec('vips'); } else if (p === 15) dec('landmark');
+    else if (p === 20) { dec('crown'); dec('vips'); dec('vips'); } else if (p > 20 && p % 5 === 0) dec('stars');
+    s.points--; s.credits = Math.max(0, s.credits - 1); s.today = Math.max(0, s.today - 1);
+    save(); render();
+  }
+  function build(s, type) {
+    const c = cur(), lm = !!V.LANDMARKS[type];
+    if (lm ? landmarkTokens(c, s) < 1 : s.credits < 1) return null;
+    const n = V.nextSlot(), r = { id: uid(), owner: s.id, type, level: lm ? 3 : 1, floor: n.floor, slot: n.slot, visits: 0 };
+    if (!lm) s.credits--;
+    c.rooms.push(r); c.builtToday = (c.builtToday || 0) + 1; save(); return r;
+  }
+  function upgrade(r) {
+    const s = stu(r.owner); if (!s || s.credits < 1 || r.level >= 3 || V.LANDMARKS[r.type]) return false;
+    s.credits--; r.level++; save(); return true;
+  }
+  function removeRoom(r) {
+    const c = cur(), s = stu(r.owner);
+    c.rooms = c.rooms.filter(x => x !== r); if (s && !V.LANDMARKS[r.type]) s.credits += r.level;      // credits come back
+    save();
+  }
+  function doReset(c, mode) {
+    for (const s of c.students) { s.points = 0; s.today = 0; if (mode === 'tower') { s.credits = 0; s.b = freshB(); } }
+    if (mode === 'tower') { c.rooms = []; c.day = 0; c.visitors = 0; }
+    c.sinceReset = 0;
+  }
+  function endSession() {
+    const c = cur(), sum = { code: c.code, session: c.session, rows: c.students.map(s => ({ name: s.name, color: colorOf(s), today: s.today, points: s.points })).sort((a, b) => b.today - a.today), built: c.builtToday || 0, rooms: c.rooms.length, reset: null };
+    c.session++; c.sinceReset++; c.builtToday = 0; for (const s of c.students) s.today = 0;
+    if (c.settings.cadence && c.sinceReset >= c.settings.cadence) { doReset(c, c.settings.resetMode); sum.reset = c.settings.resetMode; }
+    save(); return sum;
+  }
+  function applyDay(res) {
+    const c = cur(); if (!c) return null;
+    c.day++; c.visitors += res.total;
+    const per = {}, rows = [];
+    for (const r of c.rooms) { const n = res.visits[r.id] || 0; r.visits += n; per[r.owner] = (per[r.owner] || 0) + n; if (n) rows.push({ r, n }); }
+    rows.sort((a, b) => b.n - a.n); save();
+    return { day: c.day, total: res.total, top: rows.slice(0, 3), per };
+  }
+
+  /* ================= effects ================= */
+  function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; const box = $('#toasts'); while (box.children.length >= 3) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3200); }
+  function sparkles(n) { let h = ''; for (let i = 0; i < n; i++) h += `<span class="spark" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.6).toFixed(2)}s">✦</span>`; return h; }
+  function showVip(s, n, line, title) {
+    const c = cur(), best = V.bestRoom(s.id), o = document.createElement('div');
+    o.className = 'ov';
+    const img = best ? `<img class="cprev" alt="" src="${V.preview(best.type, best.level, { owner: s.name, color: colorOf(s), gold: true, neon: s.b.neon > 0 })}">` : '';
+    o.innerHTML = `<div class="rays"></div>${sparkles(store.lowFx ? 8 : 26)}<div class="compl"><div class="ctitle">${title || (n > 1 ? n + ' VIP COMPLIMENTS' : 'VIP COMPLIMENT')}</div>
+      <div class="cname" style="color:${colorOf(s)}">${esc(s.name)}</div>${img}<div class="csub">${n ? '“' + pick(PRAISE) + '”<br>' : ''}${esc(line)}</div></div>`;
+    $('#fx').appendChild(o);
+    const kill = () => o.remove(); o.addEventListener('click', kill); setTimeout(kill, 9000);
+    void c;
+  }
+
+  /* ================= render ================= */
+  function render() {
+    const c = cur();
+    document.body.classList.toggle('home', !c); document.body.classList.toggle('lowfx', store.lowFx);
+    $('#sessionInfo').textContent = c ? `${c.code} · class ${c.session} · day ${c.day}` : '';
+    $('#playBtn').disabled = V.running();
+    if (c && selId && !stu(selId)) selId = null;
+    V.setClass(c); V.select(selId);
+    renderSide();
+    $('#hint').textContent = !c ? '' : V.running() ? '' : c.rooms.length ? 'Click a room to upgrade it.' + (V.canScroll() ? ' Scroll the mouse wheel to see higher floors.' : '') : 'Give a point with +1, then press Build.';
+  }
+  function renderSide() {
+    const c = cur(), el = $('#side'); if (!c) { el.innerHTML = ''; return; }
+    if (!c.students.length) { el.innerHTML = '<div class="empty">No students yet.<br><br><button class="btn primary" data-act="roster">Open the roster</button></div>'; return; }
+    el.innerHTML = `<div class="sidehead"><span>${c.students.length} students · ${c.rooms.length} rooms</span><span class="grow"></span><span>points</span></div>` + c.students.map(s => {
+      const lm = landmarkTokens(c, s), can = s.credits > 0 || lm > 0, next = s.points < 20 ? (Math.floor(s.points / 5) + 1) * 5 : 0;
+      return `<div class="srow ${s.id === selId ? 'sel' : ''}" style="--sc:${colorOf(s)}" data-act="select" data-id="${s.id}">
+        <div class="nm"><b>${esc(s.name)}</b><small>🔨 ${s.credits} credit${s.credits === 1 ? '' : 's'}${lm ? ' · ★ landmark' : ''}${next ? ' · next: ' + next : ''}</small></div>
+        <button class="btn bld ${can ? 'ready' : ''}" data-act="build" data-id="${s.id}" title="Build or upgrade a room">Build</button>
+        <span class="pts">${s.points}</span>
+        <button class="btn plus" data-act="award" data-id="${s.id}" title="Give 1 point">+1</button>
+        <button class="btn minus" data-act="unaward" data-id="${s.id}" title="Take 1 point back">−</button></div>`;
+    }).join('');
+  }
+
+  /* ================= dialogs ================= */
+  function modal(html, cls) { $('#modalRoot').innerHTML = `<div class="veil" data-act="veil"><div class="modal ${cls || ''}" role="dialog">${html}</div></div>`; return $('#modalRoot .modal'); }
+  function closeModal() { $('#modalRoot').innerHTML = ''; }
+  let confirmCb = null;
+  function askConfirm(title, bodyHtml, okLabel, cb, danger) {
+    confirmCb = cb;
+    modal(`<h2>${title}</h2><div class="body">${bodyHtml}</div><div class="row end"><button class="btn" data-act="close">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" data-act="confirmOk">${okLabel}</button></div>`, 'narrow');
+  }
+  function openClasses() {
+    const codes = Object.keys(store.classes).sort();
+    const rows = codes.map(k => {
+      const c = store.classes[k];
+      return `<div class="lrow ${!atHome && k === store.current ? 'on' : ''}"><button class="btn grow left" data-act="switchClass" data-code="${k}"><b>${esc(k)}</b> <span class="dim">${c.students.length} student${c.students.length === 1 ? '' : 's'} · ${c.rooms.length} rooms · class ${c.session}${c.updatedAt ? ' · saved ' + new Date(c.updatedAt).toLocaleDateString() : ''}</span></button>
+        <button class="btn sm danger" data-act="delClass" data-code="${k}">Delete</button></div>`;
+    }).join('') || '<p class="dim">No classes yet. Type a class code below to start.</p>';
+    modal(`<h2>Classes</h2><div class="list">${rows}</div><h3>New class</h3>
+      <div class="row wrap"><input id="ncCode" class="in" maxlength="12" placeholder="Class code, e.g. 5B4Q" autocomplete="off">
+        <label class="dim">Copy names from <select id="ncFrom" class="in"><option value="">(start empty)</option>${codes.map(k => `<option>${esc(k)}</option>`).join('')}</select></label>
+        <button class="btn primary" data-act="createClass">Create</button></div>
+      <div class="row end"><button class="btn" data-act="importOpen">Import a saved class…</button>${cur() ? '<button class="btn" data-act="close">Close</button>' : ''}</div>`);
+    const i = $('#ncCode'); if (i && !codes.length) i.focus();
+  }
+  function createClass() {
+    const code = cleanCode($('#ncCode').value), from = $('#ncFrom').value;
+    if (!code) return toast('Type a class code first (letters and numbers).');
+    if (store.classes[code]) return toast('Class ' + code + ' already exists.');
+    const c = newClass(code);
+    if (from && store.classes[from]) c.students = store.classes[from].students.map((s, i) => newStudent(s.name, i));
+    store.classes[code] = c; store.deleted = store.deleted.filter(x => x !== code);
+    store.current = code; atHome = false; selId = null; save(); render();
+    if (c.students.length) closeModal(); else openRoster();
+  }
+  function openRoster() {
+    const c = cur(); if (!c) return openClasses();
+    const rows = c.students.map(s => `<div class="lrow" style="--sc:${colorOf(s)}"><span class="dot"></span><input class="in grow" data-rename="${s.id}" maxlength="20" value="${esc(s.name)}">
+      <span class="dim">${s.points} pts</span><button class="btn sm danger" data-act="delStudent" data-id="${s.id}">Remove</button></div>`).join('') || '<p class="dim">No students yet.</p>';
+    const full = c.students.length >= MAX_STUDENTS;
+    modal(`<h2>Roster for ${esc(c.code)} <span class="dim">${c.students.length} / ${MAX_STUDENTS}</span></h2><div class="list">${rows}</div>
+      <h3>Add names</h3><p class="dim" style="margin:0">One name per line. You can paste a whole list.</p>
+      <textarea id="bulkTxt" class="in area" rows="4" placeholder="Mina&#10;Tom&#10;Alex" ${full ? 'disabled' : ''}></textarea>
+      <div class="row end"><button class="btn primary" data-act="bulkAdd" ${full ? 'disabled' : ''}>Add to roster</button><button class="btn" data-act="close">Done</button></div>`);
+  }
+  function addNames(c, text) {
+    let added = 0;
+    for (const line of String(text).split(/\r?\n/)) {
+      if (c.students.length >= MAX_STUDENTS) break;
+      const name = line.split(',')[0].trim(); if (!name) continue;
+      const usedCols = c.students.map(s => s.color); let col = 0; while (usedCols.includes(col)) col++;
+      c.students.push(newStudent(name, col)); added++;
+    }
+    return added;
+  }
+  function typeCard(type, s, lm) {
+    const T = V.ALL[type];
+    return `<button class="tcard ${lm ? 'lm' : ''}" data-act="buildGo" data-id="${s.id}" data-type="${type}"><img alt="" src="${V.preview(type, lm ? 3 : 1, { owner: s.name, color: colorOf(s) })}">${esc(T.name)}${lm ? ' · free' : ''}</button>`;
+  }
+  function openBuild(id) {
+    const c = cur(), s = stu(id); if (!s) return;
+    if (V.running()) return toast('Wait for the day to end before building.');
+    const lm = landmarkTokens(c, s), mine = c.rooms.filter(r => r.owner === s.id);
+    const mineHtml = mine.map(r => `<div class="lrow"><div class="grow"><b>${esc(V.ALL[r.type].name)}</b> <span class="dim">floor ${r.floor} · ${V.LANDMARKS[r.type] ? 'landmark' : 'level ' + r.level} · ${r.visits} visitors</span></div>
+      ${V.LANDMARKS[r.type] ? '' : r.level >= 3 ? '<span class="gold">★★★ top level</span>' : `<button class="btn sm ${s.credits ? 'primary' : ''}" data-act="upgrade" data-rid="${r.id}" data-from="build" ${s.credits ? '' : 'disabled'}>Upgrade to level ${r.level + 1}</button>`}</div>`).join('');
+    modal(`<h2><span style="color:${colorOf(s)}">${esc(s.name)}</span> builds <span class="dim">🔨 ${s.credits} credit${s.credits === 1 ? '' : 's'}</span></h2>
+      ${lm ? `<h3 class="gold">★ Landmark unlocked (free, choose one)</h3><div class="grid">${Object.keys(V.LANDMARKS).map(t => typeCard(t, s, true)).join('')}</div>` : ''}
+      ${mine.length ? `<h3>Upgrade a room (1 credit)</h3><div class="list" style="max-height:22vh">${mineHtml}</div>` : ''}
+      <h3>New room (1 credit)</h3>${s.credits ? `<div class="grid five">${Object.keys(V.TYPES).map(t => typeCard(t, s, false)).join('')}</div>` : '<p class="dim">No credits left. Each point gives 1 credit.</p>'}
+      <div class="row end"><button class="btn" data-act="close">Close</button></div>`);
+  }
+  function openRoom(r) {
+    const s = stu(r.owner), T = V.ALL[r.type], lm = !!V.LANDMARKS[r.type];
+    modal(`<h2>${esc(T.name)} <span class="dim">floor ${r.floor}</span></h2><img class="rprev" alt="" src="${V.preview(r.type, r.level, V.roomOpts(r))}">
+      <p>Owner: <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : '?'}</b> · ${lm ? 'landmark' : 'level ' + r.level + ' of 3'} · ${r.visits} visitors so far${s ? ' · 🔨 ' + s.credits + ' credits' : ''}</p>
+      <div class="row end"><button class="btn danger sm" data-act="removeRoom" data-rid="${r.id}">Remove room</button><span class="grow"></span>
+      ${lm || r.level >= 3 ? '' : `<button class="btn primary" data-act="upgrade" data-rid="${r.id}" ${s && s.credits ? '' : 'disabled'}>Upgrade to level ${r.level + 1} (1 credit)</button>`}<button class="btn" data-act="close">Close</button></div>`, 'narrow');
+  }
+  function openStandings() {
+    const c = cur(); if (!c) return;
+    const rows = c.students.map(s => ({ s, rooms: c.rooms.filter(r => r.owner === s.id), })).map(o => Object.assign(o, { vis: o.rooms.reduce((a, r) => a + r.visits, 0) })).sort((a, b) => b.s.points - a.s.points || b.vis - a.vis);
+    modal(`<h2>Standings · ${esc(c.code)}</h2><table class="st"><tr><th></th><th>Student</th><th>Points</th><th>Rooms</th><th>Visitors</th><th>VIP</th></tr>
+      ${rows.map((o, i) => `<tr style="--sc:${colorOf(o.s)}"><td>${i + 1}</td><td><span class="dot" style="display:inline-block;vertical-align:middle"></span> <b>${esc(o.s.name)}</b></td><td class="gold"><b>${o.s.points}</b></td><td>${o.rooms.length}</td><td>${o.vis}</td><td>${'★'.repeat(Math.min(6, o.s.b.vips))}</td></tr>`).join('')}</table>
+      <p class="dim">Tower: ${c.rooms.length} rooms on ${c.rooms.reduce((m, r) => Math.max(m, r.floor), 0)} floors · ${c.visitors} visitors in ${c.day} day${c.day === 1 ? '' : 's'}.</p>
+      <div class="row end"><button class="btn primary" data-act="close">Close</button></div>`);
+  }
+  function showDayReport(rep) {
+    const c = cur(); if (!c || !rep) return;
+    const max = Math.max(1, ...c.students.map(s => rep.per[s.id] || 0));
+    modal(`<h2>Day ${rep.day} report</h2><p class="big"><span class="gold">${rep.total}</span> visitors today</p>
+      ${rep.top.length ? '<h3>Busiest rooms</h3>' + rep.top.map((t, i) => { const s = stu(t.r.owner); return `<div class="lrow"><b>${i + 1}.</b><div class="grow"><b>${esc(V.ALL[t.r.type].name)}</b> <span class="dim">floor ${t.r.floor}</span> · <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : ''}</b></div><b>${t.n} visitors</b></div>`; }).join('') : '<p class="dim">Nobody came. Build some rooms first.</p>'}
+      <h3>Visitors by student</h3>${c.students.map(s => `<div class="row tight" style="--sc:${colorOf(s)};margin-top:4px"><span style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span><div class="grow"><div class="bar" style="width:${Math.round((rep.per[s.id] || 0) / max * 100)}%"></div></div><b style="width:34px;text-align:right">${rep.per[s.id] || 0}</b></div>`).join('')}
+      <div class="row end"><button class="btn primary" data-act="close">Close</button></div>`);
+  }
+  function playDay() {
+    const c = cur(); if (!c || V.running()) return;
+    if (!c.rooms.length) return toast('Build at least one room first.');
+    closeModal(); $('#hud').hidden = false;
+    V.startDay({ len: c.settings.dayLen, onTick: (hour, total) => { const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors'; } },
+      res => { $('#hud').hidden = true; const rep = applyDay(res); render(); showDayReport(rep); });
+    render();
+  }
+  function openEndSession() {
+    const c = cur(); if (!c) return;
+    const willReset = c.settings.cadence && c.sinceReset + 1 >= c.settings.cadence;
+    askConfirm('End class ' + c.session + '?', `<p>Everything is saved. Next time, choose ${esc(c.code)} from the class list to carry on.</p>${willReset ? `<p class="warn">Automatic reset is due: <b>${RESETS[c.settings.resetMode][0]}</b>. ${RESETS[c.settings.resetMode][1]}</p>` : ''}`, 'End class and save', () => {
+      const sum = endSession();
+      modal(`<h2>Class ${sum.session} of ${esc(sum.code)} is saved</h2><p>${sum.built} room${sum.built === 1 ? '' : 's'} built or upgraded today · ${sum.rooms} rooms in the tower.</p>
+        <table class="st"><tr><th>Student</th><th>Points today</th><th>Total</th></tr>${sum.rows.map(r => `<tr style="--sc:${r.color}"><td><span class="dot" style="display:inline-block;vertical-align:middle"></span> ${esc(r.name)}</td><td class="gold"><b>+${r.today}</b></td><td>${r.points}</td></tr>`).join('')}</table>
+        ${sum.reset ? `<p class="warn">Reset done: ${RESETS[sum.reset][0]}.</p>` : ''}
+        <div class="row end"><button class="btn" data-act="close">Stay in this class</button><button class="btn primary" data-act="goHome">Back to the class list</button></div>`);
+      render();
+    });
+  }
+  function openStartOver() {
+    const c = cur(); if (!c) return;
+    modal(`<h2>Start over · ${esc(c.code)}</h2><p class="dim">Choose what to clear. Names always stay.</p>
+      ${Object.keys(RESETS).map(k => `<button class="choice" data-act="resetGo" data-v="${k}"><b>${RESETS[k][0]}</b><span>${RESETS[k][1]}</span></button>`).join('')}
+      <div class="row end"><button class="btn primary" data-act="close">Cancel, keep everything</button></div>`, 'narrow');
+  }
+  function openSettings() {
+    const c = cur(); if (!c) return openClasses();
+    const s = c.settings, opt = (f, v, label) => `<button class="btn sm ${String(s[f]) === String(v) ? 'on' : ''}" data-act="setOpt" data-f="${f}" data-v="${v}">${label}</button>`;
+    modal(`<h2>Settings · ${esc(c.code)}</h2>
+      <div class="fl"><span>Automatic reset</span><div class="row tight wrap">${opt('cadence', 1, 'Every class')}${opt('cadence', 2, 'Every 2 classes')}${opt('cadence', 3, 'Every 3 classes')}${opt('cadence', 0, 'Only when I choose')}</div></div>
+      <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
+      <div class="fl"><span>A day lasts</span><div class="row tight wrap">${opt('dayLen', 60, '60 seconds')}${opt('dayLen', 75, '75 seconds')}${opt('dayLen', 90, '90 seconds')}</div></div>
+      <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple (slow PC)</button></div></div>
+      <h3>Save file</h3><p class="dim">This class saves by itself after every click. A backup lets you keep a copy or move the class to another computer.</p>
+      <div class="row wrap"><button class="btn" data-act="exportOpen">Export this class…</button><button class="btn" data-act="importOpen">Import…</button>
+        <button class="btn" data-act="speedTest" title="Checks how smoothly this computer runs a busy day">Speed test</button><span class="grow"></span><button class="btn danger" data-act="startOver">Start over…</button></div>
+      <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`);
+  }
+  function speedTest() {
+    if (V.running()) return; closeModal(); toast('Speed test: a busy 9-floor tower for 5 seconds…');
+    V.speedTest(res => {
+      const verdict = res.fps >= 45 ? 'Smooth. Full effects are fine on this computer.' : res.fps >= 25 ? 'Usable, a little choppy. Consider Simple effects in Settings.' : 'Slow. Switch Effects to Simple in Settings.';
+      modal(`<h2>Speed test result</h2><p class="big"><span class="gold">${res.fps}</span> frames per second</p><p>${verdict}</p>
+        <p class="dim">Longest single pause: ${res.worst} ms · effects: ${store.lowFx ? 'Simple' : 'Full'} · screen ${window.innerWidth}×${window.innerHeight}</p>
+        <div class="row end"><button class="btn" data-act="speedTest">Run again</button><button class="btn primary" data-act="settings">Back to settings</button></div>`, 'narrow');
+      render();
+    });
+  }
+  let downloads = null;
+  function openExport() {
+    const c = cur(); if (!c) return;
+    modal(`<h2>Export ${esc(c.code)}</h2><p class="dim">Copy this text into a file or note to keep a backup. Import it later from Settings.</p><textarea id="expTxt" class="in area" rows="10" readonly></textarea>
+      <div class="row end"><button class="btn primary" data-act="expCopy">Copy</button>${downloads ? '<button class="btn" data-act="expFile">Download file</button>' : ''}<button class="btn" data-act="close">Close</button></div>`);
+    $('#expTxt').value = JSON.stringify({ app: 'highrise-homeroom', v: 1, class: c }, null, 1);
+  }
+  function openImport() {
+    const c = cur();
+    modal(`<h2>Import</h2><p class="dim">Paste an exported class, or choose its file. A plain list of names (one per line) is added to the roster. A Starfall Homeroom export brings in its names only.</p>
+      <textarea id="impTxt" class="in area" rows="8" placeholder="Paste here"></textarea>
+      <div class="row wrap"><input type="file" id="impFile" accept=".json,.txt,application/json,text/plain"><label class="dim">Into class <input id="impCode" class="in short" maxlength="12" value="${c ? esc(c.code) : ''}" placeholder="code"></label></div>
+      <div class="row end"><button class="btn" data-act="${c ? 'close' : 'classes'}">Cancel</button><button class="btn primary" data-act="impGo">Import</button></div>`);
+    $('#impFile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('#impTxt').value = String(r.result); sniff(); }; r.readAsText(f); });
+    $('#impTxt').addEventListener('input', sniff);
+  }
+  function parseImport(text) {
+    try {
+      const o = JSON.parse(text), k = o && o.class ? o.class : o;
+      if (k && Array.isArray(k.heroes) && !k.students) return { names: k.heroes.map(h => h && h.name).filter(Boolean), code: cleanCode(k.code) };   // RPG export
+      const c = normalizeClass(k); return c ? { cls: c, code: c.code } : null;
+    } catch (e) { return null; }
+  }
+  function sniff() { const p = parseImport($('#impTxt').value); if (p && p.code && !$('#impCode').value) $('#impCode').value = p.code; }
+  function doImport() {
+    const text = $('#impTxt').value.trim(), code = cleanCode($('#impCode').value);
+    if (!text) return toast('Paste something to import first.');
+    if (!code) return toast('Type the class code to import into.');
+    const p = parseImport(text);
+    const go = () => {
+      if (p && p.cls) { p.cls.code = code; store.classes[code] = p.cls; }
+      else {
+        if (!store.classes[code]) store.classes[code] = newClass(code);
+        if (!addNames(store.classes[code], p ? p.names.join('\n') : text)) { toast('Nothing to import: no names found, or the class is full.'); return; }
+      }
+      store.deleted = store.deleted.filter(x => x !== code); store.current = code; atHome = false; selId = null; save(); render(); closeModal(); toast('Imported into class ' + code + '.');
+    };
+    if (p && p.cls && store.classes[code]) askConfirm('Replace class ' + esc(code) + '?', '<p class="warn">Class ' + esc(code) + ' already exists. Importing replaces its roster, points and tower.</p>', 'Replace', go, true); else go();
+  }
+
+  /* ================= clicks ================= */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-act]'); if (!t) return;
+    const act = t.dataset.act, c = cur(), s = t.dataset.id ? stu(t.dataset.id) : null, room = t.dataset.rid && c ? c.rooms.find(r => r.id === t.dataset.rid) : null;
+    switch (act) {
+      case 'veil': if (e.target === t && cur()) closeModal(); break;
+      case 'close': if (cur()) closeModal(); else openClasses(); break;
+      case 'confirmOk': { const cb = confirmCb; confirmCb = null; closeModal(); if (cb) cb(); break; }
+      case 'classes': if (V.running()) return toast('Wait for the day to end.'); openClasses(); break;
+      case 'goHome': atHome = true; selId = null; render(); openClasses(); break;
+      case 'switchClass': store.current = t.dataset.code; atHome = false; selId = null; saveLocal(); closeModal(); render(); break;
+      case 'createClass': createClass(); break;
+      case 'delClass': { const code = t.dataset.code; askConfirm('Delete class ' + esc(code) + '?', '<p class="warn">This deletes the roster, points and tower of ' + esc(code) + ' for good.</p>', 'Delete', () => { delete store.classes[code]; store.deleted.push(code); dirty.delete(code); if (store.current === code) { store.current = null; atHome = true; } saveLocal(); scheduleCloud(); render(); openClasses(); }, true); break; }
+      case 'roster': openRoster(); break;
+      case 'bulkAdd': { const n = addNames(c, $('#bulkTxt').value); if (!n) return toast('Type at least one name.'); save(); render(); openRoster(); break; }
+      case 'delStudent': if (s) askConfirm('Remove ' + esc(s.name) + '?', '<p class="warn">Their points and their rooms are removed too.</p>', 'Remove', () => { c.students = c.students.filter(x => x !== s); c.rooms = c.rooms.filter(r => r.owner !== s.id); save(); render(); openRoster(); }, true); break;
+      case 'select': if (e.target.closest('button')) break; selId = selId === t.dataset.id ? null : t.dataset.id; render(); break;
+      case 'award': if (s) { e.stopPropagation(); award(s); } break;
+      case 'unaward': if (s) unaward(s); break;
+      case 'build': if (s) openBuild(s.id); break;
+      case 'buildGo': if (s) { const r = build(s, t.dataset.type); if (!r) return toast('No credit for that.'); closeModal(); selId = null; render(); V.ensureVisible(r); V.redraw(); V.flash(r.id); toast(s.name + ' built a ' + V.ALL[r.type].name + ' on floor ' + r.floor + '.'); } break;
+      case 'upgrade': if (room && upgrade(room)) { const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o && o.credits) openBuild(o.id); else closeModal(); V.flash(room.id); toast(V.ALL[room.type].name + ' is now level ' + room.level + '.'); } break;
+      case 'removeRoom': if (room) askConfirm('Remove this ' + esc(V.ALL[room.type].name) + '?', '<p>The room is taken out of the tower. Its credits go back to the owner.</p>', 'Remove', () => { removeRoom(room); render(); }, true); break;
+      case 'standings': openStandings(); break;
+      case 'play': playDay(); break;
+      case 'skip': V.skip(); break;
+      case 'endSession': if (V.running()) return toast('Wait for the day to end.'); openEndSession(); break;
+      case 'settings': openSettings(); break;
+      case 'setOpt': c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? t.dataset.v : Number(t.dataset.v); save(); openSettings(); break;
+      case 'setFx': store.lowFx = t.dataset.v === '1'; V.setLowFx(store.lowFx); saveLocal(); render(); openSettings(); break;
+      case 'speedTest': speedTest(); break;
+      case 'startOver': openStartOver(); break;
+      case 'resetGo': { const m = t.dataset.v; askConfirm(RESETS[m][0] + '?', '<p class="warn">' + RESETS[m][1] + ' This cannot be undone.</p>', 'Yes, ' + RESETS[m][0].toLowerCase(), () => { doReset(c, m); save(); render(); toast('Done: ' + RESETS[m][0] + '.'); }, true); break; }
+      case 'exportOpen': openExport(); break;
+      case 'expCopy': { const x = $('#expTxt'); x.select(); (navigator.clipboard ? navigator.clipboard.writeText(x.value) : Promise.reject()).then(() => toast('Copied.'), () => toast('Press Ctrl+C to copy.')); break; }
+      case 'expFile': if (downloads) downloads.save({ filename: 'highrise-' + c.code + '.json', data: $('#expTxt').value }).then(() => toast('Saved.'), err => { if (!err || err.code !== 'declined') toast('Could not save the file. Use Copy instead.'); }); break;
+      case 'importOpen': openImport(); break;
+      case 'impGo': doImport(); break;
+      case 'fullscreen': try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => toast('Press F11 for full screen.')); } catch (err) { toast('Press F11 for full screen.'); } break;
+    }
+  });
+  document.addEventListener('change', e => {
+    const id = e.target.dataset && e.target.dataset.rename, s = id && stu(id); if (!s) return;
+    const v = e.target.value.trim().slice(0, 20); if (v) { s.name = v; save(); render(); } else e.target.value = s.name;
+  });
+  $('#cv').addEventListener('click', e => {
+    const c = cur(); if (!c || V.running()) return;
+    const b = e.currentTarget.getBoundingClientRect(), h = V.hit(e.clientX - b.left, e.clientY - b.top);
+    if (h && h.room) openRoom(h.room); else if (h && selId) openBuild(selId);
+  });
+
+  /* ================= cloud save (same method as Starfall Homeroom) =================
+     Each class is one document, classes/<code>. The browser copy is used at once; the cloud copy wins only when newer.
+     Nothing is written to the cloud before the first cloud read has answered. */
+  let db = null, flushTimer = 0, flushing = false, flushAgain = false, retries = 0;
+  function setCloud(state) {
+    const el = $('#cloud'); if (!el) return;
+    const map = { connecting: ['…', 'Connecting to cloud save'], ok: ['☁ Saved', 'Saved to the cloud and on this PC'], saving: ['☁ Saving…', 'Saving'],
+      local: ['💾 This PC only', 'Saved in this browser only. Export a backup from Settings to move it.'], error: ['⚠ This PC only', 'Cloud save could not be reached. Saved in this browser; it will retry.'] };
+    el.textContent = map[state][0]; el.title = map[state][1]; el.className = state;
+  }
+  function scheduleCloud() { if (!db) return; setCloud('saving'); clearTimeout(flushTimer); flushTimer = setTimeout(flush, 1200); }
+  async function flush() {
+    if (!db) return;
+    if (flushing) { flushAgain = true; return; }
+    flushing = true;
+    try {
+      for (const code of Array.from(dirty)) {
+        const c = store.classes[code]; dirty.delete(code); if (!c) continue;
+        try { await db.doc('classes/' + code).set({ code, updatedAt: c.updatedAt, json: JSON.stringify(c) }); } catch (e) { dirty.add(code); throw e; }
+      }
+      for (const code of store.deleted.slice()) { await db.doc('classes/' + code).delete(); store.deleted = store.deleted.filter(x => x !== code); saveLocal(); }
+      retries = 0; setCloud('ok');
+    } catch (e) { setCloud('error'); if (retries++ < 4) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 8000 * retries); } }
+    flushing = false;
+    if (flushAgain) { flushAgain = false; flush(); }
+  }
+  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  async function cloudLoad(d, attempt) {
+    try {
+      const snap = await timeout(d.collection('classes').get(), 10000);
+      const seen = new Set(); let changed = false;
+      for (const doc of snap.docs) {
+        const data = doc.data(); if (!data || typeof data.json !== 'string') continue;
+        let rc = null; try { rc = normalizeClass(JSON.parse(data.json)); } catch (e) { /* skip */ }
+        if (!rc) continue;
+        seen.add(rc.code);
+        if (store.deleted.includes(rc.code)) continue;
+        const lc = store.classes[rc.code];
+        if (!lc || rc.updatedAt > (lc.updatedAt || 0)) { if (!(V.running() && rc.code === store.current && !atHome)) { store.classes[rc.code] = rc; changed = true; } }
+        else if ((lc.updatedAt || 0) > rc.updatedAt) dirty.add(rc.code);
+      }
+      if (snap.metadata && snap.metadata.fromCache) { if (attempt < 3) setTimeout(() => cloudLoad(d, attempt + 1), 15000); }
+      else for (const code in store.classes) if (!seen.has(code)) dirty.add(code);
+      db = d;
+      if (changed) { if (!store.classes[store.current]) store.current = Object.keys(store.classes)[0] || null; saveLocal(); render(); if (!cur()) openClasses(); }
+      if (dirty.size || store.deleted.length) flush(); else setCloud('ok');
+    } catch (e) { setCloud('error'); if (attempt < 3) setTimeout(() => cloudLoad(d, attempt + 1), attempt ? 60000 : 15000); }
+  }
+  async function initCloud() {
+    if (!window.claude || !window.claude.use) { setCloud('local'); return; }
+    setCloud('connecting');
+    window.claude.use('downloads').then(x => { downloads = x || null; }, () => { });
+    let d = null; try { d = await window.claude.use('db'); } catch (e) { /* none */ }
+    if (!d) { setCloud('local'); return; }
+    cloudLoad(d, 0);
+  }
+
+  /* ================= boot ================= */
+  function start(hot) {
+    loadLocal();
+    if (hot && hot.store && hot.store.classes) {                  // state carried across a live update of the page
+      for (const k in hot.store.classes) { const c = normalizeClass(hot.store.classes[k]); if (c && (!store.classes[c.code] || c.updatedAt > store.classes[c.code].updatedAt)) store.classes[c.code] = c; }
+      if (store.classes[hot.store.current]) store.current = hot.store.current;
+    }
+    atHome = !(hot && hot.inClass && store.classes[store.current]);
+    V.init($('#cv')); V.setLowFx(store.lowFx); render();
+    if (atHome) openClasses();
+    initCloud();
+  }
+  const hotApi = window.claude && window.claude.hot;
+  if (hotApi && hotApi.snapshot) hotApi.snapshot(() => ({ inClass: !atHome, store: { current: store.current, classes: store.classes } }));
+  if (hotApi && hotApi.ready) hotApi.ready(start); else start((hotApi && hotApi.data) || {});
+
+  window.__tower = { store: () => store, cur, stu, award, unaward, build, upgrade, endSession, doReset, applyDay, landmarkTokens };   // for testing
+})();
