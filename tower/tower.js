@@ -340,7 +340,12 @@
       <div class="fl"><span>A day lasts</span><div class="row tight wrap">${opt('dayLen', 60, '60 seconds')}${opt('dayLen', 75, '75 seconds')}${opt('dayLen', 90, '90 seconds')}</div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple (slow PC)</button></div></div>
       <div class="fl"><span>Sound</span><div class="row tight wrap"><button class="btn sm ${store.sound ? 'on' : ''}" data-act="setSnd" data-v="1">On</button><button class="btn sm ${store.sound ? '' : 'on'}" data-act="setSnd" data-v="0">Off</button></div></div>
-      <div class="fl"><span>Listen</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="dayEnd">Cash register</button><button class="btn sm" data-act="hear" data-v="build">Building</button><button class="btn sm" data-act="hear" data-v="crowd">Crowd, 5 seconds</button></div></div>
+      <div class="fl"><span>Listen</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="register">Cash register</button><button class="btn sm" data-act="hear" data-v="build">Building</button><button class="btn sm" data-act="hear" data-v="crowd">Crowd, 5 seconds</button></div></div>
+      <div class="fl"><span>New: point</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="point1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="point2">Take 2</button></div></div>
+      <div class="fl"><span>New: coin</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="coin1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="coin2">Take 2</button></div></div>
+      <div class="fl"><span>New: hour chime</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="hour1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="hour2">Take 2</button></div></div>
+      <div class="fl"><span>New: upgrade</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="upgrade1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="upgrade2">Take 2</button></div></div>
+      <div class="fl"><span>New: Mr. James</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="vip1">Arrival (in game)</button></div></div>
       <div class="fl" ${store.sound ? '' : 'style="opacity:.45"'}><span>Volume</span><div class="row tight wrap">${[[0.3, 'Quiet'], [0.6, 'Normal'], [1, 'Loud']].map(v => `<button class="btn sm ${store.vol === v[0] ? 'on' : ''}" data-act="setVol" data-v="${v[0]}">${v[1]}</button>`).join('')}</div></div>
       <h3>Save file</h3><p class="dim">This class saves by itself after every click. A backup lets you keep a copy or move the class to another computer.</p>
       <div class="row wrap"><button class="btn" data-act="exportOpen">Export this class…</button><button class="btn" data-act="importOpen">Import…</button>
@@ -430,7 +435,7 @@
       case 'setOpt': c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? t.dataset.v : Number(t.dataset.v); save(); openSettings(); break;
       case 'setFx': store.lowFx = t.dataset.v === '1'; V.setLowFx(store.lowFx); saveLocal(); render(); openSettings(); break;
       case 'setSnd': store.sound = t.dataset.v === '1'; S.set(store.sound, store.vol); saveLocal(); openSettings(); S.play('point'); break;
-      case 'hear': if (t.dataset.v === 'crowd') { S.crowd(80); setTimeout(() => { if (!V.running()) S.crowd(0); }, 5000); } else if (/^build\d$/.test(t.dataset.v)) S.hear(t.dataset.v); else S.play(t.dataset.v); break;
+      case 'hear': if (t.dataset.v === 'crowd') { S.crowd(80); setTimeout(() => { if (!V.running()) S.crowd(0); }, 5000); } else S.hear(t.dataset.v); break;
       case 'setVol': store.vol = Number(t.dataset.v); S.set(store.sound, store.vol); saveLocal(); openSettings(); S.play('coin'); break;
       case 'speedTest': speedTest(); break;
       case 'startOver': openStartOver(); break;

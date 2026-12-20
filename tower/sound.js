@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let ctx = null, master = null, crowdGain = null, noiseBuf = null, on = true, vol = 0.6, lastCoin = 0;
-  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build' };   // which game sounds use a recorded sample when it is loaded
+  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build', point: 'point1', coin: 'coin1', tick: 'hour1', minor: 'upgrade1', major: 'upgrade1', vipHere: 'vip1' }, GAIN = { build: 0.6, point: 0.6, coin: 0.35, hour: 0.4, upgrade: 0.6, vip: 0.7 }, gainOf = k => GAIN[k.replace(/\d+$/, '')] || 0.9;   // which game sounds use a recorded sample when it is loaded
   function loadSamples() {
     const S = window.SFX || {};
     for (const k in S) { try { const bin = atob(S[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ctx.decodeAudioData(u.buffer, b => { samples[k] = b; }, () => { }); } catch (e) { /* keep the code-made sound */ } }
@@ -67,8 +67,8 @@
     play(name) {
       log.push(name); if (log.length > 400) log.shift();
       if (!on || !SOUNDS[name] || !ensure()) return;
-      if (name === 'coin') { const n = performance.now(); if (n - lastCoin < 140) return; lastCoin = n; }
-      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], name === 'build' ? 0.6 : 0.9); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
+      if (name === 'coin') { const n = performance.now(); if (n - lastCoin < 220) return; lastCoin = n; }
+      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], gainOf(USE[name])); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
     },
     crowd(people) {                                               // call often during a day; 0 fades it out
       if (!on || !ensure()) return; if (people > 0) startCrowd(); if (!crowdGain) return;
@@ -76,7 +76,7 @@
     },
     set(isOn, v) { on = !!isOn; if (v !== undefined) vol = v; if (master) master.gain.value = on ? vol : 0; },
     unlock() { ensure(); },
-    hear(k) { if (on && ensure() && samples[k]) sample(k, /^build/.test(k) ? 0.6 : 0.9); },   // play one sample by its own name (Settings > Listen)
+    hear(k) { log.push('hear:' + k); if (on && ensure() && samples[k]) sample(k, gainOf(k)); },   // play one sample by its own name (Settings > Listen)
     names: () => Object.keys(SOUNDS), sampled: () => Object.keys(samples), _log: log
   };
   document.addEventListener('pointerdown', () => { if (on) ensure(); }, { capture: true });
