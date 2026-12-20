@@ -131,3 +131,7 @@ table.st th { color: var(--dim); font-weight: 500; font-size: 13px; }
 #banner[hidden] { display: none; }
 
 .srow .nm small { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+.stylegrid { display:grid; gap:8px; margin:10px 0 }
+.stylebtn { text-align:left; padding:10px 12px; font-size:17px }
+.stylebtn small { display:block; font-weight:400; opacity:.8; font-size:14px; margin-top:2px }

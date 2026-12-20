@@ -75,3 +75,11 @@ James's words 14:34 UTC: "I don't like the point sounds. Coin 2 if I have to cho
 - Tests: t9 (new keys, 15 Listen buttons), t8 (tick now must be 0), t5, t6, t7 pass; planted fault (missing morning1) fails t9.
 - Live checksums: index.html d3aaf74c77df, tower.css 89ebb4c7f957, sim.js 24fa9e3dd9af, tower.js c5bf9bf69dcc, sound.js a2cf2a7cc87f, sfx.js 74f83bfce892.
 - Waiting: his picks; his yes on the cuisine / chef choice plan (new gameplay: restaurant owner picks a cooking style; each style has its own voice and look).
+
+## Restaurant cooking styles (live 23:57 KST 2026-12-20, version 1797778646-a3ae)
+James chose "Build it, 5 styles" on a card at 14:49 UTC.
+- sim.js STYLES: italian (Trattoria, autumn), fine (Fine Dining, winter), burger (Burger Bar, summer), pizza (Pizzeria, spring), seafood (Seafood Grill, summer). +20% visitors in the style's season. All names, colours, seasons and the 20% are my guesses.
+- Buying "New chef and dining room" (restaurant level 1 to 2) opens the style dialog first; the room dialog has a Cooking style row with Change (free). room.style is saved with the room. Level 3 upgrade renamed "Grand dining room".
+- Chef voices (ElevenLabs eleven_v4, 2 takes each, keys chef_<style> and chef_<style>2): Italian "Buongiorno!" (Saul), fine "Bon appétit!" (Basile Plzju78RSY0L8LE5GEyH), burger "Order up!" (Jacob L. g7S4FQ2DWsoSDG2djJf4), pizza "Pizza pronta!" (Peppy ac7yk5ZoKMu2OGo3FDC6), seafood "Fresh catch!" (Brucey XhFOpLwnwwb2q0fyeuXf). About 46 credits; about 446 of 560 approved used in total.
+- Tests: new t10 (style flow; planted fault = bonus removed, fails), t9, t8, t5, t6, t7 pass.
+- Not done: no different room picture per style yet (only the sign name and colour change).

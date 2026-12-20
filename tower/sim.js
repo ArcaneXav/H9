@@ -24,12 +24,15 @@
     gym: [450, 4, 25, 1, [1.4, 1.1, 0.8, 1]], restaurant: [500, 5, 30, 0, [1.1, 1, 1.3, 1.1]], arcade: [500, 5, 30, 1, [1, 1.5, 0.9, 1.1]], hotel: [600, 14, 40, -1, [1.1, 1.5, 0.9, 0.8]], cinema: [700, 7, 50, 1, [0.9, 1.3, 1, 1.3]],
     garden: [0, 4, 0, 0, [1.5, 1.3, 1, 0.5]], aquarium: [0, 4, 0, 0, [1, 1.4, 1, 1.1]], observatory: [0, 4, 0, 0, [1, 1.1, 1.2, 1.4]] };
   for (const k in ECON) { const e = ECON[k]; Object.assign(ALL[k], { cost: e[0], price: e[1], upkeep: e[2], noise: e[3], seas: e[4] }); }
-  const UPG = { cafe: { minor: ['New menu', 'Better coffee beans'], major: ['Bigger counter and seating', 'Designer interior'] }, restaurant: { minor: ['New menu', 'Dessert cart'], major: ['New chef and dining room', 'Fine dining interior'] },
+  const UPG = { cafe: { minor: ['New menu', 'Better coffee beans'], major: ['Bigger counter and seating', 'Designer interior'] }, restaurant: { minor: ['New menu', 'Dessert cart'], major: ['New chef and dining room', 'Grand dining room'] },
     shop: { minor: ['Window display', 'Sale signs'], major: ['More shelves', 'Flagship store'] }, bookshop: { minor: ['New arrivals table', 'Reading corner'], major: ['More bookcases', 'Grand library look'] },
     arcade: { minor: ['New game', 'Prize counter'], major: ['More machines', 'Neon mega arcade'] }, hotel: { minor: ['Fresh linen', 'Room service'], major: ['Deluxe room', 'Luxury suite'] },
     cinema: { minor: ['Popcorn stand', 'New film'], major: ['Colour screen', 'Premium seats'] }, gym: { minor: ['New weights', 'Juice bar'], major: ['More machines', 'Full fitness club'] }, office: { minor: ['Coffee machine', 'Faster computers'], major: ['More desks', 'Head office'] } };
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-  const econ = { SAL: 100, SEASONS, UPG,
+  /* Cooking styles for a restaurant, chosen at the New chef upgrade (James 2026-12-20). GUESS: names, colours, best season and the +20% */
+  const STYLES = { italian: { name: 'Italian', sign: 'Trattoria', acc: '#2e8b57', menu: 'Pasta and risotto', best: 2 }, fine: { name: 'Fine dining', sign: 'Fine Dining', acc: '#4a235a', menu: 'Tasting menu', best: 3 },
+    burger: { name: 'Burger', sign: 'Burger Bar', acc: '#d35400', menu: 'Burgers and shakes', best: 1 }, pizza: { name: 'Pizza', sign: 'Pizzeria', acc: '#b03a2e', menu: 'Wood-fired pizza', best: 0 }, seafood: { name: 'Seafood', sign: 'Seafood Grill', acc: '#1f7a9c', menu: 'Catch of the day', best: 1 } };
+  const econ = { SAL: 100, SEASONS, UPG, STYLES,
     minorCost: () => 100,                                            // one point of salary (James: a single point can buy a minor update)
     majorCost: r => Math.round(ALL[r.type].cost * (r.level === 1 ? 0.8 : 1.2) / 10) * 10,
     priceOf: r => Math.round(ALL[r.type].price * [0, 1, 1.3, 1.7][r.level] * (1 + 0.08 * (r.minors || 0)) * 10) / 10,
@@ -39,6 +42,7 @@
       const T = ALL[r.type], notes = []; let m = [0, 1, 1.5, 2.1][r.level] * (1 + 0.1 * (r.minors || 0));
       const add = (k, txt) => { m *= k; notes.push((k >= 1 ? '+' : '−') + Math.round(Math.abs(k - 1) * 100) + '% ' + txt); };
       if (T.seas[season] !== 1) add(T.seas[season], SEASONS[season].toLowerCase() + ' season');
+      const St = r.type === 'restaurant' && STYLES[r.style]; if (St && St.best === season) add(1.2, St.name.toLowerCase() + ' food in ' + SEASONS[season].toLowerCase());
       const rk = 0.76 + 0.4 * (r.rep === undefined ? 60 : r.rep) / 100; if (Math.abs(rk - 1) > 0.02) add(rk, 'reputation');
       for (const n of rooms) {
         if (n === r) continue;
@@ -201,10 +205,10 @@
     if (mn >= 1) for (let i = 0; i < 8; i++) { c.fillStyle = ['#ff6b6b', '#ffd35a', '#4dabf7'][i % 3]; c.beginPath(); c.moveTo(8 + i * 12, 20); c.lineTo(18 + i * 12, 20); c.lineTo(13 + i * 12, 27); c.fill(); }
     if (mn >= 2) { R(c, RW - 34, 21, 18, 13, '#fff', 2); star(c, RW - 25, 27.5, 5, '#ff6b6b'); C(c, 8, fy - 3, 3, '#ff6b9d'); C(c, 14, fy - 3, 3, '#ffd35a'); R(c, 5, fy - 1, 12, 1.5, '#2e9d57'); }
     /* sign and owner tag */
-    const gold = o && o.gold, name = T.name + (T.lm ? ' ★' : '');
+    const gold = o && o.gold, St = o && STYLES[o.style], name = St ? St.sign : T.name + (T.lm ? ' ★' : '');
     c.font = '600 13px ' + FONT; c.textBaseline = 'middle';
     const sw = c.measureText(name).width + 10;
-    R(c, 5, 5, sw, 16, o && o.neon ? '#111' : T.acc, 3);
+    R(c, 5, 5, sw, 16, o && o.neon ? '#111' : St ? St.acc : T.acc, 3);
     c.fillStyle = o && o.neon ? '#7dffb0' : '#fff'; c.fillText(name, 10, 13.5);
     if (o && o.neon) { c.strokeStyle = '#7dffb0'; c.lineWidth = 1; c.strokeRect(5.5, 5.5, sw - 1, 15); }
     if (!T.lm) for (let i = 0; i < level; i++) star(c, RW - 12 - i * 12, 12, 5.5, '#ffd35a');
@@ -222,7 +226,7 @@
   }
   function roomOpts(r) {
     const s = student(r.owner), b = s && s.b, best = s && bestRoom(s.id);
-    return { owner: s ? s.name : '', color: s ? COLORS[s.color % COLORS.length] : '#ccc', minors: r.minors || 0, rep: r.rep, neon: !!(b && b.neon > 0 && best === r), gold: !!(b && b.gold > 0 && best === r) };
+    return { owner: s ? s.name : '', color: s ? COLORS[s.color % COLORS.length] : '#ccc', minors: r.minors || 0, rep: r.rep, style: r.type === 'restaurant' ? r.style : undefined, neon: !!(b && b.neon > 0 && best === r), gold: !!(b && b.gold > 0 && best === r) };
   }
   function preview(type, level, o) {
     const p = document.createElement('canvas'); p.width = RW * 2; p.height = RH * 2; const c = p.getContext('2d'); c.scale(2, 2); drawRoom(c, type, level, o || {}); return p.toDataURL();

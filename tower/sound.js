@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let ctx = null, master = null, crowdGain = null, noiseBuf = null, on = true, vol = 0.6, lastCoin = 0;
-  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build', point: 'coin', coin: 'coin', morning: 'morning1', evening: 'evening1', minor: 'build', major: 'build', chef: 'chef1', vipHere: 'heremix1' }, GAIN = { build: 0.6, coin: 0.35, morning: 0.55, evening: 0.55, here: 0.8, heremix: 0.85, chef: 0.8, vip: 0.7 }, PLAYGAIN = { point: 0.55 }, gainOf = k => GAIN[k.replace(/\d+$/, '')] || 0.9;   // which game sounds use a recorded sample when it is loaded
+  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build', point: 'coin', coin: 'coin', morning: 'morning1', evening: 'evening1', minor: 'build', major: 'build', chef: 'chef_italian', vipHere: 'heremix1' }, GAIN = { build: 0.6, coin: 0.35, morning: 0.55, evening: 0.55, here: 0.8, heremix: 0.85, chef_italian: 0.8, chef_fine: 0.8, chef_burger: 0.8, chef_pizza: 0.8, chef_seafood: 0.8, vip: 0.7 }, PLAYGAIN = { point: 0.55 }, gainOf = k => GAIN[k.replace(/\d+$/, '')] || 0.9;   // which game sounds use a recorded sample when it is loaded
   function loadSamples() {
     const S = window.SFX || {};
     for (const k in S) { try { const bin = atob(S[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ctx.decodeAudioData(u.buffer, b => { samples[k] = b; }, () => { }); } catch (e) { /* keep the code-made sound */ } }
@@ -65,11 +65,12 @@
     }
   }
   window.Snd = {
-    play(name) {
-      log.push(name); if (log.length > 400) log.shift();
+    play(name, key) {                                             // key: optional sample to use instead (a chef voice)
+      log.push(key ? name + ':' + key : name); if (log.length > 400) log.shift();
       if (!on || !SOUNDS[name] || !ensure()) return;
       if (name === 'coin') { const n = performance.now(); if (n - lastCoin < 220) return; lastCoin = n; }
-      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], PLAYGAIN[name] || gainOf(USE[name])); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
+      try { if (key && samples[key]) { sample(key, gainOf(key)); return; }
+        if (USE[name] && samples[USE[name]]) { sample(USE[name], PLAYGAIN[name] || gainOf(USE[name])); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
     },
     crowd(people) {                                               // call often during a day; 0 fades it out
       if (!on || !ensure()) return; if (people > 0) startCrowd(); if (!crowdGain) return;
