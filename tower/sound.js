@@ -76,6 +76,7 @@
     },
     set(isOn, v) { on = !!isOn; if (v !== undefined) vol = v; if (master) master.gain.value = on ? vol : 0; },
     unlock() { ensure(); },
+    hear(k) { if (on && ensure() && samples[k]) sample(k, 0.9); },   // play one sample by its own name (Settings > Listen)
     names: () => Object.keys(SOUNDS), sampled: () => Object.keys(samples), _log: log
   };
   document.addEventListener('pointerdown', () => { if (on) ensure(); }, { capture: true });
