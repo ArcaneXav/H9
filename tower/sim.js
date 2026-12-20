@@ -39,6 +39,7 @@
       const T = ALL[r.type], notes = []; let m = [0, 1, 1.5, 2.1][r.level] * (1 + 0.1 * (r.minors || 0));
       const add = (k, txt) => { m *= k; notes.push((k >= 1 ? '+' : '−') + Math.round(Math.abs(k - 1) * 100) + '% ' + txt); };
       if (T.seas[season] !== 1) add(T.seas[season], SEASONS[season].toLowerCase() + ' season');
+      const rk = 0.76 + 0.4 * (r.rep === undefined ? 60 : r.rep) / 100; if (Math.abs(rk - 1) > 0.02) add(rk, 'reputation');
       for (const n of rooms) {
         if (n === r) continue;
         const side = n.floor === r.floor && Math.abs(n.slot - r.slot) === 1 && (n.slot < 4) === (r.slot < 4), vert = n.slot === r.slot && Math.abs(n.floor - r.floor) === 1;
@@ -49,7 +50,36 @@
       if ((r.type === 'shop' || r.type === 'cafe') && r.floor <= 2) add(1.2, 'near the street');
       if ((r.type === 'hotel' || r.type === 'restaurant' || T.lm) && r.floor > 3) add(1 + Math.min(0.3, (r.floor - 3) * 0.06), 'high floor view');
       return { m, notes };
+    },
+    /* what surrounds a room, for customer thoughts */
+    meta(r, rooms) {
+      const T = ALL[r.type], M = { noisy: null, view: (r.type === 'hotel' || r.type === 'restaurant' || !!T.lm) && r.floor > 3, street: (r.type === 'shop' || r.type === 'cafe') && r.floor <= 2 };
+      if (T.noise < 0) for (const n of rooms) {
+        const side = n.floor === r.floor && Math.abs(n.slot - r.slot) === 1 && (n.slot < 4) === (r.slot < 4), vert = n.slot === r.slot && Math.abs(n.floor - r.floor) === 1;
+        if ((side || vert) && ALL[n.type].noise > 0) M.noisy = ALL[n.type].name;
+      }
+      return M;
+    },
+    phrase(tag, r, M, season) {
+      const U = UPG[r.type], sn = SEASONS[season].toLowerCase(), nm = ALL[r.type].name.toLowerCase();
+      switch (tag) {
+        case 'noise': return 'Too noisy next to the ' + (M.noisy || 'neighbours').toLowerCase() + '.';
+        case 'crowd': return 'So crowded, I could hardly get in.';
+        case 'lift': return 'The lift took forever to get here.';
+        case 'seasonUp': return 'Just the thing for ' + sn + '.';
+        case 'seasonDown': return 'Not really a ' + sn + ' kind of place.';
+        case 'view': return 'What a view from up here!';
+        case 'street': return 'Handy, right by the street.';
+        case 'major': return U ? 'The ' + U.major[r.level - 2].toLowerCase() + ' is impressive.' : 'This place looks fantastic.';
+        case 'minor': return U ? 'The ' + U.minor[(r.minors || 1) - 1].toLowerCase() + ' is a nice touch.' : 'Nice little extras here.';
+        case 'plain': return 'A bit plain. This ' + nm + ' could use an update.';
+        case 'vip': return 'First-class. I will tell everyone.';
+        default: return 'A nice ' + nm + '. I will come back.';
+      }
     } };
+  const FIRST = ['Ada', 'Ben', 'Cara', 'Dev', 'Elle', 'Finn', 'Gia', 'Hugo', 'Iris', 'Jude', 'Kai', 'Lena', 'Milo', 'Nora', 'Omar', 'Pia', 'Quinn', 'Rosa', 'Sam', 'Tess', 'Uma', 'Vik', 'Wren', 'Xavi', 'Yara', 'Zane', 'Amir', 'Bea', 'Cole', 'Dana', 'Eli', 'Faye', 'Gus', 'Hana', 'Ivan', 'Joy', 'Kofi', 'Lia', 'Max', 'Nell', 'Otis', 'Paz', 'Ravi', 'Suki', 'Theo', 'Vera'];
+  const LAST = ['Abbot', 'Brook', 'Castle', 'Dale', 'Ember', 'Frost', 'Grove', 'Hale', 'Ivory', 'Jett', 'Kestrel', 'Lark', 'Marsh', 'North', 'Oakes', 'Pike', 'Quill', 'Reed', 'Stone', 'Thorn', 'Vale', 'Wilde', 'York', 'Ashby', 'Birch', 'Crane', 'Dunn', 'Ellis', 'Fenn', 'Gray'];
+  const KIND = { office: ['Office worker', 1], hotel: ['Hotel guest', 4], shop: ['Shopper', 2], bookshop: ['Book lover', 2], arcade: ['Gamer', 3], cinema: ['Film fan', 0], gym: ['Gym member', 3], cafe: ['Coffee lover', 0], restaurant: ['Diner', 0], garden: ['Tourist', 3], aquarium: ['Tourist', 3], observatory: ['Stargazer', 3] };
   const COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b', '#b197fc', '#ff922b', '#22d3c5', '#f783ac', '#a9e34b', '#748ffc', '#e599f7', '#ffa8a8', '#63e6be'];
   const SKIN = ['#f6d3b3', '#e8b88f', '#c99367', '#9a6a45', '#fbe0c8'];
   const CLOTH = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ecf0f1', '#34495e', '#fd79a8'];
@@ -59,7 +89,7 @@
   const FONT = "'Fredoka','Segoe UI',sans-serif";
 
   let cv, ctx, layer, lctx, W = 0, H = 0, dpr = 1, scale = 1, scroll = 0, maxScroll = 0, ox = 0, gy = 0;
-  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null, placing = false;
+  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null, placing = false, pStyle = 0, insp = null;
 
   /* ---------- helpers ---------- */
   function R(c, x, y, w, h, col, r) {
@@ -196,7 +226,7 @@
   /* ---------- static tower layer ---------- */
   function layout() {
     const rect = cv.parentNode.getBoundingClientRect(); W = Math.max(200, Math.floor(rect.width)); H = Math.max(200, Math.floor(rect.height));
-    dpr = Math.min(window.devicePixelRatio || 1, lowFx ? 1 : 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, lowFx ? 1 : (window.__maxDpr || 1.5));
     for (const k of [cv, layer]) { k.width = Math.round(W * dpr); k.height = Math.round(H * dpr); }
     const worldH = (topFloor() + 2) * RH + ROOF + GROUND;
     scale = clamp(Math.min((W - 20) / (TW + 90), H / worldH), 0.55, 1.3);
@@ -281,7 +311,9 @@
   }
 
   /* ---------- people ---------- */
+  const stressOf = p => (day ? clamp((p.waited || 0) / (5 * day.len / 75), 0, 1) : 0);
   function drawPerson(c, p, y) {
+    if (pStyle) return drawPerson2(c, p, y);
     c.save(); c.translate(p.x, y - 5); c.scale(1.3, 1.3);
     const x = 0, fy = 0, w = p.state === 'walk' ? Math.sin(p.ph) * 2.6 : 0, bob = p.state === 'in' ? Math.sin(p.ph * 0.5) * 0.6 : 0;
     c.fillStyle = '#2d3142'; c.fillRect(x - 3 + w * 0.5, fy - 7, 2.6, 7); c.fillRect(x + 0.4 - w * 0.5, fy - 7, 2.6, 7);
@@ -290,6 +322,26 @@
     c.fillStyle = p.hair; c.beginPath(); c.arc(x, fy - 22 + bob, 4.8, Math.PI, 0); c.fill();
     if (p.vip) { R(c, x - 5, fy - 30 + bob, 10, 5, '#111', 1); R(c, x - 7, fy - 26 + bob, 14, 2, '#111'); star(c, x, fy - 38 + Math.sin(p.ph * 0.4) * 1.5, 5, '#ffd35a'); }
     c.restore();
+  }
+  /* Styles 1 and 2 (samples, not live until James picks): slim side-view walkers that face the way they walk and carry something.
+     Style 2 is a one-colour silhouette that turns from navy to pink to red as the wait for a lift gets long. */
+  function drawPerson2(c, p, y) {
+    const st = stressOf(p), sil = pStyle === 2, w = p.state === 'walk' ? Math.sin(p.ph) : 0, bob = p.state === 'in' ? Math.sin(p.ph * 0.5) * 0.5 : 0;
+    const body = sil ? mix('#1d2440', '#ff3b5c', st) : p.cloth, dark = sil ? body : '#22263a', skin = sil ? body : p.skin, hair = sil ? body : p.hair;
+    c.save(); c.translate(p.x, y - 5); c.scale(1.35 * (p.face || 1), 1.35);
+    c.strokeStyle = dark; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-0.8, -9); c.lineTo(-0.8 + w * 3.4, 0); c.moveTo(0.8, -9); c.lineTo(0.8 - w * 3.4, 0); c.stroke();
+    if (p.item === 3) R(c, -6.2, -19 + bob, 3.4, 7.5, sil ? body : '#e8590c', 1.5);
+    R(c, -3.4, -20.5 + bob, 6.8, 12.5, body, 3);
+    c.strokeStyle = sil ? body : 'rgba(0,0,0,.35)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(0.3, -18 + bob); c.lineTo(1.6 - w * 2.4, -10.5 + bob); c.stroke();
+    if (p.item === 1) R(c, -0.6 - w * 2.4, -10.5 + bob, 5.5, 4, sil ? body : '#5d4037', 1);
+    else if (p.item === 2) { R(c, -0.2 - w * 2.4, -10.5 + bob, 4.6, 5.4, sil ? body : '#ffd35a', 0.8); }
+    else if (p.item === 4) R(c, 3.2, -6.5, 4.4, 6.5, sil ? body : '#607d8b', 1);
+    C(c, 0.4, -24.3 + bob, 3.9, skin);
+    c.fillStyle = hair; c.beginPath(); c.arc(0.1, -25 + bob, 4.1, Math.PI * 0.95, Math.PI * 1.95); c.fill(); c.fillRect(-3.9, -25.5 + bob, 2.2, p.long ? 6 : 3);
+    if (p.vip) { R(c, -4.4, -33 + bob, 8.8, 5, '#111', 1); R(c, -6.4, -29 + bob, 12.8, 1.8, '#111'); }
+    c.restore();
+    if (p.vip) star(c, p.x, y - 5 - 50 + Math.sin(p.ph * 0.4) * 1.5, 6, '#ffd35a');
+    else if (!sil && st > 0.6) { c.fillStyle = '#ff3b5c'; c.font = '700 13px ' + FONT; c.textAlign = 'center'; c.fillText('!', p.x, y - 48); c.textAlign = 'left'; }
   }
   const liftX = i => LX + 14 + i * 28;                         // car centre
   function weight(r, hour) {
@@ -303,9 +355,10 @@
   }
   function spawn(vipRoom) {
     const side = Math.random() < 0.5 ? -1 : 1, hour = day.hour, p = { x: side < 0 ? Math.max(-320, -ox / scale - 20) : Math.min(TW + 320, (W - ox) / scale + 20), floor: 0, state: 'walk', ph: rnd(0, 6), speed: rnd(130, 180), side,
-      cloth: vipRoom ? '#d4af37' : pick(CLOTH), skin: pick(SKIN), hair: pick(['#2d2016', '#5a3825', '#111', '#c9a227', '#8d4a2a', '#6b7280']), vip: !!vipRoom, plan: [], lift: Math.floor(Math.random() * CARS), t: 0, car: null };
+      cloth: vipRoom ? '#d4af37' : pick(CLOTH), skin: pick(SKIN), hair: pick(['#2d2016', '#5a3825', '#111', '#c9a227', '#8d4a2a', '#6b7280']), vip: !!vipRoom, plan: [], lift: Math.floor(Math.random() * CARS), t: 0, car: null, name: pick(FIRST) + ' ' + pick(LAST), spent: 0, waited: 0, say: '', mood: null, face: -side, long: Math.random() < 0.45 };
     if (vipRoom) { p.plan = [vipRoom]; p.speed = 80; }
     else { const n = 2 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.2 ? 1 : 0); let last = null; for (let i = 0; i < n; i++) { last = chooseRoom(hour, last); p.plan.push(last); } }
+    const kd = vipRoom ? ['VIP guest', 1] : KIND[p.plan[0].type] || ['Visitor', 0]; p.kind = kd[0]; p.item = kd[1] || (Math.random() < 0.3 ? 2 : 0);
     newGoal(p); day.people.push(p);
   }
   function newGoal(p) {
@@ -316,22 +369,44 @@
   function stepPerson(p, dt) {
     p.ph += dt * 11;
     if (p.state === 'in') {
-      p.t -= dt; if (p.t <= 0 || day.hour > 23.3) { p.plan.shift(); if (day.hour > 22.3) p.plan.length = 0; newGoal(p); p.state = 'walk'; }
+      p.t -= dt; if (p.t <= 0 || day.hour > 23.3) { if (p.inRoom) { day.occ[p.inRoom.id]--; p.inRoom = null; } p.plan.shift(); if (day.hour > 22.3) p.plan.length = 0; newGoal(p); p.state = 'walk'; }
       return;
     }
-    if (p.state === 'wait' || p.state === 'ride') { if (p.state === 'ride') p.x = liftX(p.lift) + p.off; return; }
+    if (p.state === 'wait') { p.waited += dt; return; }
+    if (p.state === 'ride') { p.x = liftX(p.lift) + p.off; return; }
     const tx = p.floor !== p.gf ? liftX(p.lift) : p.gx, d = tx - p.x, stepLen = p.speed * dt;
-    if (Math.abs(d) > stepLen) { p.x += Math.sign(d) * stepLen; return; }
+    if (Math.abs(d) > stepLen) { p.face = Math.sign(d); p.x += Math.sign(d) * stepLen; return; }
     p.x = tx;
     if (p.floor !== p.gf) { p.state = 'wait'; return; }
     const r = p.plan[0];
     if (!r) { p.dead = true; return; }
     p.state = 'in'; const st = ALL[r.type].stay; p.t = rnd(st[0], st[1]) * (day.len / 75) * 0.45;
-    const pay = econ.priceOf(r) * (p.vip ? 5 : 1);
+    const pay = econ.priceOf(r) * (p.vip ? 5 : 1); p.spent += pay; feel(p, r);
     day.visits[r.id] = (day.visits[r.id] || 0) + 1; day.income[r.id] = (day.income[r.id] || 0) + pay; day.total++; day.cash += pay;
     day.pops.push({ x: p.x, y: -r.floor * RH - 34, t: 0, txt: p.vip ? '★ VIP: “' + pick(['Superb!', 'Wonderful!', 'Five stars!', 'Simply the best!']) + '”' : '+$' + Math.round(pay), vip: p.vip, col: roomOpts(r).color });
   }
   const CAP = 14;
+  /* how a visitor liked a room: builds the room's reputation and the thoughts shown on a click */
+  function feel(p, r) {
+    const d = day, M = d.meta[r.id], T = ALL[r.type], sf = T.seas[d.season], stress = stressOf(p), tags = []; p.waited = 0;
+    d.occ[r.id] = (d.occ[r.id] || 0) + 1; p.inRoom = r;
+    let sat = 0.5 + 0.12 * (r.level - 1) + 0.06 * (r.minors || 0) + (sf - 1) * 0.3 + rnd(-0.1, 0.1);
+    if (p.vip) { sat = 0.95; tags.push(['vip', 9]); }
+    if (M.noisy) { sat -= 0.22; tags.push(['noise', 3]); }
+    if (d.occ[r.id] > 3 + r.level * 2) { sat -= 0.2; tags.push(['crowd', 3]); }
+    if (stress > 0.5) { sat -= 0.25 * stress; tags.push(['lift', 3]); }
+    if (sf >= 1.3) tags.push(['seasonUp', 2]); else if (sf <= 0.9) tags.push(['seasonDown', 2]);
+    if (M.view) { sat += 0.06; tags.push(['view', 1.5]); }
+    if (M.street) tags.push(['street', 1]);
+    if (!T.lm && r.level >= 2) tags.push(['major', 2]);
+    if (r.minors) tags.push(['minor', 2]);
+    if (!T.lm && r.level === 1 && !r.minors) tags.push(['plain', 1.5]);
+    tags.push(['nice', 1]);
+    let tot = 0; for (const t of tags) tot += t[1]; let k = Math.random() * tot, tag = 'nice'; for (const t of tags) { k -= t[1]; if (k <= 0) { tag = t[0]; break; } }
+    sat = clamp(sat, 0, 1); p.mood = sat; p.say = econ.phrase(tag, r, M, d.season);
+    d.sat[r.id] = (d.sat[r.id] || 0) + sat; const tg = d.tags[r.id] || (d.tags[r.id] = {}); tg[tag] = (tg[tag] || 0) + 1;
+  }
+  function topTags(id, n) { const tg = (day && day.tags[id]) || {}; return Object.keys(tg).sort((a, b) => tg[b] - tg[a]).slice(0, n); }
   function carNeeds(c, k) {
     let load = 0, out = false, wait = false;
     for (const p of day.people) { if (p.state === 'ride' && p.car === c) { load++; if (p.gf === k) out = true; } else if (p.state === 'wait' && p.lift === c.i && p.floor === k) wait = true; }
@@ -385,6 +460,12 @@
       for (const r of d.rooms) if (!(r.type === 'office' && d.hour > 19) && !(d.hour > 23.2)) c.fillRect(slotX(r.slot) + 3, -(r.floor + 1) * RH + 4, RW - 6, RH - 10);
       c.fillRect(0, -RH + 6, TW, RH - 14); c.globalCompositeOperation = 'source-over';
     }
+    if (insp && insp.r) { const r = insp.r; c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(slotX(r.slot) + 1, -(r.floor + 1) * RH + 1, RW - 2, RH - 5); }
+    if (insp && insp.p && !insp.p.dead) {
+      const p = insp.p, py = (p.state === 'ride' ? -p.car.f * RH : -p.floor * RH) - 5;
+      c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.ellipse(p.x, py - 16, 17, 28, 0, 0, 6.2832); c.stroke(); c.strokeStyle = '#ff3b5c'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.x, py - 16, 20, 31, 0, 0, 6.2832); c.stroke();
+      c.font = '700 18px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; const tw = c.measureText(p.name).width + 18; R(c, p.x - tw / 2, py - 76, tw, 26, '#fff', 10); c.fillStyle = '#1a1a2e'; c.fillText(p.name, p.x, py - 62.5); c.textAlign = 'left';
+    }
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const q of d.pops) {
       if (q.vip) { c.font = '700 13px ' + FONT; const w = c.measureText(q.txt).width + 16; R(c, q.x - w / 2, q.y - 22 - q.t * 3, w, 20, '#ffd35a', 8); c.fillStyle = '#3a2500'; c.fillText(q.txt, q.x, q.y - 12 - q.t * 3); }
@@ -417,8 +498,8 @@
     if (day || !cls) return false;
     const rooms = cls.rooms.slice();
     const season = opts.season || 0, app = {}; let w = 0;
-    for (const r of rooms) { const a = econ.appeal(r, season, rooms).m * (roomOpts(r).gold ? 1.3 : 1); app[r.id] = a; w += a; }
-    day = { t: 0, len: opts.len || 75, hour: 6, rooms, app, people: [], pops: [], visits: {}, income: {}, cash: 0, total: 0, spawned: 0, top: topFloor(), speed: 1,
+    const meta = {}; for (const r of rooms) { const a = econ.appeal(r, season, rooms).m * (roomOpts(r).gold ? 1.3 : 1); app[r.id] = a; w += a; meta[r.id] = econ.meta(r, rooms); }
+    insp = null; day = { t: 0, len: opts.len || 75, hour: 6, season, meta, occ: {}, sat: {}, tags: {}, rooms, app, people: [], pops: [], visits: {}, income: {}, cash: 0, total: 0, spawned: 0, top: topFloor(), speed: 1,
       want: clamp(Math.round(Math.min(10 + 9 * w, 30 + 60 * Math.sqrt(w))), 12, lowFx ? 300 : 520), cap: lowFx ? 60 : 130, cars: [0, 1, 2].map(i => ({ i, f: 0, dir: 1, pause: 0 })), vips: [], done, test: opts.test, frames: 0, worst: 0, onTick: opts.onTick };
     for (const s of cls.students) if (s.b && s.b.vips > 0) { const r = bestRoom(s.id); if (r) for (let i = 0; i < Math.min(3, s.b.vips); i++) day.vips.push({ room: r, at: rnd(10, 17) }); }
     layout(); drawTower();
@@ -426,12 +507,12 @@
     const tick = now => {
       if (!day) return;
       const real = Math.min(0.25, (now - last) / 1000); day.worst = Math.max(day.worst, now - last); last = now; day.frames++;
-      let left = real * day.speed;
+      let left = day.frozen ? 0 : real * day.speed;
       while (left > 0 && day.t < day.len) { const dt = Math.min(0.05, left); stepDay(dt); left -= dt; }
       drawDay();
       if (day.onTick) day.onTick(day.hour, day.total, day.cash);
       if (day.test && now - t0 >= 5000) { const res = { fps: Math.round(day.frames / ((now - t0) / 1000)), worst: Math.round(day.worst), people: day.people.length }; day = null; done(res); return; }
-      if (day.t >= day.len) { const res = { visits: day.visits, income: day.income, total: day.total }; day = null; redraw(); done(res); return; }
+      if (day.t >= day.len) { const res = { visits: day.visits, income: day.income, total: day.total, sat: {}, tags: {} }; for (const id in day.visits) { res.sat[id] = day.sat[id] / day.visits[id]; res.tags[id] = topTags(id, 3); } day = null; insp = null; redraw(); done(res); return; }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -466,6 +547,27 @@
     setPlacing(v) { placing = !!v; redraw(); },
     setLowFx(v) { lowFx = !!v; redraw(); },
     skip() { if (day) day.speed = 14; },
+    setPeopleStyle(n) { pStyle = n | 0; },
+    /* during a day: pick the visitor or room under the pointer and remember it */
+    pick(px, py) {
+      if (!day) return null;
+      const wx = (px - ox) / scale, wy = (py - gy) / scale; let best = null, bd = 26;
+      for (const p of day.people) { const y = (p.state === 'ride' ? -p.car.f * RH : -p.floor * RH) - 20, dd = Math.abs(p.x - wx) * 1.6 + Math.abs(y - wy); if (dd < bd) { bd = dd; best = p; } }
+      if (best) insp = { p: best }; else { const h = hit(px, py); insp = h && h.room ? { r: h.room } : null; }
+      return insp;
+    },
+    clearInspect() { insp = null; },
+    info() {
+      if (!day || !insp) return null;
+      if (insp.p) {
+        const p = insp.p, r = p.plan[0], nm = r ? ALL[r.type].name : '';
+        const doing = p.dead ? 'Has gone home' : p.state === 'in' ? 'Inside the ' + nm + ' on floor ' + r.floor : p.state === 'wait' ? 'Waiting for the lift on floor ' + p.floor : p.state === 'ride' ? 'Riding the lift' : r ? 'Walking to the ' + nm + ' on floor ' + r.floor : 'Going home';
+        return { person: true, name: p.name, kind: p.kind, doing, say: p.say, spent: p.spent, mood: p.mood, stress: stressOf(p) };
+      }
+      const r = insp.r, n = day.visits[r.id] || 0;
+      return { room: r, visits: n, income: day.income[r.id] || 0, inside: day.occ[r.id] || 0, mood: n ? day.sat[r.id] / n : null, says: topTags(r.id, 2).map(t => econ.phrase(t, r, day.meta[r.id], day.season)) };
+    },
+    _freeze(v) { if (day) day.frozen = !!v; },
     pos: (f, k) => ({ x: ox + (slotX(k) + RW / 2) * scale, y: gy - (f + 0.5) * RH * scale }),
     running: () => !!day,
     canScroll: () => maxScroll > 0,

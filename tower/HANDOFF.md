@@ -1,17 +1,23 @@
 # Highrise Homeroom (H9 tower game) handoff
 
-Updated 2026-12-20 10:45 UTC.
+Updated 2026-12-20 11:10 UTC.
 
 ## Exact state
-- Private artifact: https://claude.ai/artifact/JvvF8tihCAwxdckKbtbqqb (slug 913296f2-bc1c-4c79-b522-f34f2a616f82, version 1797763319-f2d8). Declares `db` and `downloads`. Stages 1 and 2 (money and seasons) live.
+- Private artifact: https://claude.ai/artifact/JvvF8tihCAwxdckKbtbqqb (slug 913296f2-bc1c-4c79-b522-f34f2a616f82, version: see get_artifact; third build 11:10 UTC). Declares `db` and `downloads`. Stages 1 and 2 (money and seasons) live.
 - Source: /mnt/project-files/h9-tower/ and github.com/ArcaneXav/H9 folder tower/ on branch claude/project-thread-qyauo1 (public repo: no student names or saves). Never touch rpg/.
-- Build sha256 (live files matched after upload): index.html 35f9d138b95d, tower.css 6acba3868a8f, sim.js 0fc7e53e9cc8, tower.js 8fe5c2a8a5d2.
+- Build sha256 (live files matched after upload): index.html 1468244bf48c, tower.css f9c17e446a96, sim.js 992138a100ff, tower.js c1ae310982a2.
 - Roadmap doc (5 stages, guesses to tick): https://claude.ai/artifact/99wuTbN1PAo8vTZUSqUBn5. Stages 3 to 5 NOT yet approved by James.
 - Saves: browser localStorage key `h9tower.v1`, plus cloud doc `classes/<CODE>` = {code, updatedAt, json}. Newer copy wins. Stage-1 saves load: credits become $100 each.
 
 ## What is built
 - sim.js: canvas drawing (tower 8 rooms wide with 3 lift cars, 9 room types + 3 landmarks, 3 levels, minor-update decorations, people, sky, season trees) and the day simulation. `econ` object holds every money number (ECON table: cost, pay per visitor, upkeep, noise, season factors), costs of updates, and `appeal()` (level, minors, season, noisy neighbour, street level, high floor, customers next door). Up to 130 visitors on screen (60 in Simple effects).
 - tower.js: class list, roster, +1 (pays $100 salary plus bonus at 5/10/15/20), Build dialog (choose a room, then click a green space), minor ($100) and major updates, remove (half back), standings by money earned, day report, seasons (advance at End class, 1 or 2 classes long), resets, export / import, speed test.
+
+## Third build (11:10 UTC), after James's 10:49 message
+- His words: "When you click on the units ... see their names and stuff. So you should randomize a bunch of unit names"; people graphics "closer to the YOOT tower for greater inspiration"; click a store to see "the customer's reputation or thoughts about it, as well as how well it's doing so far on that day".
+- Built and live: visitors have random names and a type; during a day click a visitor (name, activity, thought, mood, spending) or a room (customers and money today, mood, thoughts). Each visit gives a satisfaction score (level, minor updates, season, noisy neighbour, crowding, long lift wait); a room keeps a reputation 0 to 100 that moves halfway each day and changes its pull by 0.76x to 1.16x. The room dialog shows reputation and what customers said last day.
+- NOT live, waiting for James's pick: visitor look. Sample sheet /mnt/project-files/h9-tower/samples/people-sample.png shows current, option A (slim side-view walkers with bags) and option B (one-colour silhouettes that turn red with waiting). Code is in sim.js behind `TowerView.setPeopleStyle(0|1|2)`, default 0. To go live, set the default `pStyle`.
+- Checked: t7 (click a visitor and a room during a day, reputation after a day, room dialog), fails with a planted fault (noise raising satisfaction); t5 and t6 still pass. A third Sonnet checker saw 4 stills; fixed: bigger click marker, mood shown as a word, sharper sample.
 
 ## James's words that drive the design
 - "a big sim tower like hotel building... students are able to design that floor with their own restaurants or shops... hotel room... arcade". Model on the tower-sim genre, "Obviously, don't copy it."

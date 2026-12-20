@@ -11,6 +11,8 @@
   const colorOf = s => V.COLORS[s.color % V.COLORS.length];
   const E = V.econ, money = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
   const per = n => '$' + (n % 1 ? n.toFixed(2) : n);
+  const face = m => (m === null || m === undefined ? '' : m >= 0.66 ? '😀 Happy' : m >= 0.5 ? '🙂 Pleased' : m >= 0.35 ? '😐 So-so' : '😠 Unhappy');
+  const repWord = v => (v >= 80 ? 'Loved' : v >= 62 ? 'Liked' : v >= 45 ? 'Mixed' : v >= 30 ? 'Poor' : 'Bad');
   const BONUS = { 5: 100, 10: 200, 15: 300, 20: 500 };            // GUESS: extra salary at the reward points
   const RESETS = {                                               // GUESS: two reset modes
     points: ['Points only', 'Points go back to 0. The tower, its rooms and everyone’s money stay.'],
@@ -47,7 +49,7 @@
     for (const r of (Array.isArray(c.rooms) ? c.rooms : []).slice(0, 600)) {
       if (!r || !V.ALL[r.type] || !ids[r.owner]) continue;
       const f = int(r.floor, 0, 1, 200), sl = int(r.slot, -1, 0, V.SLOTS - 1); if (!f || sl < 0 || used[f + ':' + sl]) continue; used[f + ':' + sl] = 1;
-      out.rooms.push({ id: String(r.id || uid()).slice(0, 16), owner: r.owner, type: r.type, level: int(r.level, 1, 1, 3), minors: int(r.minors, 0, 0, 2), floor: f, slot: sl, visits: int(r.visits, 0, 0, 1e9), spent: int(r.spent, V.ALL[r.type].cost, 0, 1e7), last: int(r.last, 0, -1e7, 1e7) });
+      out.rooms.push({ id: String(r.id || uid()).slice(0, 16), owner: r.owner, type: r.type, level: int(r.level, 1, 1, 3), minors: int(r.minors, 0, 0, 2), floor: f, slot: sl, visits: int(r.visits, 0, 0, 1e9), spent: int(r.spent, V.ALL[r.type].cost, 0, 1e7), last: int(r.last, 0, -1e7, 1e7), lastV: int(r.lastV, 0, 0, 1e6), rep: int(r.rep, 60, 0, 100), fb: (Array.isArray(r.fb) ? r.fb : []).slice(0, 3).map(t => String(t).slice(0, 12)), fbSeason: int(r.fbSeason, 0, 0, 3) });
     }
     return out;
   }
@@ -89,7 +91,7 @@
   function build(s, type, floor, slot) {
     const c = cur(), T = V.ALL[type], lm = !!V.LANDMARKS[type];
     if (!T || !canPlace(floor, slot) || (lm ? landmarkTokens(c, s) < 1 : s.money < T.cost)) return null;
-    const r = { id: uid(), owner: s.id, type, level: lm ? 3 : 1, minors: 0, floor, slot, visits: 0, spent: lm ? 0 : T.cost, last: 0 };
+    const r = { id: uid(), owner: s.id, type, level: lm ? 3 : 1, minors: 0, floor, slot, visits: 0, spent: lm ? 0 : T.cost, last: 0, lastV: 0, rep: 60, fb: [], fbSeason: 0 };
     if (!lm) s.money -= T.cost;
     c.rooms.push(r); c.builtToday = (c.builtToday || 0) + 1; save(); return r;
   }
@@ -119,7 +121,7 @@
     const c = cur(); if (!c) return null;
     const season = c.season; c.day++; c.visitors += res.total;
     const per = {}, rows = [];
-    for (const r of c.rooms) { const n = res.visits[r.id] || 0, net = Math.round((res.income[r.id] || 0) - E.upkeepOf(r)); r.visits += n; r.last = net; per[r.owner] = (per[r.owner] || 0) + net; rows.push({ r, n, net }); }
+    for (const r of c.rooms) { const n = res.visits[r.id] || 0, net = Math.round((res.income[r.id] || 0) - E.upkeepOf(r)); r.visits += n; r.last = net; r.lastV = n; if (n) { r.rep = Math.round(0.5 * r.rep + 0.5 * (res.sat[r.id] || 0.5) * 100); r.fb = res.tags[r.id] || []; r.fbSeason = season; } per[r.owner] = (per[r.owner] || 0) + net; rows.push({ r, n, net }); }
     for (const s of c.students) { const v = per[s.id] || 0; s.money += v; s.earned += v; }
     rows.sort((a, b) => b.net - a.net); save();
     return { day: c.day, season, total: res.total, top: rows.slice(0, 3), worst: rows.length > 4 ? rows[rows.length - 1] : null, per };
@@ -152,7 +154,7 @@
     const hint = $('#hint'), ps = placing && stu(placing.sid);
     hint.classList.toggle('act', !!ps);
     if (ps) hint.innerHTML = `Click a green space for <b style="color:${colorOf(ps)}">${esc(ps.name)}</b>’s ${esc(V.ALL[placing.type].name)}. <button class="btn sm" data-act="cancelPlace">Cancel</button>`;
-    else hint.textContent = !c ? '' : V.running() ? '' : c.rooms.length ? 'Click a room to see it or upgrade it.' + (V.canScroll() ? ' Scroll the mouse wheel to see higher floors.' : '') : 'Give a point with +1, then press Build.';
+    else hint.textContent = !c ? '' : V.running() ? 'Click a visitor or a room to see more.' : c.rooms.length ? 'Click a room to see it or upgrade it.' + (V.canScroll() ? ' Scroll the mouse wheel to see higher floors.' : '') : 'Give a point with +1, then press Build.';
   }
   function renderSide() {
     const c = cur(), el = $('#side'); if (!c) { el.innerHTML = ''; return; }
@@ -248,7 +250,9 @@
     modal(`<h2>${esc(T.name)} <span class="dim">floor ${r.floor}</span></h2><img class="rprev" alt="" src="${V.preview(r.type, r.level, V.roomOpts(r))}">
       <p>Owner: <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : '?'}</b>${s ? ' (' + money(s.money) + ')' : ''} · ${lm ? 'landmark' : 'level ' + r.level + ' of 3, ' + r.minors + ' minor update' + (r.minors === 1 ? '' : 's')}</p>
       <p>${per(E.priceOf(r))} per visitor · costs ${money(E.upkeepOf(r))} a day · last day <b class="${r.last < 0 ? 'warn' : 'gold'}">${money(r.last)}</b> · ${r.visits} visitors so far</p>
-      ${ap.notes.length ? '<p class="dim">Visitors this season: ' + ap.notes.map(esc).join(', ') + '</p>' : ''}
+      <div class="row tight"><span class="dim" style="width:96px">Reputation</span><div class="grow meter"><div style="width:${r.rep}%"></div></div><b style="width:96px;text-align:right">${r.rep} · ${repWord(r.rep)}</b></div>
+      ${r.lastV ? `<p class="dim" style="margin:8px 0 2px">Last day: ${r.lastV} customers. What they said:</p>${(r.fb || []).map(t => `<div class="say">“${esc(E.phrase(t, r, E.meta(r, c.rooms), r.fbSeason))}”</div>`).join('')}` : '<p class="dim">No customers yet. Play a day to hear what they think.</p>'}
+      ${ap.notes.length ? '<p class="dim">Pull on visitors this season: ' + ap.notes.map(esc).join(', ') + '</p>' : ''}
       <div class="row wrap">${s ? upButtons(r, s, 'room') : ''}</div>
       <div class="row end"><button class="btn danger sm" data-act="removeRoom" data-rid="${r.id}">Remove room</button><span class="grow"></span><button class="btn" data-act="close">Close</button></div>`, 'narrow');
   }
@@ -272,12 +276,23 @@
       <p class="dim tip">It stays ${E.SEASONS[c.season].toLowerCase()} until the end of ${left > 1 ? 'the next class' : 'this class'}. Then: <b>${E.SEASONS[nx]}</b>.${busy.length ? ' Busy: ' + busy.join(', ') + '.' : ''}${slow.length ? ' Slow: ' + slow.join(', ') + '.' : ''}</p>
       <div class="row end"><button class="btn primary" data-act="close">Close</button></div>`);
   }
+  let inspT = 0;
+  function drawInsp(force) {
+    const el = $('#insp'), now = Date.now(); if (!force && now - inspT < 250) return; inspT = now;
+    const i = V.info(); el.hidden = !i; if (!i) return;
+    if (i.person) el.innerHTML = `<button class="btn sm x" data-act="inspClose">✕</button><b class="t">${esc(i.name)}</b><span class="dim">${esc(i.kind)}${i.stress > 0.6 ? ' · tired of waiting' : ''}</span>
+      <div>${esc(i.doing)}</div>${i.say ? `<div class="say">“${esc(i.say)}”</div><div>Mood: ${face(i.mood)}</div>` : '<div class="dim">Has not visited a room yet.</div>'}<div class="dim">Spent today: ${money(i.spent)}</div>`;
+    else { const r = i.room, o = stu(r.owner);
+      el.innerHTML = `<button class="btn sm x" data-act="inspClose">✕</button><b class="t">${esc(V.ALL[r.type].name)} <span class="dim">floor ${r.floor}</span></b><span style="color:${o ? colorOf(o) : '#fff'}">${o ? esc(o.name) : ''}</span>
+        <div>Today so far: <b>${i.visits}</b> customers · <b class="gold">${money(i.income)}</b> · ${i.inside} inside now</div>
+        <div>Mood today: ${i.mood === null ? 'no customers yet' : face(i.mood) + ' (' + Math.round(i.mood * 100) + ' of 100)'} <span class="dim">· reputation ${r.rep}</span></div>${i.says.map(t => `<div class="say">“${esc(t)}”</div>`).join('')}`; }
+  }
   function playDay() {
     const c = cur(); if (!c || V.running()) return;
     if (!c.rooms.length) return toast('Build at least one room first.');
     closeModal(); $('#hud').hidden = false;
-    placing = null; V.startDay({ len: c.settings.dayLen, season: c.season, onTick: (hour, total, cash) => { const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors · ' + money(cash); } },
-      res => { $('#hud').hidden = true; const rep = applyDay(res); render(); showDayReport(rep); });
+    placing = null; V.startDay({ len: c.settings.dayLen, season: c.season, onTick: (hour, total, cash) => { const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors · ' + money(cash); drawInsp(); } },
+      res => { $('#hud').hidden = true; $('#insp').hidden = true; const rep = applyDay(res); render(); showDayReport(rep); });
     render();
   }
   function openEndSession() {
@@ -384,6 +399,7 @@
       case 'build': if (s) openBuild(s.id); break;
       case 'buildGo': if (s) { placing = { sid: s.id, type: t.dataset.type }; closeModal(); selId = null; render(); } break;
       case 'cancelPlace': placing = null; render(); break;
+      case 'inspClose': V.clearInspect(); $('#insp').hidden = true; break;
       case 'upgrade': if (room && upgrade(room, t.dataset.kind)) { const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o) openBuild(o.id); else openRoom(room); V.flash(room.id); toast(V.ALL[room.type].name + ': ' + (t.dataset.kind === 'minor' ? E.UPG[room.type].minor[room.minors - 1] : E.UPG[room.type].major[room.level - 2]) + '.'); } break;
       case 'removeRoom': if (room) askConfirm('Remove this ' + esc(V.ALL[room.type].name) + '?', '<p>The room is taken out of the tower. Half of the money spent on it (' + money((room.spent || 0) / 2) + ') goes back to the owner.</p>', 'Remove', () => { removeRoom(room); render(); }, true); break;
       case 'standings': openStandings(); break;
@@ -410,8 +426,10 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) { placing = null; render(); } });
   $('#cv').addEventListener('click', e => {
-    const c = cur(); if (!c || V.running()) return;
-    const b = e.currentTarget.getBoundingClientRect(), h = V.hit(e.clientX - b.left, e.clientY - b.top);
+    const c = cur(); if (!c) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    if (V.running()) { V.pick(e.clientX - b.left, e.clientY - b.top); drawInsp(true); return; }
+    const h = V.hit(e.clientX - b.left, e.clientY - b.top);
     if (placing) {
       const s = stu(placing.sid), r = h && !h.room && s ? build(s, placing.type, h.floor, h.slot) : null;
       if (!r) return toast('Click a green space, or press Cancel.');
