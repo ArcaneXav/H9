@@ -542,6 +542,7 @@
       if (store.classes[hot.store.current]) store.current = hot.store.current;
     }
     atHome = !(hot && hot.inClass && store.classes[store.current]);
+    window.addEventListener('towerart', () => { if (!V.running()) render(); });
     V.init($('#cv')); V.setLowFx(store.lowFx); S.set(store.sound, store.vol); render();
     if (atHome) openClasses();
     initCloud();

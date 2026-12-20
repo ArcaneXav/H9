@@ -83,3 +83,24 @@ James chose "Build it, 5 styles" on a card at 14:49 UTC.
 - Chef voices (ElevenLabs eleven_v4, 2 takes each, keys chef_<style> and chef_<style>2): Italian "Buongiorno!" (Saul), fine "Bon appétit!" (Basile Plzju78RSY0L8LE5GEyH), burger "Order up!" (Jacob L. g7S4FQ2DWsoSDG2djJf4), pizza "Pizza pronta!" (Peppy ac7yk5ZoKMu2OGo3FDC6), seafood "Fresh catch!" (Brucey XhFOpLwnwwb2q0fyeuXf). About 46 credits; about 446 of 560 approved used in total.
 - Tests: new t10 (style flow; planted fault = bonus removed, fails), t9, t8, t5, t6, t7 pass.
 - Not done: no different room picture per style yet (only the sign name and colour change).
+
+## Art direction / 3D look test (2026-12-20, 15:10 to 16:10 UTC) - NOT in the game
+- James: knight style is RPG only; Highrise needs its own look, playful, based on SimTower / Cities: Skylines. Rejected paper diorama and toy blocks. Prefers "Modern skyline"; chose "Free 3D models, more realistic" on a card.
+- Method: three.js scene rendered in headless Chromium (SwiftShader) to a still. Sources in h9-tower/r3d/ (tower3d.html, shot3d.js, fetch_ph.py). Needs three@0.160 via npm and the models at /assets3d/ph/<id>/<id>_1k.gltf (Poly Haven, CC0, fetched with fetch_ph.py; hosts api.polyhaven.com and dl.polyhaven.org are allowed on the Default environment). Models are not stored in project files or the repo.
+- Samples: samples/look-sample-5-tower-realistic.png (new above the first 3D test) and look-sample-5-closeup-*.png (2x enlargements of the same render). Rendering at pixel ratio 2 washes out the floor textures (unsolved); render at 1.5.
+- Checker (Sonnet) on sample 5: better than before, not kiddish; still weak: flat background skyline, stiff faceless people, low-poly trees and plain street against realistic rooms, twin hotels/offices look alike, small things are specks on a big screen.
+- Waiting for James's verdict. Nothing goes into the game before his yes. If yes: render each room type and level to a picture and draw those in sim.js instead of the code art.
+
+## Realistic look in a test copy (2026-12-20, about 18:00 UTC) - NOT LIVE
+- People rounds ended with James: "H is okay but not great nor perfect", then "Okay let's move on." H+ (Quaternius posed people, CC0, with role outfits) is usable for now, not final.
+- Test copy: /mnt/project-files/h9-tower/test-3d/ (index.html, sim.js, tower.js, art.js; the other files are the same as the live game). art.js holds 30 room pictures (9 types x 3 levels, 3 landmarks), the lobby strip and a people sheet (41 walkers x 3 frames) as data URLs. sim.js draws them when present; `?art=0` shows the old drawn art.
+- Pictures are made by r3d/gameart.html (built by build_gameart.py from tower3d.html + gameart_tail.js), rendered with shotg.js: `g=room&t=<type>&l=<1-3>`, `g=lobby`, `g=people`. Old vs new screenshots: cmp.js.
+- Checked: tests t5 to t10 pass on the copy (file://). One fresh Sonnet checker on stills: rooms better and not kiddish; people harder to see (thin, dark); flat lift, roof, empty slots, sky and street clash with the rooms; cafe/restaurant, shop/bookshop, office/gym hard to tell apart; label bars cover the floor.
+- Samples sent: samples/game-look-1-day-closeup.png, -2-build-closeup.png, -3-full-screen.png. Waiting for James's verdict. Nothing published, nothing pushed.
+- Credits needed when this goes live: Poly Haven (CC0), Quaternius "Posed Background Characters" (CC0).
+
+## Realistic look LIVE (2026-12-20 18:30 UTC)
+- James 18:04 "Let's proceed with your suggestions." (bigger brighter people; lift, roof, empty rooms, street in the same look; stronger room colours), then on the v2 sheets 18:24: "I think this we can work with". My reading: usable base, not final art.
+- Live version 1797791372-96cf (before: 1797778646-a3ae; old files kept in container /home/user/tower-before-3d). Live sha256: index.html cec8711b..., sim.js 9138c9d5..., tower.js 58698f89..., art.js d7e59df2... (others unchanged). `?art=0` on the page shows the old drawn art.
+- Tests t5 to t10 pass on the live source. Known faults (checker): people merge in crowds; office/shop and some colour pairs look alike; labels small from far; dark lift shafts; top bar, side panel and Spring tag still the old cartoon style; one restaurant picture for all five cooking styles.
+- Next three: 1 James tries it on the classroom PC (Speed test), 2 polish UI chrome to match (his earlier UI sample is still waiting for a yes), 3 people readability and per-style restaurant pictures.
