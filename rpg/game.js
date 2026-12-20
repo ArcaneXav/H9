@@ -83,7 +83,7 @@
   }
   function newClass(code) {
     return {
-      code, updatedAt: Date.now(), session: 1, dragon: 0, teams: 1, dungeon: 1, trophies: {}, board: null, heroes: [], history: [],
+      code, updatedAt: Date.now(), session: 1, dragon: 0, teams: 1, dungeon: 1, trophies: {}, board: null, qsets: [], heroes: [], history: [],
       settings: { cadence: 2, resetMode: 'points', difficulty: 1 }
     };
   }
@@ -109,6 +109,7 @@
     const cb = c.board;
     out.board = cb && typeof cb === 'object' && Array.isArray(cb.cells) && cb.cells.length === 169
       ? { cells: cb.cells.slice(), pieces: Array.isArray(cb.pieces) ? cb.pieces.slice(0, 4) : [], moves: Array.isArray(cb.moves) ? cb.moves.slice(-169) : [], wins: Array.isArray(cb.wins) ? cb.wins.slice(0, 4) : [] } : null;
+    out.qsets = Array.isArray(c.qsets) ? c.qsets.slice(0, 8) : [];          // question sets, checked in full by quiz.js
     for (const d of DRAGONS) if (c.trophies && c.trophies[d.key]) out.trophies[d.key] = int(c.trophies[d.key], 0, 0, 9999);
     const has = (list, k) => list.some(x => x[0] === k);
     for (const h of c.heroes.slice(0, MAX_HEROES)) {

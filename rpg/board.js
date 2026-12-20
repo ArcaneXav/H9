@@ -88,7 +88,7 @@
       <div class="bside"><h2>🏯 Castle Board</h2>${tip}${side}
         <div class="row wrap bbtns"><button class="btn" data-act="bdUndo" ${!b.moves.length || over ? 'disabled' : ''}>Undo last castle</button>
           <button class="btn ${over || full ? 'primary' : ''}" data-act="bdNew">${armed ? 'Click again to clear the board' : 'New board'}</button>
-          <button class="btn" data-act="close">Close</button></div>
+          <button class="btn" data-act="quiz" title="Ask from an imported question set">📋 Ask a question</button><button class="btn" data-act="close">Close</button></div>
         <p class="dim bnote">The board is saved with the class. Right answers in Battle the Dragon also give one castle.</p>
       </div></div>`, 'arena');
   }

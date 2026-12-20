@@ -163,10 +163,12 @@
     if (!B) return;
     const c = B.cfg;
     let mid;
-    if (B.phase === 'ask') {
+    if (B.phase === 'ask' && B.picking && window.QuizExt) {
+      mid = `<div class="qask"><div class="row"><h3>Pick question ${B.round}</h3><span class="grow"></span><button class="btn" data-act="raidPick">Back</button></div>${window.QuizExt.pickerHTML(B.pickSet || 0)}</div>`;
+    } else if (B.phase === 'ask') {
       mid = `<div class="qask">
         ${B.last.length ? `<div class="lastr">${B.last.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
-        <h3>Question ${B.round}</h3>
+        <div class="row"><h3>Question ${B.round}</h3><span class="grow"></span>${window.QuizExt && window.QuizExt.hasSets() ? '<button class="btn" data-act="raidPick" title="Take the question from an imported set">📋 From the question board</button>' : ''}</div>
         <textarea id="rq" class="in area ${B.masked ? 'masked' : ''}" rows="4" placeholder="Paste or type the question here. Leave empty to ask it out loud."></textarea>
         <div class="row wrap"><input id="ra" class="in grow ${B.masked ? 'masked' : ''}" placeholder="Answer (optional, stays hidden until you reveal it)" autocomplete="off">
           <button class="btn sm" data-act="raidMask" title="Hide or show what you type, so the class cannot read ahead">${B.masked ? '👁 Show typing' : '🙈 Hide typing'}</button></div>
@@ -198,7 +200,7 @@
       <div class="rt" style="--n:${B.teams.length}">${B.teams.map(teamPanel).join('')}</div>
       <button class="btn sm leave" data-act="raidLeave">${B.phase === 'over' ? 'Close' : B.leaveArmed ? 'Click again to leave the fight' : 'Leave fight'}</button>
     </div>`, 'arena locked');
-    if (B.phase === 'ask') {
+    if (B.phase === 'ask' && !B.picking) {
       const q = $('#rq'), a = $('#ra'), s = $('#rs');
       q.value = B.q; a.value = B.a;
       q.addEventListener('input', () => { B.q = q.value; }); a.addEventListener('input', () => { B.a = a.value; });
@@ -285,6 +287,7 @@
       }
       if (c.regen) { const heal = Math.round(B.maxHp * c.regen); B.hp = Math.min(B.maxHp, B.hp + heal); lines.push(`${B.name} regenerates ${heal} health.`); }
     }
+    if (B.qref && window.QuizExt) { window.QuizExt.markUsed(B.qref[0], B.qref[1], B.qref[2]); B.qref = null; }
     if (right.length && B.teams.length > 1) G.save();          // castles earned for the Castle Board
     B.last = lines; B.teams.forEach(t => { t.mark = null; });
     const win = B.hp <= 0, lose = !win && B.teams.every(t => t.hp <= 0);
@@ -511,7 +514,13 @@
       case 'dunCmd': dunTurn(t.dataset.k); break;
       case 'dunEquip': equipLoot(t.dataset.id); break;
       case 'dunLeave': if (!R || R.phase === 'over' || R.leaveArmed) { clearTimeout(dunTimer); if (R && R.phase !== 'over' && R.kills) { c.heroes.forEach(h => G.addXp(h, R.kills)); G.save(); G.render(); } R = null; G.closeModal(); } else { R.leaveArmed = true; t.textContent = 'Click again to leave'; } break;
-      default: if (window.BoardExt) { if (a === 'board') { stopLoops(); B = null; } window.BoardExt.act(a, t); }
+      case 'raidPick': if (B && B.phase === 'ask') { B.picking = !B.picking; drawRaid(); } break;
+      case 'raidPickSet': if (B && B.picking) { B.pickSet = Number(t.dataset.s) || 0; drawRaid(); } break;
+      case 'raidPickCell': if (B && B.picking && window.QuizExt) { const ref = [Number(t.dataset.s), Number(t.dataset.c), Number(t.dataset.q)], q = window.QuizExt.clueAt(ref[0], ref[1], ref[2]);
+        if (q) { B.q = q.q; B.a = q.a; B.qref = ref; B.masked = true; B.picking = false; drawRaid(); } } break;
+      default: if (a === 'board' || a === 'quiz') { stopLoops(); B = null; }
+        if (window.BoardExt) window.BoardExt.act(a, t);
+        if (window.QuizExt) window.QuizExt.act(a, t);
     }
   }
   window.GameExt = { act, onClose: () => { if (!$('#modalRoot .modal')) { stopLoops(); } } };
