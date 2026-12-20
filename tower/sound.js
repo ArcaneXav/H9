@@ -68,7 +68,7 @@
       log.push(name); if (log.length > 400) log.shift();
       if (!on || !SOUNDS[name] || !ensure()) return;
       if (name === 'coin') { const n = performance.now(); if (n - lastCoin < 140) return; lastCoin = n; }
-      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], 0.9); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
+      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], name === 'build' ? 0.6 : 0.9); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
     },
     crowd(people) {                                               // call often during a day; 0 fades it out
       if (!on || !ensure()) return; if (people > 0) startCrowd(); if (!crowdGain) return;
@@ -76,7 +76,7 @@
     },
     set(isOn, v) { on = !!isOn; if (v !== undefined) vol = v; if (master) master.gain.value = on ? vol : 0; },
     unlock() { ensure(); },
-    hear(k) { if (on && ensure() && samples[k]) sample(k, 0.9); },   // play one sample by its own name (Settings > Listen)
+    hear(k) { if (on && ensure() && samples[k]) sample(k, /^build/.test(k) ? 0.6 : 0.9); },   // play one sample by its own name (Settings > Listen)
     names: () => Object.keys(SOUNDS), sampled: () => Object.keys(samples), _log: log
   };
   document.addEventListener('pointerdown', () => { if (on) ensure(); }, { capture: true });
