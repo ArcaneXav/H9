@@ -1,7 +1,7 @@
 /* Highrise Homeroom: classes, roster, points, building, saves. Drawing lives in sim.js. */
 (function () {
   'use strict';
-  const V = window.TowerView, LS_KEY = 'h9tower.v1', MAX_STUDENTS = 13;
+  const V = window.TowerView, S = window.Snd || { play() { }, crowd() { }, set() { } }, LS_KEY = 'h9tower.v1', MAX_STUDENTS = 13;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const uid = () => Math.random().toString(36).slice(2, 10);
@@ -20,7 +20,7 @@
   };
   const PRAISE = ['What a wonderful place!', 'Best room in the whole tower!', 'I am telling all my friends!', 'Five stars, no question!', 'This is first-class work!'];
 
-  const store = { classes: {}, deleted: [], lowFx: false, current: null };
+  const store = { classes: {}, deleted: [], lowFx: false, sound: true, vol: 0.6, current: null };
   const dirty = new Set();
   let atHome = true, selId = null, placing = null;
   const cur = () => (atHome ? null : store.classes[store.current] || null);
@@ -34,7 +34,7 @@
     if (!c || typeof c !== 'object') return null;
     const code = cleanCode(c.code); if (!code) return null;
     const out = newClass(code), s = c.settings || {};
-    out.updatedAt = Number(c.updatedAt) || 0; out.session = int(c.session, 1, 1, 9999); out.sinceReset = int(c.sinceReset, 0, 0, 99); out.day = int(c.day, 0, 0, 99999); out.season = int(c.season, 0, 0, 3); out.sinceSeason = int(c.sinceSeason, 0, 0, 9); out.visitors = int(c.visitors, 0, 0, 1e9);
+    out.updatedAt = Number(c.updatedAt) || 0; out.session = int(c.session, 1, 1, 9999); out.sinceReset = int(c.sinceReset, 0, 0, 99); out.day = int(c.day, 0, 0, 99999); out.season = int(c.season, 0, 0, 3); out.vipDue = c.vipDue ? String(c.vipDue).slice(0, 16) : null; out.sinceSeason = int(c.sinceSeason, 0, 0, 9); out.visitors = int(c.visitors, 0, 0, 1e9);
     out.settings = { cadence: int(s.cadence, 0, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points', dayLen: [60, 75, 90].includes(Number(s.dayLen)) ? Number(s.dayLen) : 75, seasonLen: int(s.seasonLen, 1, 1, 2) };
     const ids = {};
     for (const h of (Array.isArray(c.students) ? c.students : []).slice(0, MAX_STUDENTS)) {
@@ -59,7 +59,7 @@
       const s = JSON.parse(raw);
       for (const k in (s.classes || {})) { const c = normalizeClass(s.classes[k]); if (c) store.classes[c.code] = c; }
       store.deleted = Array.isArray(s.deleted) ? s.deleted.map(cleanCode).filter(Boolean) : [];
-      store.lowFx = !!s.lowFx;
+      store.lowFx = !!s.lowFx; store.sound = s.sound !== false; store.vol = [0.3, 0.6, 1].includes(s.vol) ? s.vol : 0.6;
       store.current = store.classes[s.current] ? s.current : (Object.keys(store.classes)[0] || null);
     } catch (e) { /* storage unavailable: run in memory */ }
   }
@@ -71,9 +71,10 @@
   const landmarkTokens = (c, s) => Math.max(0, s.b.landmark - ownedLandmarks(c, s));
   function award(s) {
     s.points++; s.today++;
-    const p = s.points; s.money += E.SAL + (BONUS[p] || 0);
+    const p = s.points; s.money += E.SAL + (BONUS[p] || 0); S.play(p === 10 || p === 15 || p === 20 ? 'compliment' : 'point');
+    if (p === 10 || p === 20) cur().vipDue = s.id;                  // Mr. James is sure to come on the next day
     if (p === 5) { s.b.neon++; toast(s.name + ' reached 5 points: ' + money(BONUS[5]) + ' bonus and a neon sign!'); }   // GUESS: 5 point reward
-    else if (p === 10) { s.b.gold++; s.b.vips++; showVip(s, 1, 'A VIP visits ' + s.name + '’s best room. It becomes a gold room, with a ' + money(BONUS[10]) + ' bonus!'); }
+    else if (p === 10) { s.b.gold++; s.b.vips++; showVip(s, 1, 'Mr. James, the VIP, will visit ' + s.name + ' on the next day. Their best room becomes a gold room, with a ' + money(BONUS[10]) + ' bonus!'); }
     else if (p === 15) { s.b.landmark++; showVip(s, 0, 'EXTREMELY RARE: a free landmark room and a ' + money(BONUS[15]) + ' bonus. Press Build to choose it.', 'LANDMARK UNLOCKED'); }   // GUESS: 15 point reward
     else if (p === 20) { s.b.crown++; s.b.vips += 2; showVip(s, 3, 'ULTRA RARE: 3 VIP compliments in total, a crown on the roof and a ' + money(BONUS[20]) + ' bonus!'); }
     else if (p > 20 && p % 5 === 0) { s.b.stars++; toast(s.name + ' put a star on the roof!'); }
@@ -84,7 +85,7 @@
     const p = s.points, dec = k => { s.b[k] = Math.max(0, s.b[k] - 1); };
     if (p === 5) dec('neon'); else if (p === 10) { dec('gold'); dec('vips'); } else if (p === 15) dec('landmark');
     else if (p === 20) { dec('crown'); dec('vips'); dec('vips'); } else if (p > 20 && p % 5 === 0) dec('stars');
-    s.money -= E.SAL + (BONUS[p] || 0); s.points--; s.today = Math.max(0, s.today - 1);
+    S.play('undo'); s.money -= E.SAL + (BONUS[p] || 0); s.points--; s.today = Math.max(0, s.today - 1);
     save(); render();
   }
   function canPlace(f, sl) { const c = cur(); return !!c && f >= 1 && f <= V.placeTop() && sl >= 0 && sl < V.SLOTS && !c.rooms.some(r => r.floor === f && r.slot === sl); }
@@ -123,8 +124,10 @@
     const per = {}, rows = [];
     for (const r of c.rooms) { const n = res.visits[r.id] || 0, net = Math.round((res.income[r.id] || 0) - E.upkeepOf(r)); r.visits += n; r.last = net; r.lastV = n; if (n) { r.rep = Math.round(0.5 * r.rep + 0.5 * (res.sat[r.id] || 0.5) * 100); r.fb = res.tags[r.id] || []; r.fbSeason = season; } per[r.owner] = (per[r.owner] || 0) + net; rows.push({ r, n, net }); }
     for (const s of c.students) { const v = per[s.id] || 0; s.money += v; s.earned += v; }
+    let vip = null;
+    if (res.vip) { vip = res.vip.map(v => { const r = c.rooms.find(x => x.id === v.id); if (r) r.rep = Math.max(0, Math.min(100, r.rep + (v.ok ? 12 : -15))); return { r, ok: v.ok, why: v.ok ? v.say : v.why }; }).filter(v => v.r); c.vipDue = null; }   // GUESS: +12 / -15 reputation
     rows.sort((a, b) => b.net - a.net); save();
-    return { day: c.day, season, total: res.total, top: rows.slice(0, 3), worst: rows.length > 4 ? rows[rows.length - 1] : null, per };
+    return { vip, day: c.day, season, total: res.total, top: rows.slice(0, 3), worst: rows.length > 4 ? rows[rows.length - 1] : null, per };
   }
   /* ================= effects ================= */
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; const box = $('#toasts'); while (box.children.length >= 3) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3200); }
@@ -163,7 +166,7 @@
     el.innerHTML = `<div class="sidehead"><span>${c.students.length} students · ${c.rooms.length} rooms</span><span class="grow"></span><span>points</span></div>` + c.students.map(s => {
       const lm = landmarkTokens(c, s), can = s.money >= 300 || lm > 0 || (s.money >= 100 && c.rooms.some(r => r.owner === s.id && !V.LANDMARKS[r.type] && r.minors < 2));
       return `<div class="srow ${s.id === selId ? 'sel' : ''}" style="--sc:${colorOf(s)}" data-act="select" data-id="${s.id}">
-        <div class="nm"><b>${s === lead ? '👑 ' : ''}${esc(s.name)}</b><small><span class="cash ${s.money < 0 ? 'neg' : ''}">${money(s.money)}</span>${lm ? ' · ★ landmark' : ''} · earned ${money(s.earned)}</small></div>
+        <div class="nm"><b>${s === lead ? '👑 ' : ''}${esc(s.name)}</b><small><span class="cash ${s.money < 0 ? 'neg' : ''}">${money(s.money)}</span>${lm ? ' · ★ landmark' : ''} · made ${money(s.earned)}</small></div>
         <button class="btn bld ${can ? 'ready' : ''}" data-act="build" data-id="${s.id}" title="Build or upgrade a room">Build</button>
         <span class="pts">${s.points}</span>
         <button class="btn plus" data-act="award" data-id="${s.id}" title="Give 1 point (${money(E.SAL)} salary)">+1</button>
@@ -273,6 +276,7 @@
     modal(`<h2>Day ${rep.day} report · ${E.SEASONS[rep.season]}</h2><p class="big"><span class="gold">${rep.total}</span> visitors today</p>
       <h3>Money made today</h3>${order.map(s => { const v = rep.per[s.id] || 0; return `<div class="row tight" style="--sc:${colorOf(s)};margin-top:3px"><span style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span><div class="grow"><div class="bar" style="width:${Math.round(Math.abs(v) / max * 100)}%;${v < 0 ? 'opacity:.35' : ''}"></div></div><b style="width:70px;text-align:right" class="${v < 0 ? 'warn' : ''}">${money(v)}</b></div>`; }).join('')}
       ${rep.top.length ? '<h3>Best rooms</h3>' + rep.top.map((t, i) => line(t, i + 1 + '.')).join('') + (rep.worst && rep.worst.net < 0 ? '<h3>Lost money today (too few visitors for its running cost)</h3>' + line(rep.worst, '▼') : '') : ''}
+      ${rep.vip ? '<h3 class="gold">★ Mr. James visited</h3>' + rep.vip.map(v => { const s = stu(v.r.owner); return `<div class="lrow"><b>${v.ok ? '😀' : '😠'}</b><div class="grow"><b>${esc(V.ALL[v.r.type].name)}</b> <span class="dim">floor ${v.r.floor}</span> · <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : ''}</b>${v.why ? ' <span class="dim">“' + esc(v.why) + '”</span>' : ''}</div><b class="${v.ok ? 'gold' : 'warn'}">reputation ${v.ok ? '+12' : '−15'}</b></div>`; }).join('') : ''}
       <p class="dim tip">It stays ${E.SEASONS[c.season].toLowerCase()} until the end of ${left > 1 ? 'the next class' : 'this class'}. Then: <b>${E.SEASONS[nx]}</b>.${busy.length ? ' Busy: ' + busy.join(', ') + '.' : ''}${slow.length ? ' Slow: ' + slow.join(', ') + '.' : ''}</p>
       <div class="row end"><button class="btn primary" data-act="close">Close</button></div>`);
   }
@@ -291,8 +295,21 @@
     const c = cur(); if (!c || V.running()) return;
     if (!c.rooms.length) return toast('Build at least one room first.');
     closeModal(); $('#hud').hidden = false;
-    placing = null; V.startDay({ len: c.settings.dayLen, season: c.season, onTick: (hour, total, cash) => { const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors · ' + money(cash); drawInsp(); } },
-      res => { $('#hud').hidden = true; $('#insp').hidden = true; const rep = applyDay(res); render(); showDayReport(rep); });
+    placing = null; S.play('morning');
+    const due = c.vipDue && stu(c.vipDue), first = due && V.bestRoom(due.id), force = window.__vipForce;
+    const vip = force !== undefined ? !!force : !!c.vipDue || Math.random() < 0.25;             // GUESS: Mr. James comes on 1 day in 4, and always after a compliment
+    const banner = (txt, ms) => { const el = $('#banner'); el.textContent = txt; el.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { el.hidden = true; }, ms); };
+    const hm = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0');
+    const onEvent = (type, data) => {
+      if (type === 'pay') S.play('coin');
+      else if (type === 'hour') S.play(data === 18 ? 'evening' : 'tick');
+      else if (type === 'vipComing') { S.play('vipComing'); banner('★ Mr. James, the VIP, is coming at ' + hm(data) + '! Will he like your rooms?', 7000); }
+      else if (type === 'vipHere') { S.play('vipHere'); banner('★ Mr. James has arrived!', 4000); }
+      else S.play(type);
+    };
+    let crowdT = 0;
+    V.startDay({ len: c.settings.dayLen, season: c.season, vip, vipFirst: first ? first.id : null, onEvent, onTick: (hour, total, cash, people) => { const now = Date.now(); if (now - crowdT > 400) { crowdT = now; S.crowd(people); } const h = Math.min(23.99, hour); $('#clock').textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0'); $('#hudVis').textContent = total + ' visitors · ' + money(cash); drawInsp(); } },
+      res => { $('#hud').hidden = true; $('#insp').hidden = true; $('#banner').hidden = true; S.crowd(0); S.play('dayEnd'); const rep = applyDay(res); render(); showDayReport(rep); });
     render();
   }
   function openEndSession() {
@@ -322,6 +339,8 @@
       <div class="fl"><span>A season lasts</span><div class="row tight wrap">${opt('seasonLen', 1, '1 class')}${opt('seasonLen', 2, '2 classes')}</div></div>
       <div class="fl"><span>A day lasts</span><div class="row tight wrap">${opt('dayLen', 60, '60 seconds')}${opt('dayLen', 75, '75 seconds')}${opt('dayLen', 90, '90 seconds')}</div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple (slow PC)</button></div></div>
+      <div class="fl"><span>Sound</span><div class="row tight wrap"><button class="btn sm ${store.sound ? 'on' : ''}" data-act="setSnd" data-v="1">On</button><button class="btn sm ${store.sound ? '' : 'on'}" data-act="setSnd" data-v="0">Off</button></div></div>
+      <div class="fl" ${store.sound ? '' : 'style="opacity:.45"'}><span>Volume</span><div class="row tight wrap">${[[0.3, 'Quiet'], [0.6, 'Normal'], [1, 'Loud']].map(v => `<button class="btn sm ${store.vol === v[0] ? 'on' : ''}" data-act="setVol" data-v="${v[0]}">${v[1]}</button>`).join('')}</div></div>
       <h3>Save file</h3><p class="dim">This class saves by itself after every click. A backup lets you keep a copy or move the class to another computer.</p>
       <div class="row wrap"><button class="btn" data-act="exportOpen">Export this class…</button><button class="btn" data-act="importOpen">Import…</button>
         <button class="btn" data-act="speedTest" title="Checks how smoothly this computer runs a busy day">Speed test</button><span class="grow"></span><button class="btn danger" data-act="startOver">Start over…</button></div>
@@ -397,10 +416,10 @@
       case 'award': if (s) { e.stopPropagation(); award(s); } break;
       case 'unaward': if (s) unaward(s); break;
       case 'build': if (s) openBuild(s.id); break;
-      case 'buildGo': if (s) { placing = { sid: s.id, type: t.dataset.type }; closeModal(); selId = null; render(); } break;
+      case 'buildGo': if (s) { S.play('place'); placing = { sid: s.id, type: t.dataset.type }; closeModal(); selId = null; render(); } break;
       case 'cancelPlace': placing = null; render(); break;
       case 'inspClose': V.clearInspect(); $('#insp').hidden = true; break;
-      case 'upgrade': if (room && upgrade(room, t.dataset.kind)) { const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o) openBuild(o.id); else openRoom(room); V.flash(room.id); toast(V.ALL[room.type].name + ': ' + (t.dataset.kind === 'minor' ? E.UPG[room.type].minor[room.minors - 1] : E.UPG[room.type].major[room.level - 2]) + '.'); } break;
+      case 'upgrade': if (room && upgrade(room, t.dataset.kind)) { S.play(t.dataset.kind === 'minor' ? 'minor' : 'major'); const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o) openBuild(o.id); else openRoom(room); V.flash(room.id); toast(V.ALL[room.type].name + ': ' + (t.dataset.kind === 'minor' ? E.UPG[room.type].minor[room.minors - 1] : E.UPG[room.type].major[room.level - 2]) + '.'); } break;
       case 'removeRoom': if (room) askConfirm('Remove this ' + esc(V.ALL[room.type].name) + '?', '<p>The room is taken out of the tower. Half of the money spent on it (' + money((room.spent || 0) / 2) + ') goes back to the owner.</p>', 'Remove', () => { removeRoom(room); render(); }, true); break;
       case 'standings': openStandings(); break;
       case 'play': playDay(); break;
@@ -409,6 +428,8 @@
       case 'settings': openSettings(); break;
       case 'setOpt': c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? t.dataset.v : Number(t.dataset.v); save(); openSettings(); break;
       case 'setFx': store.lowFx = t.dataset.v === '1'; V.setLowFx(store.lowFx); saveLocal(); render(); openSettings(); break;
+      case 'setSnd': store.sound = t.dataset.v === '1'; S.set(store.sound, store.vol); saveLocal(); openSettings(); S.play('point'); break;
+      case 'setVol': store.vol = Number(t.dataset.v); S.set(store.sound, store.vol); saveLocal(); openSettings(); S.play('coin'); break;
       case 'speedTest': speedTest(); break;
       case 'startOver': openStartOver(); break;
       case 'resetGo': { const m = t.dataset.v; askConfirm(RESETS[m][0] + '?', '<p class="warn">' + RESETS[m][1] + ' This cannot be undone.</p>', 'Yes, ' + RESETS[m][0].toLowerCase(), () => { doReset(c, m); save(); render(); toast('Done: ' + RESETS[m][0] + '.'); }, true); break; }
@@ -433,7 +454,7 @@
     if (placing) {
       const s = stu(placing.sid), r = h && !h.room && s ? build(s, placing.type, h.floor, h.slot) : null;
       if (!r) return toast('Click a green space, or press Cancel.');
-      placing = null; render(); V.ensureVisible(r); V.redraw(); V.flash(r.id); toast(s.name + ' built a ' + V.ALL[r.type].name + ' on floor ' + r.floor + '.'); return;
+      placing = null; S.play('build'); render(); V.ensureVisible(r); V.redraw(); V.flash(r.id); toast(s.name + ' built a ' + V.ALL[r.type].name + ' on floor ' + r.floor + '.'); return;
     }
     if (h && h.room) openRoom(h.room); else if (h && selId) openBuild(selId);
   });
@@ -503,7 +524,7 @@
       if (store.classes[hot.store.current]) store.current = hot.store.current;
     }
     atHome = !(hot && hot.inClass && store.classes[store.current]);
-    V.init($('#cv')); V.setLowFx(store.lowFx); render();
+    V.init($('#cv')); V.setLowFx(store.lowFx); S.set(store.sound, store.vol); render();
     if (atHome) openClasses();
     initCloud();
   }

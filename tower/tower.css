@@ -127,3 +127,7 @@ table.st th { color: var(--dim); font-weight: 500; font-size: 13px; }
 .meter { height: 14px; background: #15173a; border-radius: 7px; overflow: hidden; }
 .meter > div { height: 100%; background: linear-gradient(90deg, #ff6b81, #ffd35a 50%, #4fd1a5); border-radius: 7px; }
 #insp { font-size: 18px; width: 370px; } #insp .t { font-size: 24px; }
+#banner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); background: linear-gradient(#ffe27a, #ffc93c); color: #3a2500; font-size: 26px; font-weight: 700; padding: 8px 22px; border-radius: 16px; border: 3px solid #fff; box-shadow: 0 0 30px rgba(255, 211, 90, .9); white-space: nowrap; animation: pop .4s cubic-bezier(.2, 1.5, .4, 1); pointer-events: none; }
+#banner[hidden] { display: none; }
+
+.srow .nm small { display: block; overflow: hidden; text-overflow: ellipsis; }
