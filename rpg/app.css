@@ -6,7 +6,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--ink); font-family: 'Fredoka', 'Segoe UI', system-ui, sans-serif; font-size: 16px; overflow: hidden; user-select: none; }
-#app { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+#app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; height: 100vh; }
 button { font: inherit; color: inherit; cursor: pointer; }
 h1, h2, h3 { margin: 0 0 10px; font-weight: 600; }
 h3 { margin-top: 16px; font-size: 17px; color: var(--blue); }
@@ -171,3 +171,13 @@ p { margin: 6px 0 10px; line-height: 1.45; }
 
 @media (max-width: 1150px) { .brand { font-size: 17px; } #sessionInfo { display: none; } .btn { padding: 6px 9px; } #dock { gap: 12px; flex-wrap: wrap; } .jgrid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 760px) { #top { flex-wrap: wrap; } .edgrid, .lair, .bt { grid-template-columns: 1fr; } }
+
+/* class list (home) and start over */
+.home .inclass, .home #sessionInfo { display: none; }
+.welcome.wide { max-width: 980px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 14px; }
+.tile { width: 200px; min-height: 120px; background: var(--panel2); border: 3px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; transition: transform .1s; }
+.tile:hover { border-color: var(--gold); transform: translateY(-3px); } .tile b { font-size: 34px; color: var(--gold); } .tile span { color: var(--dim); font-size: 14px; }
+.tile.new { border-style: dashed; background: transparent; } .tile.new b { color: var(--ink); }
+.choice { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; background: #1b1740; border: 2px solid #a94055; border-radius: 14px; padding: 10px 14px; margin-top: 8px; }
+.choice:hover { background: #4a2338; } .choice b { font-size: 18px; color: #ffb3bf; } .choice span { color: var(--dim); font-size: 14px; }

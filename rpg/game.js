@@ -53,17 +53,24 @@
     { key: 'death', name: 'Death Dragon', hpPer: 1200, atkPer: 32, regen: 0.02, trait: 'Undying: heals 2% every round.' },
     { key: 'ultima', name: 'Ultima Dragon', hpPer: 2000, atkPer: 45, dodge: 0.1, trait: 'The final dragon. Nearly impossible.' }
   ];
+  /* What a reset clears. James: usually points only; sometimes abilities too, always keeping looks. */
+  const RESETS = {
+    points: ['Points only', 'Points go back to 0. Heroes keep their levels, classes, items and compliments.'],
+    job: ['Points and abilities, keep classes', 'Levels, stats, items, compliments and dragons reset. Heroes keep their look and their class.'],
+    all: ['Everything except looks', 'Levels, classes, items, compliments and dragons reset. Only names and looks stay.']
+  };
   const DEMO_NAMES = ['Aiko', 'Ben', 'Chloe', 'Dario', 'Emi', 'Finn', 'Grace', 'Hiro'];
 
   /* ================= saved state ================= */
   let store = { current: null, classes: {}, deleted: [], lowFx: false };
   let selId = null;
+  let atHome = false;                                   // true while the class list is showing
   const dirty = new Set();
-  const cur = () => store.classes[store.current] || null;
+  const cur = () => (atHome ? null : store.classes[store.current] || null);
   const heroById = id => { const c = cur(); return c ? c.heroes.find(h => h.id === id) : null; };
 
   function freshProgress() {
-    return { cls: null, level: 1, xp: 0, str: 3, arc: 3, points: 0, lifetime: 0, tokens: 0, claimed: 0, compliments: 0, items: {} };
+    return { cls: null, level: 1, xp: 0, str: 3, arc: 3, points: 0, day: 0, lifetime: 0, tokens: 0, claimed: 0, compliments: 0, items: {} };
   }
   function newHero(name, gender) {
     return Object.assign({
@@ -74,7 +81,7 @@
   function newClass(code) {
     return {
       code, updatedAt: Date.now(), session: 1, dragon: 0, heroes: [], history: [],
-      settings: { cadence: 2, resetMode: 'all', difficulty: 1 }     // GUESS: defaults
+      settings: { cadence: 2, resetMode: 'points', difficulty: 1 }
     };
   }
   const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
@@ -89,7 +96,7 @@
       code, updatedAt: Number(c.updatedAt) || 0, session: int(c.session, 1, 1, 999), dragon: int(c.dragon, 0, 0, DRAGONS.length),
       history: Array.isArray(c.history) ? c.history.slice(-12) : [],
       settings: {
-        cadence: int(s.cadence, 2, 0, 3), resetMode: s.resetMode === 'points' ? 'points' : 'all',
+        cadence: int(s.cadence, 2, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points',
         difficulty: [0.75, 1, 1.3].includes(Number(s.difficulty)) ? Number(s.difficulty) : 1
       },
       heroes: []
@@ -105,7 +112,7 @@
       if (has(A.SKINS, h.skin)) n.skin = h.skin;
       n.cls = CLASSES[h.cls] ? h.cls : null;
       n.level = int(h.level, 1, 1, 999); n.xp = int(h.xp, 0, 0, 99999); n.str = int(h.str, 3, 0, 99999); n.arc = int(h.arc, 3, 0, 99999);
-      n.points = int(h.points, 0, 0, 9999); n.lifetime = int(h.lifetime, 0, 0, 99999); n.tokens = int(h.tokens, 0, 0, 9999);
+      n.points = int(h.points, 0, 0, 9999); n.day = int(h.day, 0, 0, 9999); n.lifetime = int(h.lifetime, 0, 0, 99999); n.tokens = int(h.tokens, 0, 0, 9999);
       n.claimed = int(h.claimed, 0, 0, 9999); n.compliments = int(h.compliments, 0, 0, 999);
       n.items = {};
       for (const slot in SLOTS) {
@@ -173,7 +180,7 @@
   }
 
   function award(h, n) {
-    h.points += n; h.lifetime += n; h.tokens += n;
+    h.points += n; h.day = (h.day || 0) + n; h.lifetime += n; h.tokens += n;
     const ups = addXp(h, n);
     const events = [];
     for (let m = nextMilestone(h.claimed); m <= h.points; m += 5) {
@@ -181,22 +188,22 @@
       const r = m >= 20 ? 4 : m >= 15 ? 3 : m >= 10 ? 2 : 1;        // 5 uncommon (GUESS), 10 rare, 15 extremely rare, 20+ ultra rare
       let comp = 0;
       if (m === 10) comp = 1;
-      if (m === 20) comp = 3;                                        // GUESS: 20 points grants a triple compliment
-      if (comp) { h.compliments += comp; events.push({ type: 'compliment', n: comp }); }
+      if (m === 20) comp = 2;                                        // James: 20 points = 3 compliments in total
+      if (comp) { h.compliments += comp; events.push({ type: 'compliment', n: comp, total: h.compliments }); }
       events.push({ type: 'item', res: giveItem(h, r), title: m + '-point reward!' });
     }
     save(); render();
     floater(h.id, '+' + n, 'gold');
     if (ups) floater(h.id, 'LEVEL UP!', 'blue', 350);
     for (const ev of events) {
-      if (ev.type === 'compliment') fx(() => showCompliment(h, ev.n));
+      if (ev.type === 'compliment') fx(() => showCompliment(h, ev.n, ev.total));
       else fx(() => showItem(h, ev.res, ev.title, 0));
     }
     if (events.length) fx(async () => render());
   }
   function unaward(h) {
     if (h.points <= 0) return;
-    h.points--; h.lifetime = Math.max(0, h.lifetime - 1); if (h.tokens > 0) h.tokens--;
+    h.points--; h.day = Math.max(0, (h.day || 0) - 1); h.lifetime = Math.max(0, h.lifetime - 1); if (h.tokens > 0) h.tokens--;
     save(); render(); floater(h.id, '−1', 'red');
   }
   function doAction(h, kind) {
@@ -218,20 +225,24 @@
   }
   function endSession() {
     const c = cur(); if (!c) return;
-    c.history.push({ t: Date.now(), session: c.session, top: standings(c).map(h => ({ name: h.name, points: h.points })) });
+    const sum = { code: c.code, session: c.session, rows: standings(c).map(h => ({ name: h.name, day: h.day || 0, points: h.points, level: h.level })) };
+    c.history.push({ t: Date.now(), session: c.session, top: sum.rows.map(r => ({ name: r.name, points: r.points })) });
     c.history = c.history.slice(-12);
-    const reset = c.settings.cadence > 0 && c.session >= c.settings.cadence;
-    if (reset) doReset(c); else c.session++;
-    save(); render();
-    toast(reset ? 'Session ended. A new adventure begins!' : 'Session ended. Points carry over to session ' + c.session + '.');
+    sum.reset = c.settings.cadence > 0 && c.session >= c.settings.cadence ? c.settings.resetMode : null;
+    c.heroes.forEach(h => { h.day = 0; });
+    if (sum.reset) doReset(c, sum.reset); else c.session++;
+    sum.next = c.session;
+    save(); selId = null; render();
+    return sum;
   }
-  function doReset(c) {
+  function doReset(c, mode) {
+    mode = RESETS[mode] ? mode : c.settings.resetMode;
     c.session = 1;
     for (const h of c.heroes) {
-      if (c.settings.resetMode === 'all') Object.assign(h, freshProgress());
-      else { h.points = 0; h.claimed = 0; }
+      if (mode === 'points') { h.points = 0; h.claimed = 0; h.day = 0; }
+      else { const job = h.cls; Object.assign(h, freshProgress()); if (mode === 'job') h.cls = job; }
     }
-    if (c.settings.resetMode === 'all') c.dragon = 0;
+    if (mode !== 'points') c.dragon = 0;
   }
 
   /* ================= small UI helpers ================= */
@@ -268,13 +279,13 @@
     for (let i = 0; i < n; i++) s += `<i class="spark" style="left:${rnd(4, 96).toFixed(1)}%;top:${rnd(4, 92).toFixed(1)}%;animation-delay:${rnd(0, 1.8).toFixed(2)}s;font-size:${rnd(14, 38).toFixed(0)}px">✦</i>`;
     return s;
   }
-  function showCompliment(h, n) {
+  function showCompliment(h, n, total) {
     return overlay(`<div class="rays"></div>${sparkles(store.lowFx ? 10 : 28)}
       <div class="compl">
-        <div class="ctitle">${n > 1 ? 'TRIPLE COMPLIMENT!' : 'COMPLIMENT!'}</div>
+        <div class="ctitle">${total >= 3 ? 'TRIPLE COMPLIMENT!' : 'COMPLIMENT!'}</div>
         <div class="chero"><div class="halo"></div>${A.heroSVG(h)}</div>
         <div class="cname">${esc(h.name)}</div>
-        <div class="csub">${'★'.repeat(n)} earned the teacher's praise · +${n * 10}% power forever</div>
+        <div class="csub">${'★'.repeat(total || n)} earned the teacher's praise · +${n * 10}% power</div>
         <div class="hint">click to continue</div>
       </div>`, 'ov-compl', 0);
   }
@@ -297,11 +308,12 @@
 
   function renderTop() {
     const c = cur();
-    $('#classBtn').innerHTML = c ? 'Class <b>' + esc(c.code) + '</b> ▾' : 'No class ▾';
+    $('#classBtn').innerHTML = c ? '◂ Classes · <b>' + esc(c.code) + '</b>' : 'Classes';
+    document.body.classList.toggle('home', !c);
     let s = '';
     if (c) {
       s = c.settings.cadence > 0
-        ? 'Session ' + c.session + ' of ' + c.settings.cadence + (c.session >= c.settings.cadence ? ' · last before reset' : '')
+        ? 'Session ' + c.session + ' of ' + c.settings.cadence + (c.session >= c.settings.cadence ? ' · resets today' : '')
         : 'Session ' + c.session;
     }
     $('#sessionInfo').textContent = s;
@@ -338,6 +350,14 @@
 
   function renderParty() {
     const c = cur(), el = $('#party');
+    const codes = Object.keys(store.classes).sort();
+    if (!c && codes.length) {
+      el.className = 'empty'; el.style.paddingLeft = el.style.paddingRight = '';
+      el.innerHTML = `<div class="welcome wide"><h1>✦ Starfall Homeroom</h1><p>Choose your class</p>
+        <div class="tiles">${codes.map(k => { const x = store.classes[k]; return `<button class="tile" data-act="switchClass" data-code="${k}"><b>${esc(k)}</b><span>${x.heroes.length} hero${x.heroes.length === 1 ? '' : 'es'} · session ${x.session}</span></button>`; }).join('')}
+        <button class="tile new" data-act="classes"><b>＋</b><span>New class, import or delete</span></button></div></div>`;
+      return;
+    }
     if (!c) {
       el.className = 'empty'; el.style.paddingLeft = el.style.paddingRight = '';
       el.innerHTML = `<div class="welcome"><h1>✦ Starfall Homeroom</h1>
@@ -365,7 +385,8 @@
     if (!h) {
       el.innerHTML = `<div class="dockhint"><b>How it works:</b> click <span class="kbd">+1</span> on a hero to give a point. Each point is also one action:
         <b>Train</b> (strength), <b>Study</b> (arcane) or <b>Quest</b> (find an item). Bonus rewards arrive at <b>5, 10, 15 and 20</b> points,
-        and <b>10</b> earns a glowing Compliment. Click a hero to see their actions.</div>`;
+        and <b>10</b> earns a glowing Compliment. Click a hero to see their actions.
+        <div class="row center"><button class="btn sm danger" data-act="startOver">Start over…</button></div></div>`;
       return;
     }
     const need = needXp(h.level), slots = Object.keys(SLOTS).map(s => {
@@ -443,7 +464,7 @@
     const c = newClass(code);
     if (from && store.classes[from]) c.heroes = store.classes[from].heroes.map(h => Object.assign({}, h, { id: uid() }, freshProgress()));
     store.classes[code] = c; store.deleted = store.deleted.filter(x => x !== code);
-    store.current = code; selId = null; save(); render();
+    store.current = code; atHome = false; selId = null; save(); render();
     if (c.heroes.length) closeModal(); else openRoster();
   }
 
@@ -530,7 +551,7 @@
     const list = standings(c); let rank = 0, last = null;
     return '<div class="list">' + (list.map((h, i) => {
       if (h.points !== last) { rank = i + 1; last = h.points; }
-      const medal = h.points > 0 && rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank;
+      const medal = h.points <= 0 ? '–' : rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : rank;
       return `<div class="lrow"><div class="rank">${medal}</div><div class="mini">${A.heroSVG(h)}</div>
         <div class="grow"><b>${esc(h.name)}</b> <span class="dim">Lv ${h.level} ${esc(clsOf(h).name)}</span> ${h.compliments ? `<span class="gold">${'★'.repeat(Math.min(h.compliments, 6))}</span>` : ''}</div>
         <div class="pts"><b>${h.points}</b> pts</div></div>`;
@@ -545,11 +566,27 @@
     const c = cur(); if (!c) return openClasses();
     const reset = c.settings.cadence > 0 && c.session >= c.settings.cadence;
     const what = reset
-      ? (c.settings.resetMode === 'all'
-        ? '<p class="warn">This is the last session of the adventure. Ending it <b>starts everyone over</b>: levels, classes, items, compliments and dragons reset. Names and looks stay. Note the standings below first.</p>'
-        : '<p class="warn">This is the last session of the cycle. Ending it <b>resets points to 0</b>. Heroes keep their levels, classes and items.</p>')
-      : '<p>Points and progress carry over to the next session.</p>';
-    askConfirm('End session ' + c.session + (c.settings.cadence ? ' of ' + c.settings.cadence : '') + '?', what + standingsHTML(c), reset ? 'End session and reset' : 'End session', () => { closeModal(); endSession(); }, reset);
+      ? '<p class="warn">This is the last class before a reset. Ending it resets: <b>' + RESETS[c.settings.resetMode][0] + '</b>. ' + RESETS[c.settings.resetMode][1] + ' Change this in Settings.</p>'
+      : '<p>Everything is kept for next class. Nothing is reset.</p>';
+    askConfirm('End class ' + esc(c.code) + ' for today?', what + standingsHTML(c), reset ? 'End class, save and reset' : 'End class and save', () => {
+      const sum = endSession(); if (sum) showDaySummary(sum);
+    }, reset);
+  }
+  function showDaySummary(sum) {
+    const total = sum.rows.reduce((a, r) => a + r.day, 0);
+    const rows = sum.rows.slice().sort((a, b) => b.day - a.day).map(r => `<div class="lrow"><div class="grow"><b>${esc(r.name)}</b> <span class="dim">Lv ${r.level}</span></div>
+      <div class="pts"><b>+${r.day}</b> today <span class="dim">· ${r.points} total</span></div></div>`).join('');
+    modal(`<h2>✔ Class ${esc(sum.code)} saved</h2>
+      <p>Session ${sum.session} is closed. The class earned <b class="gold">${total}</b> point${total === 1 ? '' : 's'} today. ${db ? 'Saved to the cloud and on this PC.' : 'Saved on this PC.'}</p>
+      ${sum.reset ? '<p class="warn">Reset done: ' + RESETS[sum.reset][0] + '. Next class is session 1.</p>' : '<p class="dim">Next class is session ' + sum.next + '.</p>'}
+      <div class="list">${rows}</div>
+      <div class="row end"><button class="btn" data-act="close">Stay in this class</button><button class="btn primary" data-act="home">Back to class list</button></div>`);
+  }
+  function openStartOver() {
+    const c = cur(); if (!c) return openClasses();
+    modal(`<h2>Start over · ${esc(c.code)}</h2><p>Choose what to clear. Names and looks are always kept. This cannot be undone, so export a backup from Settings first if unsure.</p>
+      ${Object.keys(RESETS).map(k => `<button class="choice" data-act="resetGo" data-v="${k}"><b>${RESETS[k][0]}</b><span>${RESETS[k][1]}</span></button>`).join('')}
+      <div class="row end"><button class="btn primary" data-act="close">Cancel, keep everything</button></div>`, 'narrow');
   }
 
   /* ----- settings and backups ----- */
@@ -558,15 +595,15 @@
     const s = c.settings;
     const opt = (f, v, label) => `<button class="btn sm ${String(s[f]) === String(v) ? 'on' : ''}" data-act="setOpt" data-f="${f}" data-v="${v}">${label}</button>`;
     modal(`<h2>Settings · ${esc(c.code)}</h2>
-      <div class="fl"><span>Reset after</span><div class="row tight wrap">${opt('cadence', 1, 'Every class')}${opt('cadence', 2, 'Every 2 classes')}${opt('cadence', 3, 'Every 3 classes')}${opt('cadence', 0, 'Only when I choose')}</div></div>
-      <div class="fl"><span>A reset clears</span><div class="row tight wrap">${opt('resetMode', 'all', 'Everything (new adventure)')}${opt('resetMode', 'points', 'Points only (keep heroes)')}</div></div>
+      <div class="fl"><span>Automatic reset</span><div class="row tight wrap">${opt('cadence', 1, 'Every class')}${opt('cadence', 2, 'Every 2 classes')}${opt('cadence', 3, 'Every 3 classes')}${opt('cadence', 0, 'Only when I choose')}</div></div>
+      <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
       <div class="fl"><span>Dragon difficulty</span><div class="row tight wrap">${opt('difficulty', 0.75, 'Easy')}${opt('difficulty', 1, 'Normal')}${opt('difficulty', 1.3, 'Hard')}</div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple (slow PC)</button></div></div>
       <h3>Save file</h3>
       <p class="dim">This class saves by itself after every click. A backup file lets you keep a copy or move the class to another computer.</p>
       <div class="row wrap"><button class="btn" data-act="exportOpen">Export this class…</button><button class="btn" data-act="importOpen">Import…</button>
         <button class="btn" data-act="speedTest" title="Checks how smoothly this computer runs the effects">Speed test</button>
-        <span class="grow"></span><button class="btn danger" data-act="resetNow">Reset now…</button></div>
+        <span class="grow"></span><button class="btn danger" data-act="startOver">Start over…</button></div>
       <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`);
   }
   /* Plays the heaviest effect for 5 seconds and counts frames, so the teacher can judge the classroom PC. */
@@ -636,7 +673,7 @@
         if (!n) { toast('Nothing to import: no names found, or the party is full.'); return; }
       }
       store.deleted = store.deleted.filter(x => x !== code);
-      store.current = code; selId = null; save(); render(); closeModal(); toast('Imported into class ' + code + '.');
+      store.current = code; atHome = false; selId = null; save(); render(); closeModal(); toast('Imported into class ' + code + '.');
     };
     if (parsed && store.classes[code]) askConfirm('Replace class ' + esc(code) + '?', '<p class="warn">Class ' + esc(code) + ' already exists. Importing replaces its roster and progress.</p>', 'Replace', go, true);
     else go();
@@ -789,20 +826,24 @@
       case 'do': if (h) doAction(h, t.dataset.k); break;
       case 'classes': openClasses(); break;
       case 'createClass': createClass(); break;
-      case 'switchClass': store.current = t.dataset.code; selId = null; saveLocal(); render(); closeModal(); break;
+      case 'switchClass': store.current = t.dataset.code; atHome = false; selId = null; saveLocal(); render(); closeModal(); break;
+      case 'home': atHome = true; selId = null; closeModal(); render(); break;
+      case 'classBtn': if (cur()) { atHome = true; selId = null; render(); } else openClasses(); break;
+      case 'startOver': openStartOver(); break;
+      case 'resetGo': if (c && RESETS[t.dataset.v]) { const mode = t.dataset.v; askConfirm('Start over: ' + RESETS[mode][0] + '?', '<p class="warn">Class ' + esc(c.code) + ': ' + RESETS[mode][1] + ' This cannot be undone.</p>', 'Yes, start over', () => { doReset(c, mode); save(); selId = null; render(); closeModal(); toast('Class ' + c.code + ' started over: ' + RESETS[mode][0].toLowerCase() + '.'); }, true); } break;
       case 'delClass': {
         const code = t.dataset.code;
         askConfirm('Delete class ' + esc(code) + '?', '<p class="warn">This removes the roster and all progress for ' + esc(code) + '. It cannot be undone. Export it first if you want a backup.</p>', 'Delete class', () => {
           delete store.classes[code]; dirty.delete(code);
           if (!store.deleted.includes(code)) store.deleted.push(code);
-          if (store.current === code) store.current = Object.keys(store.classes)[0] || null;
+          if (store.current === code) { store.current = Object.keys(store.classes)[0] || null; atHome = true; }
           selId = null; saveLocal(); scheduleCloud(); render(); openClasses();
         }, true);
         break;
       }
       case 'demo': {
         const d = newClass('DEMO'); DEMO_NAMES.forEach((n, i) => d.heroes.push(newHero(n, i % 2 ? 'm' : 'f')));
-        store.classes.DEMO = d; store.deleted = store.deleted.filter(x => x !== 'DEMO'); store.current = 'DEMO'; save(); render(); break;
+        store.classes.DEMO = d; store.deleted = store.deleted.filter(x => x !== 'DEMO'); store.current = 'DEMO'; atHome = false; save(); render(); break;
       }
       case 'roster': ed = null; openRoster(); break;
       case 'addHero': openEditor(null); break;
@@ -820,11 +861,8 @@
       case 'standings': openStandings(); break;
       case 'endSession': openEndSession(); break;
       case 'settings': openSettings(); break;
-      case 'setOpt': if (c) { c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? t.dataset.v : Number(t.dataset.v); if (c.settings.cadence && c.session > c.settings.cadence) c.session = c.settings.cadence; save(); render(); openSettings(); } break;
+      case 'setOpt': if (c) { c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? (RESETS[t.dataset.v] ? t.dataset.v : 'points') : Number(t.dataset.v); if (c.settings.cadence && c.session > c.settings.cadence) c.session = c.settings.cadence; save(); render(); openSettings(); } break;
       case 'setFx': store.lowFx = t.dataset.v === '1'; saveLocal(); render(); openSettings(); break;
-      case 'resetNow': askConfirm('Reset class ' + esc(c.code) + ' now?', c.settings.resetMode === 'all'
-        ? '<p class="warn">Everyone starts over: levels, classes, items, compliments and dragons reset. Names and looks stay.</p>'
-        : '<p class="warn">Points go back to 0. Heroes keep their levels, classes and items.</p>', 'Reset now', () => { doReset(c); save(); render(); closeModal(); toast('Class ' + c.code + ' was reset.'); }, true); break;
       case 'speedTest': speedTest(); break;
       case 'exportOpen': openExport(); break;
       case 'expCopy': { const ta = $('#expTxt'); ta.select(); (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(() => toast('Copied.'), () => toast('Press Ctrl+C to copy the selected text.')); break; }
@@ -893,7 +931,7 @@
       if (snap.metadata && snap.metadata.fromCache) { if (attempt < 3) setTimeout(() => cloudLoad(d, attempt + 1), 15000); }
       else for (const code in store.classes) if (!seen.has(code)) dirty.add(code);
       db = d;
-      if (changed) { if (!cur()) store.current = Object.keys(store.classes)[0] || null; saveLocal(); render(); }
+      if (changed) { if (!store.classes[store.current]) store.current = Object.keys(store.classes)[0] || null; saveLocal(); render(); }
       if (dirty.size || store.deleted.length) flush(); else setCloud('ok');
     } catch (e) {
       setCloud('error');
@@ -919,11 +957,12 @@
       }
       if (store.classes[hot.store.current]) store.current = hot.store.current;
     }
+    atHome = !(hot && hot.inClass) && Object.keys(store.classes).length > 0;   // open on the class list
     render(); initCloud();
   }
   const hotApi = window.claude && window.claude.hot;
-  if (hotApi && hotApi.snapshot) hotApi.snapshot(() => ({ store: { current: store.current, classes: store.classes } }));
+  if (hotApi && hotApi.snapshot) hotApi.snapshot(() => ({ inClass: !atHome, store: { current: store.current, classes: store.classes } }));
   if (hotApi && hotApi.ready) hotApi.ready(start); else start((hotApi && hotApi.data) || {});
 
-  window.__game = { store: () => store, cur, award, doAction, simulate, winChance, heroById };   // for testing
+  window.__game = { store: () => store, cur, endSession, doReset, award, doAction, simulate, winChance, heroById };   // for testing
 })();
