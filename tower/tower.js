@@ -302,7 +302,7 @@
     const hm = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 6) * 10).padStart(2, '0');
     const onEvent = (type, data) => {
       if (type === 'pay') S.play('coin');
-      else if (type === 'hour') S.play(data === 18 ? 'evening' : 'tick');
+      else if (type === 'hour') { if (data === 18) S.play('evening'); }
       else if (type === 'vipComing') { S.play('vipComing'); banner('★ Mr. James, the VIP, is coming at ' + hm(data) + '! Will he like your rooms?', 7000); }
       else if (type === 'vipHere') { S.play('vipHere'); banner('★ Mr. James has arrived!', 4000); }
       else S.play(type);
@@ -340,12 +340,11 @@
       <div class="fl"><span>A day lasts</span><div class="row tight wrap">${opt('dayLen', 60, '60 seconds')}${opt('dayLen', 75, '75 seconds')}${opt('dayLen', 90, '90 seconds')}</div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple (slow PC)</button></div></div>
       <div class="fl"><span>Sound</span><div class="row tight wrap"><button class="btn sm ${store.sound ? 'on' : ''}" data-act="setSnd" data-v="1">On</button><button class="btn sm ${store.sound ? '' : 'on'}" data-act="setSnd" data-v="0">Off</button></div></div>
-      <div class="fl"><span>Listen</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="register">Cash register</button><button class="btn sm" data-act="hear" data-v="build">Building</button><button class="btn sm" data-act="hear" data-v="crowd">Crowd, 5 seconds</button></div></div>
-      <div class="fl"><span>New: point</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="point1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="point2">Take 2</button></div></div>
-      <div class="fl"><span>New: coin</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="coin1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="coin2">Take 2</button></div></div>
-      <div class="fl"><span>New: hour chime</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="hour1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="hour2">Take 2</button></div></div>
-      <div class="fl"><span>New: upgrade</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="upgrade1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="upgrade2">Take 2</button></div></div>
-      <div class="fl"><span>New: Mr. James</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="vip1">Arrival (in game)</button></div></div>
+      <div class="fl"><span>Listen</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="register">Cash register</button><button class="btn sm" data-act="hear" data-v="build">Building</button><button class="btn sm" data-act="hear" data-v="crowd">Crowd, 5 seconds</button><button class="btn sm" data-act="hear" data-v="coin">Coin</button></div></div>
+      <div class="fl"><span>New: morning bell</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="morning1">1 School bell (in game)</button><button class="btn sm" data-act="hear" data-v="morning2">2 Morning Mood</button></div></div>
+      <div class="fl"><span>New: evening bell</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="evening1">1 Going Home (in game)</button><button class="btn sm" data-act="hear" data-v="evening2">2 Auld Lang Syne</button></div></div>
+      <div class="fl"><span>New: Mr. James</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="heremix1">Voice + fanfare 1 (in game)</button><button class="btn sm" data-act="hear" data-v="heremix2">Voice + fanfare 2</button><button class="btn sm" data-act="hear" data-v="here1">Voice only 1</button><button class="btn sm" data-act="hear" data-v="here2">Voice only 2</button><button class="btn sm" data-act="hear" data-v="vip1">Fanfare only (old)</button></div></div>
+      <div class="fl"><span>New: Italian chef</span><div class="row tight wrap"><button class="btn sm" data-act="hear" data-v="chef1">Take 1 (in game)</button><button class="btn sm" data-act="hear" data-v="chef2">Take 2</button></div></div>
       <div class="fl" ${store.sound ? '' : 'style="opacity:.45"'}><span>Volume</span><div class="row tight wrap">${[[0.3, 'Quiet'], [0.6, 'Normal'], [1, 'Loud']].map(v => `<button class="btn sm ${store.vol === v[0] ? 'on' : ''}" data-act="setVol" data-v="${v[0]}">${v[1]}</button>`).join('')}</div></div>
       <h3>Save file</h3><p class="dim">This class saves by itself after every click. A backup lets you keep a copy or move the class to another computer.</p>
       <div class="row wrap"><button class="btn" data-act="exportOpen">Export this class…</button><button class="btn" data-act="importOpen">Import…</button>
@@ -425,7 +424,7 @@
       case 'buildGo': if (s) { S.play('place'); placing = { sid: s.id, type: t.dataset.type }; closeModal(); selId = null; render(); } break;
       case 'cancelPlace': placing = null; render(); break;
       case 'inspClose': V.clearInspect(); $('#insp').hidden = true; break;
-      case 'upgrade': if (room && upgrade(room, t.dataset.kind)) { S.play(t.dataset.kind === 'minor' ? 'minor' : 'major'); const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o) openBuild(o.id); else openRoom(room); V.flash(room.id); toast(V.ALL[room.type].name + ': ' + (t.dataset.kind === 'minor' ? E.UPG[room.type].minor[room.minors - 1] : E.UPG[room.type].major[room.level - 2]) + '.'); } break;
+      case 'upgrade': if (room && upgrade(room, t.dataset.kind)) { S.play(t.dataset.kind === 'minor' ? 'minor' : room.type === 'restaurant' ? 'chef' : 'major'); const o = stu(room.owner); render(); if (t.dataset.from === 'build' && o) openBuild(o.id); else openRoom(room); V.flash(room.id); toast(V.ALL[room.type].name + ': ' + (t.dataset.kind === 'minor' ? E.UPG[room.type].minor[room.minors - 1] : E.UPG[room.type].major[room.level - 2]) + '.'); } break;
       case 'removeRoom': if (room) askConfirm('Remove this ' + esc(V.ALL[room.type].name) + '?', '<p>The room is taken out of the tower. Half of the money spent on it (' + money((room.spent || 0) / 2) + ') goes back to the owner.</p>', 'Remove', () => { removeRoom(room); render(); }, true); break;
       case 'standings': openStandings(); break;
       case 'play': playDay(); break;

@@ -64,3 +64,14 @@ All price / pay / upkeep numbers; bonus money at 5/10/15/20; neon, landmark and 
 
 ## Prompt for the next chat
 "Continue Highrise Homeroom (H9 tower game). Read /channel_private/rules.md, /channel_private/james-working-rules.md, /channel_private/tower-app.md and /mnt/project-files/h9-tower/HANDOFF.md first. Source is in /mnt/project-files/h9-tower/ (index.html, tower.css, sim.js, tower.js, sound.js). Update artifact slug 913296f2-bc1c-4c79-b522-f34f2a616f82 after get_artifact for the base version. Never touch rpg/."
+
+## 14:34 KST-day round: sounds, round 2 (live 23:47 KST, version 1797778017-57a5)
+James's words 14:34 UTC: "I don't like the point sounds. Coin 2 if I have to choose. What is hour 1 and 2? If it is the sound of a time going by, we should follow the simtower route where the morning there is like a morning bell melody and in the evening there is another, find some melody that many modern Koreans would be familiar with, like the school bell melody or something of that sort ... Vip 1 is okay but rather it should be a vocal sound effect where its kind of animative saying "He's here he's here!" ... Upgrade sound shouldn't sound so gamey, but rather be relevant to the thing that is being upgraded, like if it is a new chef then you can hear a hearty italian voice ... (and the player can choose what kind of menu and chef in terms of cooking style, fine dining, burger, pizza, seafood etc.)"
+- Coin 2 is the coin sound (key `coin`). Point takes removed; a point plays the coin sound a bit louder for now (my stopgap, ask him what a point should sound like).
+- Hourly chime removed. Morning melody at day start and evening melody at 18:00, made free in code (sfx9/mel.py): morning1 school bell (Westminster chime), morning2 Grieg Morning Mood; evening1 Dvorak Going Home, evening2 Auld Lang Syne. Take 1 of each in game. All public domain. Not confirmed by a search that these are the tunes Koreans know best; my own knowledge.
+- Mr. James arrival: ElevenLabs speech (eleven_v4, voice "Genie - Hilarious Sidekick" BOJvo8WJ82GISb40oWi9) "He's here! He's here!", 2 takes, each also mixed over the old fanfare (heremix1 in game).
+- Chef: ElevenLabs speech (voice "Saul" NgyXmJQZFCUlVRVron2W) "Buongiorno!", 2 takes; plays on a major upgrade of a restaurant. Other upgrades use the approved building sound for now (the gamey upgrade sound is gone).
+- Cost: about 51 credits (31 + 20); about 400 used in total of the 500 he approved on cards.
+- Tests: t9 (new keys, 15 Listen buttons), t8 (tick now must be 0), t5, t6, t7 pass; planted fault (missing morning1) fails t9.
+- Live checksums: index.html d3aaf74c77df, tower.css 89ebb4c7f957, sim.js 24fa9e3dd9af, tower.js c5bf9bf69dcc, sound.js a2cf2a7cc87f, sfx.js 74f83bfce892.
+- Waiting: his picks; his yes on the cuisine / chef choice plan (new gameplay: restaurant owner picks a cooking style; each style has its own voice and look).

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let ctx = null, master = null, crowdGain = null, noiseBuf = null, on = true, vol = 0.6, lastCoin = 0;
-  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build', point: 'point1', coin: 'coin1', tick: 'hour1', minor: 'upgrade1', major: 'upgrade1', vipHere: 'vip1' }, GAIN = { build: 0.6, point: 0.6, coin: 0.35, hour: 0.4, upgrade: 0.6, vip: 0.7 }, gainOf = k => GAIN[k.replace(/\d+$/, '')] || 0.9;   // which game sounds use a recorded sample when it is loaded
+  const log = [], samples = {}, USE = { dayEnd: 'register', build: 'build', point: 'coin', coin: 'coin', morning: 'morning1', evening: 'evening1', minor: 'build', major: 'build', chef: 'chef1', vipHere: 'heremix1' }, GAIN = { build: 0.6, coin: 0.35, morning: 0.55, evening: 0.55, here: 0.8, heremix: 0.85, chef: 0.8, vip: 0.7 }, PLAYGAIN = { point: 0.55 }, gainOf = k => GAIN[k.replace(/\d+$/, '')] || 0.9;   // which game sounds use a recorded sample when it is loaded
   function loadSamples() {
     const S = window.SFX || {};
     for (const k in S) { try { const bin = atob(S[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ctx.decodeAudioData(u.buffer, b => { samples[k] = b; }, () => { }); } catch (e) { /* keep the code-made sound */ } }
@@ -50,6 +50,7 @@
     vipGood(t) { [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, t + i * 0.08, 0.15, 0.8)); },
     vipBad(t) { tone('sawtooth', 311, 233, t, 0.35, 0.1); tone('sawtooth', 233, 155, t + 0.36, 0.55, 0.1); },
     compliment(t) { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => bell(f, t + i * 0.1, 0.16, 1.2)); },
+    chef(t) { SOUNDS.major(t); },
     place(t) { tone('sine', 300, 600, t, 0.08, 0.15); }
   };
   /* crowd murmur: a few bands of noise, each wobbling at speech-like speeds; loudness follows the number of visitors */
@@ -68,7 +69,7 @@
       log.push(name); if (log.length > 400) log.shift();
       if (!on || !SOUNDS[name] || !ensure()) return;
       if (name === 'coin') { const n = performance.now(); if (n - lastCoin < 220) return; lastCoin = n; }
-      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], gainOf(USE[name])); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
+      try { if (USE[name] && samples[USE[name]]) { sample(USE[name], PLAYGAIN[name] || gainOf(USE[name])); return; } SOUNDS[name](ctx.currentTime + 0.01); } catch (e) { /* sound is never allowed to break the game */ }
     },
     crowd(people) {                                               // call often during a day; 0 fades it out
       if (!on || !ensure()) return; if (people > 0) startCrowd(); if (!crowdGain) return;
