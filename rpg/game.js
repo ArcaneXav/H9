@@ -83,7 +83,7 @@
   }
   function newClass(code) {
     return {
-      code, updatedAt: Date.now(), session: 1, dragon: 0, teams: 1, dungeon: 1, trophies: {}, heroes: [], history: [],
+      code, updatedAt: Date.now(), session: 1, dragon: 0, teams: 1, dungeon: 1, trophies: {}, board: null, heroes: [], history: [],
       settings: { cadence: 2, resetMode: 'points', difficulty: 1 }
     };
   }
@@ -105,6 +105,10 @@
       },
       heroes: []
     };
+    /* The castle board is checked in full by board.js the first time it is used. */
+    const cb = c.board;
+    out.board = cb && typeof cb === 'object' && Array.isArray(cb.cells) && cb.cells.length === 169
+      ? { cells: cb.cells.slice(), pieces: Array.isArray(cb.pieces) ? cb.pieces.slice(0, 4) : [], moves: Array.isArray(cb.moves) ? cb.moves.slice(-169) : [], wins: Array.isArray(cb.wins) ? cb.wins.slice(0, 4) : [] } : null;
     for (const d of DRAGONS) if (c.trophies && c.trophies[d.key]) out.trophies[d.key] = int(c.trophies[d.key], 0, 0, 9999);
     const has = (list, k) => list.some(x => x[0] === k);
     for (const h of c.heroes.slice(0, MAX_HEROES)) {
@@ -247,7 +251,7 @@
       if (mode === 'points') { h.points = 0; h.claimed = 0; h.day = 0; }
       else { const job = h.cls; Object.assign(h, freshProgress()); if (mode === 'job') h.cls = job; }
     }
-    if (mode !== 'points') { c.dragon = 0; c.dungeon = 1; }
+    if (mode !== 'points') { c.dragon = 0; c.dungeon = 1; c.board = null; }
   }
 
   /* ================= small UI helpers ================= */

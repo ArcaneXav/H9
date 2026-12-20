@@ -255,3 +255,33 @@ p { margin: 6px 0 10px; line-height: 1.45; }
 .qres.over .vic.big, .qres.over .def.big { font-size: 46px; }
 .rank { display: flex; flex-wrap: wrap; gap: 6px 26px; justify-content: center; }
 .trick { font-size: 34px; } .tricks span { font-size: 15px; } .tphp { font-size: 15px; } .btn.cmd small { font-size: 15px; }
+
+/* castle board */
+.btn.hot3 { border-color: #b98a2e; background: linear-gradient(#5a4a1c, #3a2f4a); }
+.cboard { display: grid; grid-template-columns: auto minmax(280px, 1fr); gap: 20px; height: 100%; align-items: start; }
+.bgrid { --s: min(calc((95vh - 60px) / 14), calc((98vw - 380px) / 14)); display: grid; grid-template-columns: repeat(14, var(--s)); grid-auto-rows: var(--s); background: #1b1740; border: 3px solid var(--line); border-radius: 14px; padding: 4px 10px 10px 4px; }
+.bgrid > i { font-style: normal; color: var(--dim); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.bc { margin: 1px; border-radius: 6px; background: #2b2560; border: 1px solid #3c3478; padding: 0; display: flex; align-items: center; justify-content: center; }
+button.bc:disabled { cursor: default; }
+.bgrid.aim button.bc:hover:not(:disabled) { background: var(--tc); opacity: .7; border-color: #fff; }
+.bc.full { background: #15122e; border-color: var(--tc); } .bc svg { width: 82%; height: 82%; display: block; }
+.bc.last { box-shadow: 0 0 0 2px #fff; }
+.bc.win { background: var(--tc); box-shadow: 0 0 0 3px var(--gold); animation: bpulse 1.2s ease-in-out infinite; }
+@keyframes bpulse { 50% { transform: scale(1.12); } }
+.bside { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .bside h2 { margin: 0; }
+.btip { margin: 0; font-size: 17px; min-height: 44px; }
+.bteam { background: #1b1740; border: 3px solid var(--tc); border-radius: 14px; padding: 7px 10px; cursor: pointer; }
+.bteam:hover { background: #262056; } .bteam.on { background: #3a3270; box-shadow: 0 0 0 3px var(--gold); } .bteam.won { background: #4a3f1c; }
+.bt-name { color: var(--tc); font-weight: 600; font-size: 19px; } .bt-name small { color: var(--gold); margin-left: 6px; }
+.bt-hand { display: flex; align-items: center; gap: 8px; } .bt-hand svg { width: 30px; height: 30px; } .bt-hand b { font-size: 24px; } .bt-hand small { color: var(--dim); font-size: 14px; }
+.bteam .row { margin-top: 4px; }
+.bwin { position: relative; overflow: hidden; background: #2f2960; border: 3px solid var(--tc); border-radius: 14px; padding: 10px 12px; font-size: 24px; font-weight: 700; color: var(--tc); }
+.bwin small { display: block; font-size: 15px; font-weight: 400; color: var(--ink); }
+.bbtns { margin-top: 4px; } .bnote { margin: 0; font-size: 14px; }
+@media (max-width: 900px) { .cboard { grid-template-columns: 1fr; } .bgrid { --s: calc((94vw - 40px) / 14); } }
+@media (max-width: 1500px) { #top { gap: 5px; padding: 8px 10px; } #top .btn { padding: 7px 8px; } .brand { font-size: 17px; } }
+/* castle board: checker fixes (bigger text, clearer last castle) */
+.bgrid > i { font-size: 17px; color: #d6d0f5; }
+.bc.last { box-shadow: 0 0 0 3px #fff, 0 0 10px 3px #fff; z-index: 1; }
+.bt-hand small { font-size: 16px; color: #d6d0f5; } .bteam .btn.sm { font-size: 16px; padding: 5px 12px; } .bnote { font-size: 15px; }
+.bwin .spark { opacity: .4; } .bwin small { position: relative; z-index: 1; font-size: 17px; }

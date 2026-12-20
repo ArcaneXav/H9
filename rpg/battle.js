@@ -266,7 +266,8 @@
       t.streak++;
       const dmg = Math.max(1, Math.round(t.power * rnd(0.9, 1.1) * (unison ? 1.5 : link ? 1.2 : 1) * (t.streak >= 3 ? 1.5 : 1)));
       t.dmg += dmg; total += dmg;
-      lines.push(`<span style="color:${t.color}">${t.name}</span> attacks for <b>${dmg}</b>${t.streak >= 3 ? ' 🔥 on fire!' : ''}`);
+      const castle = B.teams.length > 1 && window.BoardExt ? (window.BoardExt.earn(t.i), ' · +1 🏯 castle') : '';
+      lines.push(`<span style="color:${t.color}">${t.name}</span> attacks for <b>${dmg}</b>${t.streak >= 3 ? ' 🔥 on fire!' : ''}${castle}`);
     }
     wrong.forEach(t => { t.streak = 0; });
     if (unison) lines.unshift('<b class="gold">UNISON ATTACK!</b> Every team was right: +50% damage and the dragon is stunned.');
@@ -284,6 +285,7 @@
       }
       if (c.regen) { const heal = Math.round(B.maxHp * c.regen); B.hp = Math.min(B.maxHp, B.hp + heal); lines.push(`${B.name} regenerates ${heal} health.`); }
     }
+    if (right.length && B.teams.length > 1) G.save();          // castles earned for the Castle Board
     B.last = lines; B.teams.forEach(t => { t.mark = null; });
     const win = B.hp <= 0, lose = !win && B.teams.every(t => t.hp <= 0);
     B.phase = 'anim'; drawRaid(); playRound(lines, total, hits, win, lose);
@@ -509,6 +511,7 @@
       case 'dunCmd': dunTurn(t.dataset.k); break;
       case 'dunEquip': equipLoot(t.dataset.id); break;
       case 'dunLeave': if (!R || R.phase === 'over' || R.leaveArmed) { clearTimeout(dunTimer); if (R && R.phase !== 'over' && R.kills) { c.heroes.forEach(h => G.addXp(h, R.kills)); G.save(); G.render(); } R = null; G.closeModal(); } else { R.leaveArmed = true; t.textContent = 'Click again to leave'; } break;
+      default: if (window.BoardExt) { if (a === 'board') { stopLoops(); B = null; } window.BoardExt.act(a, t); }
     }
   }
   window.GameExt = { act, onClose: () => { if (!$('#modalRoot .modal')) { stopLoops(); } } };
