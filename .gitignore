@@ -1,0 +1,4 @@
+# exported class saves hold student names
+starfall-*.json
+*.save.json
+saves/
