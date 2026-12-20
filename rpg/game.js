@@ -59,6 +59,9 @@
     job: ['Points and abilities, keep classes', 'Levels, stats, items, compliments and dragons reset. Heroes keep their look and their class.'],
     all: ['Everything except looks', 'Levels, classes, items, compliments and dragons reset. Only names and looks stay.']
   };
+  const TEAMS = [{ name: 'Red', color: '#ff6b6b' }, { name: 'Blue', color: '#5aa9ff' }, { name: 'Green', color: '#5ddc8a' }, { name: 'Purple', color: '#b98cff' }];
+  /* Team index of a hero: 0 when the class is one team, -1 when not placed yet. */
+  const teamOf = (c, h) => (c.teams <= 1 ? 0 : (h.team >= 0 && h.team < c.teams ? h.team : -1));
   const DEMO_NAMES = ['Aiko', 'Ben', 'Chloe', 'Dario', 'Emi', 'Finn', 'Grace', 'Hiro'];
 
   /* ================= saved state ================= */
@@ -75,12 +78,12 @@
   function newHero(name, gender) {
     return Object.assign({
       id: uid(), name: String(name).trim().slice(0, 24) || 'Hero', gender: gender === 'f' ? 'f' : 'm',
-      hair: pick(A.HAIR_STYLES)[0], hairColor: pick(A.HAIR_COLORS)[0], eye: pick(A.EYE_COLORS)[0], skin: pick(A.SKINS)[0]
+      hair: pick(A.HAIR_STYLES)[0], hairColor: pick(A.HAIR_COLORS)[0], eye: pick(A.EYE_COLORS)[0], skin: pick(A.SKINS)[0], team: -1
     }, freshProgress());
   }
   function newClass(code) {
     return {
-      code, updatedAt: Date.now(), session: 1, dragon: 0, heroes: [], history: [],
+      code, updatedAt: Date.now(), session: 1, dragon: 0, teams: 1, dungeon: 1, trophies: {}, heroes: [], history: [],
       settings: { cadence: 2, resetMode: 'points', difficulty: 1 }
     };
   }
@@ -95,12 +98,14 @@
     const out = {
       code, updatedAt: Number(c.updatedAt) || 0, session: int(c.session, 1, 1, 999), dragon: int(c.dragon, 0, 0, DRAGONS.length),
       history: Array.isArray(c.history) ? c.history.slice(-12) : [],
+      teams: int(c.teams, 1, 1, 4), dungeon: int(c.dungeon, 1, 1, 99), trophies: {},
       settings: {
         cadence: int(s.cadence, 2, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points',
         difficulty: [0.75, 1, 1.3].includes(Number(s.difficulty)) ? Number(s.difficulty) : 1
       },
       heroes: []
     };
+    for (const d of DRAGONS) if (c.trophies && c.trophies[d.key]) out.trophies[d.key] = int(c.trophies[d.key], 0, 0, 9999);
     const has = (list, k) => list.some(x => x[0] === k);
     for (const h of c.heroes.slice(0, MAX_HEROES)) {
       if (!h || typeof h !== 'object') continue;
@@ -110,7 +115,7 @@
       if (has(A.HAIR_COLORS, h.hairColor)) n.hairColor = h.hairColor;
       if (has(A.EYE_COLORS, h.eye)) n.eye = h.eye;
       if (has(A.SKINS, h.skin)) n.skin = h.skin;
-      n.cls = CLASSES[h.cls] ? h.cls : null;
+      n.cls = CLASSES[h.cls] ? h.cls : null; n.team = int(h.team, -1, -1, 3);
       n.level = int(h.level, 1, 1, 999); n.xp = int(h.xp, 0, 0, 99999); n.str = int(h.str, 3, 0, 99999); n.arc = int(h.arc, 3, 0, 99999);
       n.points = int(h.points, 0, 0, 9999); n.day = int(h.day, 0, 0, 9999); n.lifetime = int(h.lifetime, 0, 0, 99999); n.tokens = int(h.tokens, 0, 0, 9999);
       n.claimed = int(h.claimed, 0, 0, 9999); n.compliments = int(h.compliments, 0, 0, 999);
@@ -242,7 +247,7 @@
       if (mode === 'points') { h.points = 0; h.claimed = 0; h.day = 0; }
       else { const job = h.cls; Object.assign(h, freshProgress()); if (mode === 'job') h.cls = job; }
     }
-    if (mode !== 'points') c.dragon = 0;
+    if (mode !== 'points') { c.dragon = 0; c.dungeon = 1; }
   }
 
   /* ================= small UI helpers ================= */
@@ -331,6 +336,7 @@
   }
 
   function cardHTML(h, i) {
+    const c = cur(), ti = teamOf(c, h), tm = c.teams > 1 && ti >= 0 ? TEAMS[ti] : null;
     const br = bestRarity(h), nm = nextMilestone(h.points), base = nm - 5;
     const pct = clamp((h.points - base) / 5 * 100, 0, 100);
     return `<div class="card ${h.id === selId ? 'sel' : ''} ${h.compliments ? 'glow' : ''}" data-act="select" data-id="${h.id}" style="--rc:${br >= 0 ? RARITY[br].color : '#5b5791'}">
@@ -339,7 +345,7 @@
       <div class="lv">Lv ${h.level}</div>
       ${h.compliments ? `<div class="stars" title="Compliments">★${h.compliments > 1 ? h.compliments : ''}</div>` : ''}
       ${h.tokens ? `<div class="tok" title="Actions to spend">${h.tokens}</div>` : ''}
-      <div class="plate">
+      <div class="plate ${tm ? 'team' : ''}" ${tm ? `style="--tc:${tm.color}"` : ''}>
         <div class="nm">${esc(h.name)}</div>
         <div class="sub">${esc(clsOf(h).name)} · <b>${h.points}</b> pt${h.points === 1 ? '' : 's'}</div>
         <div class="bar" title="${h.points} of ${nm} points to the next reward"><i style="width:${pct}%"></i></div>
@@ -373,7 +379,8 @@
       return;
     }
     el.className = '';
-    el.innerHTML = c.heroes.map(cardHTML).join('');
+    const shown = c.teams > 1 ? c.heroes.slice().sort((a, b) => (teamOf(c, a) + 9) % 9 - (teamOf(c, b) + 9) % 9) : c.heroes;   // grouped by team, unplaced last
+    el.innerHTML = shown.map(cardHTML).join('');
     layout();
   }
 
@@ -431,7 +438,7 @@
     $('#modalRoot').innerHTML = `<div class="veil" data-act="veil"><div class="modal ${cls || ''}" role="dialog">${html}</div></div>`;
     return $('#modalRoot .modal');
   }
-  function closeModal() { $('#modalRoot').innerHTML = ''; battleTok++; }
+  function closeModal() { $('#modalRoot').innerHTML = ''; if (window.GameExt && window.GameExt.onClose) window.GameExt.onClose(); }
   let confirmCb = null;
   function askConfirm(title, bodyHtml, okLabel, cb, danger) {
     confirmCb = cb;
@@ -462,7 +469,7 @@
     if (!code) return toast('Type a class code first (letters and numbers).');
     if (store.classes[code]) return toast('Class ' + code + ' already exists.');
     const c = newClass(code);
-    if (from && store.classes[from]) c.heroes = store.classes[from].heroes.map(h => Object.assign({}, h, { id: uid() }, freshProgress()));
+    if (from && store.classes[from]) c.heroes = store.classes[from].heroes.map(h => Object.assign({}, h, { id: uid(), team: -1 }, freshProgress()));
     store.classes[code] = c; store.deleted = store.deleted.filter(x => x !== code);
     store.current = code; atHome = false; selId = null; save(); render();
     if (c.heroes.length) closeModal(); else openRoster();
@@ -679,136 +686,6 @@
     else go();
   }
 
-  /* ================= dragon lair and battle ================= */
-  function simulate(c) {
-    const D = DRAGONS[c.dragon], n = c.heroes.length, diff = c.settings.difficulty;
-    const maxD = Math.round(D.hpPer * n * diff); let dhp = maxD;
-    const hs = c.heroes.map(h => ({ id: h.id, h, max: maxHp(h), hp: maxHp(h) }));
-    const inspire = 1 + 0.04 * Math.min(3, c.heroes.filter(h => h.cls === 'bard').length);
-    const rounds = []; let win = false;
-    for (let r = 1; r <= 20; r++) {
-      const R = { total: 0, crits: 0, misses: 0, dhits: [], heals: [], regen: 0 };
-      for (const s of hs) {
-        if (s.hp <= 0) continue;
-        if (D.dodge && Math.random() < D.dodge) { R.misses++; continue; }
-        let d = power(s.h, D.physResist) * inspire * rnd(0.85, 1.15);
-        if (s.h.cls === 'rogue' && Math.random() < 0.2) { d *= 2; R.crits++; }
-        R.total += Math.max(1, Math.round(d));
-      }
-      dhp = Math.max(0, dhp - R.total); R.dhp = dhp;
-      if (dhp <= 0) { rounds.push(R); win = true; break; }
-      if (D.regen) { R.regen = Math.round(maxD * D.regen); dhp = Math.min(maxD, dhp + R.regen); R.dhpAfter = dhp; }
-      const alive = hs.filter(s => s.hp > 0);
-      const k = Math.min(alive.length, Math.max(1, Math.round(n / 4)));
-      const per = D.atkPer * n * diff / k;
-      for (let i = 0; i < k; i++) {
-        const t = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
-        const dmg = Math.max(1, Math.round(per * rnd(0.8, 1.2)));
-        t.hp = Math.max(0, t.hp - dmg); R.dhits.push({ id: t.id, dmg, hp: t.hp });
-      }
-      for (const s of hs) {
-        if (s.hp <= 0 || s.h.cls !== 'priest') continue;
-        const hurt = hs.filter(x => x.hp > 0 && x.hp < x.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
-        if (!hurt) break;
-        const amt = Math.round(5 + s.h.arc * 1.2);
-        hurt.hp = Math.min(hurt.max, hurt.hp + amt); R.heals.push({ id: hurt.id, amt, hp: hurt.hp });
-      }
-      rounds.push(R);
-      if (!hs.some(s => s.hp > 0)) break;
-    }
-    return { win, rounds, maxD, D, start: hs.map(s => ({ id: s.id, h: s.h, max: s.max })) };
-  }
-  function winChance(c) { let w = 0; for (let i = 0; i < 40; i++) if (simulate(c).win) w++; return w / 40; }
-
-  function openLair() {
-    const c = cur(); if (!c) return openClasses();
-    const done = c.dragon >= DRAGONS.length;
-    const ladder = DRAGONS.map((d, i) => `<div class="lad ${i < c.dragon ? 'beat' : i === c.dragon ? 'now' : 'locked'}">
-      <span class="ln">${i < c.dragon ? '✔' : i + 1}</span> ${d.name}</div>`).join('');
-    let right;
-    if (done) right = `<div class="champ"><h2>🏆 All nine dragons defeated!</h2><p>Class ${esc(c.code)} are true dragon slayers.</p>${A.dragonSVG('ultima')}</div>`;
-    else if (!c.heroes.length) right = '<p class="dim">Add heroes to the roster before entering the lair.</p>';
-    else {
-      const D = DRAGONS[c.dragon], ch = winChance(c);
-      const word = ch >= 0.9 ? 'Ready!' : ch >= 0.55 ? 'Good odds' : ch >= 0.2 ? 'Risky' : ch > 0 ? 'Very dangerous' : 'Not strong enough yet';
-      right = `<div class="dview"><h2>${D.name}</h2><div class="dbox">${A.dragonSVG(D.key)}</div>
-        <p>${D.trait}</p>
-        <div class="row tight wrap">${statChip('Dragon HP', Math.round(D.hpPer * c.heroes.length * c.settings.difficulty))}${statChip('Party power', Math.round(c.heroes.reduce((a, h) => a + power(h, D.physResist), 0)), 'Total damage per round against this dragon')}${statChip('Party HP', c.heroes.reduce((a, h) => a + maxHp(h), 0))}</div>
-        <div class="odds"><div class="obar"><i style="width:${Math.round(ch * 100)}%"></i></div><span>${word} · about ${Math.round(ch * 100)}% chance</span></div>
-        <button class="btn primary big" data-act="fight">⚔ Fight the ${D.name}!</button></div>`;
-    }
-    modal(`<div class="lair"><div class="ladder"><h3>Dragon ladder</h3>${ladder}</div><div class="lairmain">${right}</div></div>
-      <div class="row end"><button class="btn" data-act="close">Leave the lair</button></div>`, 'wide');
-  }
-
-  let battleTok = 0, battleSkip = false;
-  const wait = ms => new Promise(r => { if (battleSkip) return r(); const t0 = Date.now(); const iv = setInterval(() => { if (battleSkip || Date.now() - t0 >= ms) { clearInterval(iv); r(); } }, 40); });
-  async function startBattle() {
-    const c = cur(); if (!c || !c.heroes.length || c.dragon >= DRAGONS.length) return;
-    const sim = simulate(c), D = sim.D;
-    battleSkip = false;
-    modal(`<div class="bt">
-      <div class="bt-party">${sim.start.map(s => `<div class="bh" data-bh="${s.id}">${A.heroSVG(s.h)}<div class="hpbar"><i style="width:100%"></i></div><div class="bn">${esc(s.h.name)}</div></div>`).join('')}</div>
-      <div class="bt-dragon"><h2>${D.name}</h2><div class="hpbar big"><i id="dhp" style="width:100%"></i></div><div id="dhpTxt">${sim.maxD} / ${sim.maxD}</div>
-        <div class="dwrap" id="dwrap">${A.dragonSVG(D.key)}<div id="dfloat"></div></div></div>
-      <div class="bt-bar"><span id="btRound">Get ready…</span><span id="btMsg"></span><span class="grow"></span><button class="btn" data-act="btSkip" id="btSkip">Skip to the end</button></div>
-    </div>`, 'wide locked');
-    const tok = ++battleTok;
-    const live = () => tok === battleTok && $('#dwrap');
-    const setD = hp => { $('#dhp').style.width = (hp / sim.maxD * 100) + '%'; $('#dhpTxt').textContent = hp + ' / ' + sim.maxD; };
-    const hpOf = {}; sim.start.forEach(s => { hpOf[s.id] = s.max; });
-    const setH = (id, hp) => {
-      const el = document.querySelector('[data-bh="' + id + '"]'); if (!el) return;
-      const max = sim.start.find(s => s.id === id).max;
-      $('i', el).style.width = (hp / max * 100) + '%'; el.classList.toggle('ko', hp <= 0);
-    };
-    const pace = sim.rounds.length > 10 ? 0.6 : 1;
-    await wait(900);
-    for (let i = 0; i < sim.rounds.length; i++) {
-      if (!live()) return;
-      const R = sim.rounds[i];
-      $('#btRound').textContent = 'Round ' + (i + 1);
-      $('#btMsg').textContent = 'The party attacks for ' + R.total + (R.crits ? ' (critical hit!)' : '') + (R.misses ? ' · ' + R.misses + ' dodged' : '');
-      document.querySelectorAll('.bh:not(.ko)').forEach(el => { el.classList.remove('lunge'); void el.offsetWidth; el.classList.add('lunge'); });
-      await wait(260 * pace); if (!live()) return;
-      const dw = $('#dwrap'); dw.classList.remove('hit'); void dw.offsetWidth; dw.classList.add('hit');
-      $('#dfloat').innerHTML = `<b class="dmg">−${R.total}</b>`;
-      setD(R.dhp);
-      await wait(620 * pace); if (!live()) return;
-      if (R.dhp <= 0) break;
-      if (R.regen) { setD(R.dhpAfter); $('#dfloat').innerHTML = `<b class="dmg heal">+${R.regen}</b>`; }
-      $('#btMsg').textContent = 'The ' + D.name + ' strikes back!';
-      dw.classList.remove('roar'); void dw.offsetWidth; dw.classList.add('roar');
-      for (const hit of R.dhits) {
-        setH(hit.id, hit.hp);
-        const el = document.querySelector('[data-bh="' + hit.id + '"]');
-        if (el) { el.classList.remove('ouch'); void el.offsetWidth; el.classList.add('ouch'); }
-      }
-      await wait(520 * pace); if (!live()) return;
-      for (const heal of R.heals) setH(heal.id, heal.hp);
-      await wait(260 * pace);
-    }
-    if (!live()) return;
-    // final state, also reached by Skip
-    const lastR = sim.rounds[sim.rounds.length - 1]; setD(sim.win ? 0 : (lastR.dhpAfter != null ? lastR.dhpAfter : lastR.dhp));
-    const final = {}; sim.start.forEach(s => { final[s.id] = s.max; });
-    sim.rounds.forEach(R => { R.dhits.forEach(x => { final[x.id] = x.hp; }); R.heals.forEach(x => { final[x.id] = x.hp; }); });
-    Object.keys(final).forEach(id => setH(id, final[id]));
-    $('#btSkip').remove();
-    if (sim.win) {
-      c.dragon++; c.heroes.forEach(h => addXp(h, 3)); save(); render();
-      $('#dwrap').classList.add('dead');
-      const next = DRAGONS[c.dragon];
-      $('.bt-bar').innerHTML = `<span class="vic">🏆 VICTORY! The ${D.name} is defeated in ${sim.rounds.length} rounds.</span><span>Everyone gains 3 XP. ${next ? 'Next: ' + next.name + '.' : 'That was the last dragon!'}</span>
-        <span class="grow"></span><button class="btn primary" data-act="dragon">Continue</button>`;
-      const sp = document.createElement('div'); sp.className = 'vsparks'; sp.innerHTML = sparkles(store.lowFx ? 8 : 22); $('.bt').appendChild(sp);
-    } else {
-      const allDown = !Object.keys(final).some(id => final[id] > 0);
-      $('.bt-bar').innerHTML = `<span class="def">${allDown ? 'The party was knocked out.' : 'The dragon flew away after 20 rounds.'} The ${D.name} wins this time.</span><span>Earn more points, train, study and quest, then try again.</span>
-        <span class="grow"></span><button class="btn primary" data-act="dragon">Back to the lair</button>`;
-    }
-  }
-
   /* ================= clicks ================= */
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-act]'); if (!t) return;
@@ -870,9 +747,7 @@
       case 'importOpen': openImport(); break;
       case 'impMode': t.parentNode.querySelectorAll('.btn').forEach(b => b.classList.toggle('on', b === t)); break;
       case 'impGo': doImport(); break;
-      case 'dragon': openLair(); break;
-      case 'fight': startBattle(); break;
-      case 'btSkip': battleSkip = true; break;
+      default: if (window.GameExt) window.GameExt.act(act, t, e); break;
       case 'fullscreen': { const d = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(() => toast('Full screen is not available here. Try F11.')); } catch (err) { toast('Full screen is not available here. Try F11.'); } break; }
     }
   });
@@ -964,5 +839,7 @@
   if (hotApi && hotApi.snapshot) hotApi.snapshot(() => ({ inClass: !atHome, store: { current: store.current, classes: store.classes } }));
   if (hotApi && hotApi.ready) hotApi.ready(start); else start((hotApi && hotApi.data) || {});
 
-  window.__game = { store: () => store, cur, endSession, doReset, award, doAction, simulate, winChance, heroById };   // for testing
+  window.Game = { $, esc, rnd, pick, clamp, cur, heroById, save, render, modal, closeModal, toast, sparkles, power, maxHp, clsOf, addXp, rollRarity,
+    RARITY, SLOTS, PREFIX, CLASSES, DRAGONS, TEAMS, teamOf, WPN, ARM, CHM, lowFx: () => !!store.lowFx };
+  window.__game = { store: () => store, cur, endSession, doReset, award, doAction, heroById };   // for testing
 })();

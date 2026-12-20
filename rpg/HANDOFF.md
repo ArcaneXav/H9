@@ -1,35 +1,46 @@
 # Starfall Homeroom (H9 anime RPG) handoff
 
-Updated 2026-12-20 05:02 UTC.
+Updated 2026-12-20 05:40 UTC.
 
 ## Exact state
-- Private artifact: https://claude.ai/artifact/Pi1UzGmxkPSeLz8HNQnxzG (slug b7e2d7ab-ea1a-4472-af4b-932a739b5bcd, version 1797742878-af85, stage 1 live). Declares `db` and `downloads`.
+- Private artifact: https://claude.ai/artifact/Pi1UzGmxkPSeLz8HNQnxzG (slug b7e2d7ab-ea1a-4472-af4b-932a739b5bcd, version 1797744987-111d, stages 1 to 4 live). Declares `db` and `downloads`.
 - Source: /mnt/project-files/h9-rpg/ and github.com/ArcaneXav/H9 folder rpg/ (public repo: no student names or saves).
-- Build sha256: index.html 0403aaa14f08, app.css c524af11ff57, art.js 9bc3b5858773, game.js e586b4a33e5c.
-- Roadmap doc (James approved stage order and roulette odds): https://claude.ai/artifact/HrYkTiyjwrRFoj5N49qtn5
-- Saves: browser localStorage key `h9rpg.v1`, plus cloud doc `classes/<CODE>` = {code, updatedAt, json}. Newer copy wins.
-- Stage 1 (done 2026-12-20): opens on class list; End class and save with day summary; Start over with 3 reset modes (points / job / all) and a confirm; 20 points = 3 compliments total.
+- Build sha256 (live files matched after upload): index.html 7b82538d739c, app.css 7c42bba1d823, art.js 99191dab4264, game.js eb4cf2b67795, battle.js 4980bcf51354.
+- Roadmap doc: https://claude.ai/artifact/HrYkTiyjwrRFoj5N49qtn5
+- Saves: browser localStorage key `h9rpg.v1`, plus cloud doc `classes/<CODE>` = {code, updatedAt, json}. Newer copy wins. A fight or dungeon in progress is not saved (lost on reload); the class is.
+
+## What is built
+- Stage 1: opens on class list; End class and save with day summary; Start over with 3 reset modes (points / job / all) and a confirm; delete class; 20 points = 3 compliments total.
+- Stage 2 (battle.js): Teams, 1 to 4, click a student then a team, Shuffle evenly, Balance by power, saved with the class.
+- Stage 3 (battle.js): Battle the Dragon. True-random roulette (68 / 15 / 9 / 5 / 3). Paste question, optional answer hidden until revealed, timer 5 s to 10 min or none. Mark each team right or wrong. Right teams attack, wrong teams get hit, all right = UNISON (x1.5, dragon skips), 2+ right = LINK. Dragon tricks: quake, ripple, gust (fast clock), flare, dark. Team items: Shield, +10 s, Priest Heal. Modes: work together / compete.
+- Stage 4 (battle.js): Dungeon, 5 rooms, Attack / Magic / Guard / Potion, auto-attack after 6 s, loot with "who equips", deeper floor after each clear.
+- The old dragon ladder and auto battle were removed.
 
 ## James's words that drive the design
-- Points: 10 = rare + compliment with special glowing effect, 15 = extremely rare, 20 = ultra rare "(unlocking 3 compliments)". Above 20 nearly improbable.
+- Points: 10 = rare + compliment with special glowing effect, 15 = extremely rare, 20 = ultra rare, "20 point give 3 compliments in total". Above 20 nearly improbable.
 - He types names per class code (5B4Q, 5B2Q); separate save per class; import roster.
-- Reset every 1, 2 or 3 classes, his choice. Each game keeps its own points.
-- Art: original; style reference is the Heroes Formation human knight (repo ArcaneXav/heroes-formation, branch alpha1, art/look1/units/). Show a sample and wait for OK before art changes.
+- The fight is called "Battle the Dragon"; the roulette only picks the dragon. Teams can compete or work together.
+- "Didn't I already give my suggestions? Why don't you fully work and develop?" Rule he approved: once a roadmap is approved, build every stage in a row; pause only for paid art, art direction or deleting.
+- Art: current art is placeholder; full graphics and background update later. Style reference is the Heroes Formation human knight (repo ArcaneXav/heroes-formation, branch alpha1, art/look1/units/, read only). Show a sample and wait for OK.
 
-## Guesses still open (marked GUESS in game.js)
-- 5 points = uncommon item. 20 points = 3 more compliments (4 total). Each compliment = +10% power.
-- A reset clears everything by default (option: points only). Default cadence 2.
-- Class choice unlocks after the first point. 8 classes and their bonuses.
-- All dragon numbers. Death and Ultima are out of reach in a 3-session adventure on Normal.
+## Guesses still open (marked GUESS in the code)
+- 5 points = uncommon item. Class choice unlocks after the first point. Unspent action tokens survive a points-only reset.
+- Middle reset mode ("points and abilities, keep class") is my reading.
+- All balance numbers: dragon health and hits, XP and gear rewards, item counts (Shield 1, +10 s 1, Heal 1 per team), dungeon monsters, 6 s auto-attack.
+- In compete mode only the top-damage team gets the extra item.
+- Name "Starfall Homeroom".
 
 ## Checked / not checked
-- Checked in headless Chrome at 1600x900 and 1366x768: create class, bulk add 13, award, milestones, compliment, class pick, train/study/quest, lair, battle, editor, export/import roster only, end session reset, reload keeps data. No page errors. A fresh Sonnet checker reviewed 13 stills; its real findings were fixed.
-- Not checked: cloud save in the live artifact, file download, the real classroom PC, sound (none yet).
+- Checked in headless Chrome at 1366x768: test scripts t3 (stage 1) and t4 (stages 2 to 4) pass with no page errors; both fail when a wrong expectation is planted. Roulette measured over 200,000 spins. Three fresh Sonnet checkers reviewed stills (13, 6, 15); real findings fixed. No new stills were taken after the last small fixes of stage 2 to 4.
+- Not checked: cloud save and file download in the live artifact, the real classroom PC, motion (checkers saw stills only), sound (none yet).
+
+## Not built yet (roadmap "later")
+Jeopardy import (jeopardylabs.com), 13x13 five-in-a-row castle board, music and sound, gold and shops, real art and background, more dragon specials (burn etc.), tower game (separate thread).
 
 ## Next three things
-1. James tries stage 1 and runs Settings > Speed test on the classroom PC.
-2. Stage 2: teams (1 to 4, click hero then team, shuffle, saved with class; compete or co-operate modes come in stage 3).
-3. Stage 3: Battle the Dragon (roulette 68/15/9/5/3, pasted trivia question, optional hidden answer, timer 5 s to 10 min, dragon interference such as Earth quake shake, right/wrong per team).
+1. James tries teams, Battle the Dragon and the Dungeon, and runs Settings > Speed test on the classroom PC.
+2. Art: look at the Heroes Formation knight (read only) and show a side-by-side sample before changing anything.
+3. Next roadmap stage he picks (question bank / Jeopardy import, five-in-a-row board, or sound).
 
 ## Prompt for the next chat
-"Continue Starfall Homeroom (H9 anime RPG). Read /channel_private/rules.md, /channel_private/james-working-rules.md and /mnt/project-files/h9-rpg/HANDOFF.md first. Source is in /mnt/project-files/h9-rpg/. Republish to artifact slug b7e2d7ab-ea1a-4472-af4b-932a739b5bcd after get_artifact for the base version."
+"Continue Starfall Homeroom (H9 anime RPG). Read /channel_private/rules.md, /channel_private/james-working-rules.md and /mnt/project-files/h9-rpg/HANDOFF.md first. Source is in /mnt/project-files/h9-rpg/ (index.html, app.css, art.js, game.js, battle.js). Update artifact slug b7e2d7ab-ea1a-4472-af4b-932a739b5bcd after get_artifact for the base version."

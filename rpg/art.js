@@ -286,5 +286,31 @@
       ${eyeOne}${flip(eyeOne)}${front}</svg>`;
   }
 
-  window.Art = { HAIR_COLORS, EYE_COLORS, SKINS, HAIR_STYLES, heroSVG, dragonSVG, CLASS_KEYS: Object.keys(OUTFITS) };
+  /* ---------- dungeon monsters (placeholder art) ---------- */
+  function monsterSVG(key) {
+    const ln = '#2f2433', s = `stroke="${ln}" stroke-width="3" stroke-linejoin="round"`;
+    const eyes = (x1, x2, y, c) => `<ellipse cx="${x1}" cy="${y}" rx="9" ry="11" fill="#fff" ${s}/><ellipse cx="${x2}" cy="${y}" rx="9" ry="11" fill="#fff" ${s}/>
+      <circle cx="${x1 + 2}" cy="${y + 2}" r="4.5" fill="${c || ln}"/><circle cx="${x2 - 2}" cy="${y + 2}" r="4.5" fill="${c || ln}"/>
+      <path d="M${x1 - 12},${y - 15} l22,7 M${x2 + 12},${y - 15} l-22,7" stroke="${ln}" stroke-width="4" stroke-linecap="round"/>`;
+    let body = '';
+    if (key === 'slime') body = `<path d="M30,160 C20,110 60,50 100,50 C140,50 180,110 170,160 C150,176 50,176 30,160 Z" fill="#5fd6a0" ${s}/>
+      <ellipse cx="74" cy="84" rx="14" ry="8" fill="#fff" opacity=".5"/>${eyes(80, 122, 118)}<path d="M84,144 Q100,156 118,144" fill="none" ${s}/>`;
+    else if (key === 'bat') body = `<path d="M100,96 C70,50 30,56 8,84 C30,82 34,100 40,112 C52,100 62,108 70,122 Z" fill="#6a4fa8" ${s}/>
+      <path d="M100,96 C130,50 170,56 192,84 C170,82 166,100 160,112 C148,100 138,108 130,122 Z" fill="#6a4fa8" ${s}/>
+      <path d="M76,70 L70,40 L92,62 Z M124,70 L130,40 L108,62 Z" fill="#8a6fd0" ${s}/><ellipse cx="100" cy="106" rx="36" ry="40" fill="#8a6fd0" ${s}/>
+      ${eyes(86, 114, 98, '#d23b3b')}<path d="M90,122 l5,10 l5,-10 l5,10 l5,-10" fill="#fff" stroke="${ln}" stroke-width="2"/>`;
+    else if (key === 'shroom') body = `<path d="M70,110 h60 l10,58 q-40,14 -80,0 Z" fill="#f4e6c8" ${s}/>
+      <path d="M22,112 C22,54 60,28 100,28 C140,28 178,54 178,112 C150,124 50,124 22,112 Z" fill="#e2554f" ${s}/>
+      <circle cx="64" cy="70" r="12" fill="#fff"/><circle cx="118" cy="56" r="14" fill="#fff"/><circle cx="150" cy="92" r="9" fill="#fff"/>${eyes(86, 116, 134)}`;
+    else if (key === 'ghost') body = `<path d="M44,170 C36,90 52,34 100,34 C148,34 164,90 156,170 L138,154 L120,172 L100,154 L80,172 L62,154 Z" fill="#e9f2ff" ${s}/>
+      ${eyes(84, 116, 90, '#3d93dd')}<ellipse cx="100" cy="122" rx="9" ry="12" fill="${ln}"/>
+      <path d="M160,96 v34" stroke="${ln}" stroke-width="3"/><rect x="148" y="128" width="24" height="30" rx="5" fill="#ffd23d" ${s}/><circle cx="160" cy="143" r="16" fill="#ffd23d" opacity=".3"/>`;
+    else body = `<rect x="52" y="76" width="96" height="84" rx="12" fill="#8d8fa3" ${s}/><rect x="14" y="84" width="34" height="62" rx="10" fill="#7a7c90" ${s}/><rect x="152" y="84" width="34" height="62" rx="10" fill="#7a7c90" ${s}/>
+      <rect x="62" y="158" width="30" height="26" rx="6" fill="#7a7c90" ${s}/><rect x="108" y="158" width="30" height="26" rx="6" fill="#7a7c90" ${s}/>
+      <rect x="64" y="22" width="72" height="60" rx="10" fill="#a3a5b8" ${s}/><rect x="76" y="44" width="48" height="14" rx="4" fill="${ln}"/><circle cx="88" cy="51" r="5" fill="#ff5f5f"/><circle cx="112" cy="51" r="5" fill="#ff5f5f"/>
+      <path d="M100,96 l14,16 l-14,16 l-14,-16 Z" fill="#6fd3ff" ${s}/><path d="M60,100 l14,8 M140,120 l-12,10 M70,140 l10,-6" stroke="${ln}" stroke-width="2"/>`;
+    return `<svg class="monster-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="100" cy="182" rx="70" ry="9" fill="#000" opacity=".25"/>${body}</svg>`;
+  }
+
+  window.Art = { HAIR_COLORS, EYE_COLORS, SKINS, HAIR_STYLES, heroSVG, dragonSVG, monsterSVG, CLASS_KEYS: Object.keys(OUTFITS) };
 })();
