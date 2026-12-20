@@ -89,7 +89,7 @@
   const FONT = "'Fredoka','Segoe UI',sans-serif";
 
   let cv, ctx, layer, lctx, W = 0, H = 0, dpr = 1, scale = 1, scroll = 0, maxScroll = 0, ox = 0, gy = 0;
-  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null, placing = false, pStyle = 0, insp = null;
+  let cls = null, selId = null, day = null, lowFx = false, flashId = null, flashT = 0, onChange = null, placing = false, pStyle = 1, insp = null;   // pStyle 1 = side-view walkers, chosen by James 2026-12-20
 
   /* ---------- helpers ---------- */
   function R(c, x, y, w, h, col, r) {
