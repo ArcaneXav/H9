@@ -1,0 +1,5 @@
+const { chromium } = require('playwright'); const { spawn } = require('child_process');
+(async () => { const srv = spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: '/home/user', stdio: 'ignore' }); await new Promise(r => setTimeout(r, 900));
+  try { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const p = await b.newPage({ viewport: { width: 1640, height: 780 }, deviceScaleFactor: 1 }); const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' || m.text().startsWith('kn ')) errs.push(m.text()); });
+    await p.goto('http://127.0.0.1:8765/r3d/' + (process.argv[2] || 'room.html')); await p.waitForFunction(() => document.title !== '', null, { timeout: 90000 }).catch(() => errs.push('timeout'));
+    console.log(await p.title(), errs.slice(0, 5).join(' | ')); await p.screenshot({ path: process.argv[3] || 'room.png', fullPage: true }); await b.close(); } finally { srv.kill(); } })();
