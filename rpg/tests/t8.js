@@ -25,7 +25,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   assert.ok(/Day 1 · Spring · (Dawn|Morning)/.test(await p.textContent('#daypill')), 'day badge: ' + await p.textContent('#daypill'));
   assert.ok((await p.textContent('#cloud')).length > 0, 'save status shown');
   assert.strictEqual(await p.locator('.card').count(), 8, '8 demo students'); assert.strictEqual(await p.locator('.card .pm').count(), 8, 'each has − score +');
-  assert.ok(await p.evaluate(() => { const i = new Image(); i.src = 'art/town.jpg'; return i.decode().then(() => i.naturalWidth === 1920, () => false); }), 'town picture loads');
+  assert.ok(await p.evaluate(() => { const i = new Image(); i.src = 'art/town-spring.jpg'; return i.decode().then(() => i.naturalWidth === 1920, () => false); }), 'town picture loads');
   assert.strictEqual(await p.locator('.card canvas.paint').count(), 8, 'every demo student has a painted figure');
   // ---- quick plus and minus, score against spending (James's example: earn 5, spend 5, lose 3)
   await plus(0, 5);

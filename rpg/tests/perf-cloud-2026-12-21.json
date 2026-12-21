@@ -1,0 +1,200 @@
+{
+ "cpu_1x": {
+  "town_full": {
+   "fps": 60,
+   "worst_ms": 17,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "score_click": {
+   "median_ms": 30,
+   "worst_ms": 30
+  },
+  "fast_clicks": {
+   "counted": 30,
+   "of": 30,
+   "total_ms": 508
+  },
+  "shop_open_ms": 43,
+  "simple_switch": true,
+  "town_simple": {
+   "fps": 60,
+   "worst_ms": 17,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "town_simple_moving_things": 0,
+  "town_full_moving_things": 14,
+  "battle_question_full": {
+   "fps": 60,
+   "worst_ms": 17,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "battle_attack_full": {
+   "fps": 59.5,
+   "worst_ms": 33,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "dungeon_fight_full": {
+   "fps": 57.8,
+   "worst_ms": 33,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "dungeon_turns_full": 4,
+  "battle_question_simple": {
+   "fps": 60,
+   "worst_ms": 17,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "battle_attack_simple": {
+   "fps": 59.8,
+   "worst_ms": 33,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "dungeon_fight_simple": {
+   "fps": 59.2,
+   "worst_ms": 33,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "dungeon_turns_simple": 6,
+  "page_errors": []
+ },
+ "cpu_4x": {
+  "town_full": {
+   "fps": 58.6,
+   "worst_ms": 50,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "score_click": {
+   "median_ms": 61,
+   "worst_ms": 98
+  },
+  "fast_clicks": {
+   "counted": 30,
+   "of": 30,
+   "total_ms": 2269
+  },
+  "shop_open_ms": 220,
+  "simple_switch": true,
+  "town_simple": {
+   "fps": 60,
+   "worst_ms": 17,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "town_simple_moving_things": 0,
+  "town_full_moving_things": 14,
+  "battle_question_full": {
+   "fps": 49.6,
+   "worst_ms": 50,
+   "p95_ms": 33,
+   "slow_frames_pct": 0
+  },
+  "battle_attack_full": {
+   "fps": 49.8,
+   "worst_ms": 117,
+   "p95_ms": 33,
+   "slow_frames_pct": 1
+  },
+  "dungeon_fight_full": {
+   "fps": 33.3,
+   "worst_ms": 133,
+   "p95_ms": 83,
+   "slow_frames_pct": 11
+  },
+  "dungeon_turns_full": 4,
+  "battle_question_simple": {
+   "fps": 54.4,
+   "worst_ms": 50,
+   "p95_ms": 33,
+   "slow_frames_pct": 0
+  },
+  "battle_attack_simple": {
+   "fps": 49.5,
+   "worst_ms": 117,
+   "p95_ms": 33,
+   "slow_frames_pct": 2.5
+  },
+  "dungeon_fight_simple": {
+   "fps": 35.7,
+   "worst_ms": 167,
+   "p95_ms": 67,
+   "slow_frames_pct": 9.3
+  },
+  "dungeon_turns_simple": 3,
+  "page_errors": []
+ },
+ "cpu_6x": {
+  "town_full": {
+   "fps": 49.2,
+   "worst_ms": 67,
+   "p95_ms": 33,
+   "slow_frames_pct": 2
+  },
+  "score_click": {
+   "median_ms": 86,
+   "worst_ms": 155
+  },
+  "fast_clicks": {
+   "counted": 30,
+   "of": 30,
+   "total_ms": 3334
+  },
+  "shop_open_ms": 310,
+  "simple_switch": true,
+  "town_simple": {
+   "fps": 59.2,
+   "worst_ms": 33,
+   "p95_ms": 17,
+   "slow_frames_pct": 0
+  },
+  "town_simple_moving_things": 0,
+  "town_full_moving_things": 14,
+  "battle_question_full": {
+   "fps": 31.9,
+   "worst_ms": 117,
+   "p95_ms": 50,
+   "slow_frames_pct": 2.5
+  },
+  "battle_attack_full": {
+   "fps": 28.8,
+   "worst_ms": 233,
+   "p95_ms": 83,
+   "slow_frames_pct": 6.9
+  },
+  "dungeon_fight_full": {
+   "fps": 21.5,
+   "worst_ms": 250,
+   "p95_ms": 133,
+   "slow_frames_pct": 23.7
+  },
+  "dungeon_turns_full": 4,
+  "battle_question_simple": {
+   "fps": 35.3,
+   "worst_ms": 83,
+   "p95_ms": 33,
+   "slow_frames_pct": 0.6
+  },
+  "battle_attack_simple": {
+   "fps": 26.1,
+   "worst_ms": 200,
+   "p95_ms": 83,
+   "slow_frames_pct": 10.5
+  },
+  "dungeon_fight_simple": {
+   "fps": 24.2,
+   "worst_ms": 167,
+   "p95_ms": 133,
+   "slow_frames_pct": 18.6
+  },
+  "dungeon_turns_simple": 4,
+  "page_errors": []
+ }
+}

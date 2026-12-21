@@ -55,13 +55,17 @@
   function scan() { document.querySelectorAll('canvas[data-pk]:not([data-done])').forEach(fill); }
   let t = 0; const later = () => { if (!t) t = requestAnimationFrame(() => { t = 0; scan(); }); };
   if (window.MutationObserver) document.addEventListener('DOMContentLoaded', () => { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); scan(); });
+  /* which picture: job, body and hairstyle; an unknown hairstyle falls back to the short one */
+  const pick = (job, body, style) => { const b = (job || 'novice') + '_' + (body === 'f' ? 'f' : 'm'); return SPR[b + '_' + style] ? b + '_' + style : SPR[b + '_short'] ? b + '_short' : SPR[b] ? b : ''; };
   window.Paint = {
     setSprites(m) { SPR = m || {}; },
-    has(job, body) { return !!SPR[(job || 'novice') + '_' + (body === 'f' ? 'f' : 'm')]; },
-    /* html for one hero; hairHex and skinHex come from the look the teacher picked */
-    html(job, body, hairHex, skinHex) {
-      const name = (job || 'novice') + '_' + (body === 'f' ? 'f' : 'm'), s = SPR[name]; if (!s) return '';
-      return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" data-pk="${name}|${hairHex}|${skinHex}"></canvas>`;
+    has(job, body) { return !!pick(job, body, 'short'); },
+    /* size facts of one picture (w, h, bc = where the body's middle is, bw = how wide the body is), for the row layout */
+    meta(name) { return SPR[name] || null; },
+    /* html for one hero; hairHex and skinHex come from the look the teacher picked, style is the hairstyle key */
+    html(job, body, hairHex, skinHex, style) {
+      const name = pick(job, body, style), s = SPR[name]; if (!s) return '';
+      return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" style="--ar:${(s.w / s.h).toFixed(3)};--bc:${s.bc == null ? 0.5 : s.bc}" data-pk="${name}|${hairHex}|${skinHex}"></canvas>`;
     },
     scan
   };

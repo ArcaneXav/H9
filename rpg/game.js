@@ -90,7 +90,7 @@
   function newClass(code) {
     return {
       code, updatedAt: Date.now(), session: 1, lessonStart: 0, dragon: 0, teams: 1, dungeon: 1, trophies: {}, board: null, qsets: [], heroes: [], history: [],
-      settings: { cadence: 2, resetMode: 'points', difficulty: 1 }
+      settings: { cadence: 2, resetMode: 'points', difficulty: 1, shop: true }
     };
   }
   const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
@@ -107,7 +107,8 @@
       teams: int(c.teams, 1, 1, 4), dungeon: int(c.dungeon, 1, 1, 99), trophies: {},
       settings: {
         cadence: int(s.cadence, 2, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points',
-        difficulty: [0.75, 1, 1.3].includes(Number(s.difficulty)) ? Number(s.difficulty) : 1
+        difficulty: [0.75, 1, 1.3].includes(Number(s.difficulty)) ? Number(s.difficulty) : 1,
+        shop: s.shop !== false && s.shop !== 0
       },
       heroes: []
     };
@@ -369,7 +370,7 @@
     const k = (opt && opt.cls) || h.cls;
     if (store.paint && window.Paint && Paint.has(k, h.gender)) {
       const hx = (list, key) => (list.find(x => x[0] === key) || list[0])[1];
-      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin));
+      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin), h.hair);
     }
     return A.heroSVG(h, opt);
   }
@@ -391,6 +392,8 @@
     pill.innerHTML = `<span class="sun">${li.key === 'night' ? '☾' : '☀'}</span> Day ${li.day} · ${li.season} · ${li.time}`;
     pill.title = last ? 'Last lesson before a reset' : 'One lesson is one day in the town';
     st.dataset.time = li.key; st.dataset.season = li.season;
+    // the season changes half way through a lesson: fetch the next picture a little early so the change is not a blank moment
+    if (li.p > 0.4 && li.p < 0.5 && !renderClock.pre) { renderClock.pre = new Image(); renderClock.pre.src = 'art/town-' + (li.season === 'Spring' ? 'summer' : 'winter') + '.jpg'; } else if (li.p < 0.4) renderClock.pre = null;
   }
   setInterval(renderClock, 30000);
 
@@ -399,26 +402,38 @@
     const c = cur(), el = $('#party'); if (!c || !c.heroes.length) return;
     const n = c.heroes.length, H = el.clientHeight;
     const gap = n > 10 ? 4 : n > 6 ? 8 : 14;
-    let W = el.clientWidth - 16, cw = 0, fh = 0, side = 0;
-    for (let pass = 0; pass < 2; pass++) {       // second pass leaves room so the end figures are not cut by the screen edge
-      cw = Math.floor(clamp((W - 2 * side - gap * (n - 1)) / n, 56, 210));
-      const plateH = cw < 100 ? 192 : 150;        // name plate + the day badge above; the narrow plate has two rows of controls
+    let W = el.clientWidth - 16, cw = 0, fh = 0;
+    // painted figures: where each body's middle is and how far hair and gear reach to each side (in units of the figure height)
+    const fig = [...el.querySelectorAll('.card .figure canvas.paint')].map(cv => { const m = window.Paint && Paint.meta((cv.getAttribute('data-pk') || '').split('|')[0]); if (!m) return null; const ar = m.w / m.h, bc = m.bc == null ? 0.5 : m.bc; return { l: bc * ar, r: (1 - bc) * ar, bw: m.bw || ar * 0.7 }; });
+    const painted = fig.length === n && fig.every(Boolean);
+    let sideL = 0, sideR = 0;
+    for (let pass = 0; pass < 3; pass++) {       // later passes leave room so the end figures are not cut by the screen edge
+      cw = Math.floor(clamp((W - sideL - sideR - gap * (n - 1)) / n, 56, 210));
+      const plateH = cw < 130 ? 192 : 150;        // name plate + the day badge above; the narrow plate has two rows of controls
       fh = Math.floor(clamp(H - plateH, 70, Math.min(cw * 2.3, H * 0.47)));
-      side = Math.max(0, Math.ceil((fh * 0.8 - cw) / 2));   // painted figures are up to 0.8 as wide as they are tall
+      if (painted) {
+        // neighbours: shrink the figures (never the name plates or the +/− buttons) until hair and gear do not cross;
+        // in a very full row allow a little crossing of hair or a staff, but bodies never overlap
+        const pitch = cw + gap; let fit = Infinity, body = Infinity;
+        for (let i = 0; i + 1 < n; i++) { fit = Math.min(fit, pitch / (fig[i].r + fig[i + 1].l)); body = Math.min(body, 0.86 * pitch / ((fig[i].bw + fig[i + 1].bw) / 2)); }
+        fh = Math.floor(Math.min(fh, body, Math.max(fit, fh * 0.76)));
+        sideL = Math.max(0, Math.ceil(fig[0].l * fh - cw / 2) + 2); sideR = Math.max(0, Math.ceil(fig[n - 1].r * fh - cw / 2) + 2);
+      } else sideL = sideR = Math.max(0, Math.ceil((fh * 0.8 - cw) / 2));
     }
     el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--fh', fh + 'px'); el.style.setProperty('--gap', gap + 'px');
-    el.style.paddingLeft = el.style.paddingRight = (8 + side) + 'px';
-    el.classList.toggle('tight', cw < 100);
-    // long names: shrink the letters before cutting the name short
-    el.querySelectorAll('.nm').forEach(nm => {
-      nm.style.fontSize = ''; nm.style.height = ''; nm.style.lineHeight = ''; nm.style.letterSpacing = '';
-      let f = parseFloat(getComputedStyle(nm).fontSize);
-      const hgt = nm.getBoundingClientRect().height; nm.style.height = hgt + 'px'; nm.style.lineHeight = hgt + 'px';   // keep every plate the same height
-      const rg = document.createRange(); rg.selectNodeContents(nm);
-      const over = () => rg.getBoundingClientRect().width > nm.getBoundingClientRect().width - 0.5;   // exact widths: a sub-pixel overflow still cuts the name
-      while (over() && f > 9) { f -= 1; nm.style.fontSize = f + 'px'; }
-      if (over()) nm.style.letterSpacing = '-0.6px';
-    });
+    el.style.paddingLeft = (8 + sideL) + 'px'; el.style.paddingRight = (8 + sideR) + 'px';
+    el.classList.toggle('tight', cw < 130);   // under 130 px a card stacks the score over two big buttons
+    el.querySelectorAll('.nm').forEach(fitName);
+  }
+  /* long names: shrink the letters before cutting the name short */
+  function fitName(nm) {
+    nm.style.fontSize = ''; nm.style.height = ''; nm.style.lineHeight = ''; nm.style.letterSpacing = '';
+    let f = parseFloat(getComputedStyle(nm).fontSize);
+    const hgt = nm.getBoundingClientRect().height; nm.style.height = hgt + 'px'; nm.style.lineHeight = hgt + 'px';   // keep every plate the same height
+    const rg = document.createRange(); rg.selectNodeContents(nm);
+    const over = () => rg.getBoundingClientRect().width > nm.getBoundingClientRect().width - 0.5;   // exact widths: a sub-pixel overflow still cuts the name
+    while (over() && f > 9) { f -= 1; nm.style.fontSize = f + 'px'; }
+    if (over()) nm.style.letterSpacing = '-0.6px';
   }
 
   function cardHTML(h, i) {
@@ -433,8 +448,10 @@
     </div>`;
   }
 
+  let partyKey = '', partyHTML = [];
   function renderParty() {
     const c = cur(), el = $('#party');
+    if (!c || !c.heroes.length) partyKey = '';
     const codes = Object.keys(store.classes).sort();
     if (!c && codes.length) {
       el.className = 'empty';
@@ -457,9 +474,24 @@
         <div class="row center"><button class="btn big primary" data-act="roster">Open roster</button></div></div>`;
       return;
     }
-    el.className = '';
     const shown = c.teams > 1 ? c.heroes.slice().sort((a, b) => (teamOf(c, a) + 9) % 9 - (teamOf(c, b) + 9) % 9) : c.heroes;   // grouped by team, unplaced last
-    el.innerHTML = shown.map(cardHTML).join('');
+    /* Quick path for the common click (a point given or taken, a student picked): the same students in the same order on the same
+       size of screen. Only the cards whose content changed are swapped; the row is not rebuilt or measured again. */
+    const html = shown.map(cardHTML), key = c.code + '|' + shown.map(h => h.id).join() + '|' + el.clientWidth + 'x' + el.clientHeight + '|' + (store.paint ? 1 : 0);
+    const pkOf = node => { const cv = node.querySelector('canvas.paint'); return cv ? (cv.getAttribute('data-pk') || '').split('|')[0] : node.querySelector('.figure') ? node.querySelector('.figure').innerHTML.length : ''; };
+    if (partyKey === key && !el.classList.contains('empty') && partyHTML.length === html.length && el.children.length === html.length) {
+      let full = false;
+      for (let i = 0; i < html.length && !full; i++) {
+        if (html[i] === partyHTML[i]) continue;
+        const old = el.children[i], tmp = document.createElement('div'); tmp.innerHTML = html[i]; const neu = tmp.firstElementChild;
+        if (pkOf(neu) !== pkOf(old) || neu.querySelector('.nm').textContent !== old.querySelector('.nm').textContent) { full = true; break; }   // another picture or name: measure the whole row again
+        const nmOld = old.querySelector('.nm'), nmNew = neu.querySelector('.nm'); nmNew.style.cssText = nmOld.style.cssText;                       // same name, same fitted size
+        el.replaceChild(neu, old);
+      }
+      if (!full) { partyHTML = html; return; }
+    }
+    el.className = '';
+    el.innerHTML = html.join(''); partyKey = key; partyHTML = html;
     layout();
   }
 
@@ -588,7 +620,7 @@
       <div class="edform">
         <label>Name<input id="edName" class="in" maxlength="24" value="${esc(ed.name)}" placeholder="Student name" autocomplete="off"></label>
         <div class="fl"><span>Body</span><div class="row tight">${seg([['f', 'Female'], ['m', 'Male']], 'gender')}</div></div>
-        <div class="fl" ${store.paint ? 'hidden' : ''}><span>Hairstyle</span><div class="row tight wrap">${seg(A.HAIR_STYLES, 'hair')}</div></div>
+        <div class="fl"><span>Hairstyle</span><div class="row tight wrap">${seg(A.HAIR_STYLES, 'hair')}</div></div>
         <div class="fl"><span>Hair color</span><div class="row tight wrap">${sw(A.HAIR_COLORS, 0, 'hairColor')}</div></div>
         <div class="fl" ${store.paint ? 'hidden' : ''}><span>Eyes</span><div class="row tight wrap">${sw(A.EYE_COLORS, 0, 'eye')}</div></div>
         <div class="fl"><span>Skin</span><div class="row tight wrap">${sw(A.SKINS, 0, 'skin')}</div></div>
@@ -677,7 +709,7 @@
   }
   /* ----- places: the older activities live behind three doors ----- */
   const PLACES = {
-    town: ['Town', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], [null, '🛒 Shop', 'Opens in a later update']]],
+    town: ['Town', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold']]],
     map: ['World Map', [['raid', '🐉 Dragon’s Lair', 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 'A five-room run for the end of class']]],
     arena: ['Arena', [['board', '🏯 Castle Board', 'Teams place castles: five in a row wins'], ['quiz', '📋 Question Board', 'Ask from an imported Jeopardy game']]]
   };
@@ -685,6 +717,67 @@
     const p = PLACES[k]; if (!p || !cur()) return;
     modal(`<h2>${p[0]}</h2><div class="places">${p[1].map(x => `<button class="place" ${x[0] ? `data-act="${x[0]}"` : 'disabled'}><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div>
       <div class="row end"><button class="btn" data-act="close">Close</button></div>`, 'narrow');
+  }
+
+  /* ----- the shop: quick buy, equip and sell. Optional; the teacher can close it in Settings. -----
+     One item per slot, as before. Buying puts the item on and trades the old one in at half price.
+     The shop sells Common and Uncommon gear only; Rare and better comes from monsters and the item search. */
+  const SHOP_PRICE = [60, 150, 400, 900, 2000];           // GUESS: gold value by rarity; selling gives half
+  const SEASON_WORD = { Spring: 'Blossom', Summer: 'Sunlit', Autumn: 'Harvest', Winter: 'Frost' };
+  const priceOf = (it, c) => Math.round(SHOP_PRICE[it.r] * (it.slot === 'charm' ? 1.2 : 1) * (it.deal ? 0.85 : 1) * GOLD_RATE[lessonInfo(c).season] / 50 / 5) * 5;
+  const sellValue = (it, c) => Math.round(priceOf({ slot: it.slot, r: it.r }, c) / 2 / 5) * 5;
+  function shopStock(c) {
+    const info = lessonInfo(c), day = c.session + (c.history ? c.history.length : 0), slots = Object.keys(SLOTS), out = [];
+    slots.forEach((slot, i) => {                           // basic stock: always there
+      out.push({ slot, r: 0, name: 'Simple ' + SLOTS[slot].bases[i % SLOTS[slot].bases.length] });
+      out.push({ slot, r: 1, name: 'Polished ' + SLOTS[slot].bases[(i + 1) % SLOTS[slot].bases.length] });
+    });
+    for (let k = 0; k < 2; k++) {                           // seasonal stock: two offers that change every lesson
+      const slot = slots[(day + k) % slots.length], bases = SLOTS[slot].bases;
+      out.push({ slot, r: 1, deal: true, name: SEASON_WORD[info.season] + ' ' + bases[(day * 2 + k * 3) % bases.length] });
+    }
+    return out;
+  }
+  function buyItem(h, k) {
+    const c = cur(); if (!c || !c.settings.shop) return false;
+    const it = shopStock(c)[k]; if (!it) return false;
+    const old = h.items[it.slot], cost = priceOf(it, c) - (old ? sellValue(old, c) : 0);
+    if (old && (old.r > it.r || (old.r === it.r && old.name === it.name))) return false;   // never swap better gear away by accident
+    if (h.gold < cost) return false;
+    pushUndo(h); h.gold -= cost; h.items[it.slot] = { slot: it.slot, r: it.r, name: it.name };
+    save(); render(); floater(h.id, SLOTS[it.slot].icon + ' ' + it.name, 'gold'); return true;
+  }
+  function sellItem(h, slot) {
+    const c = cur(); const it = c && h.items[slot]; if (!it || !c.settings.shop) return false;
+    const v = sellValue(it, c); pushUndo(h); h.gold += v; delete h.items[slot];
+    save(); render(); floater(h.id, '+' + v + ' gold', 'gold'); return true;
+  }
+  function giftGold(h, n) { pushUndo(h); h.gold = Math.max(0, h.gold + n); save(); render(); return true; }
+  function openShop(id) {
+    const c = cur(); if (!c) return;
+    if (!c.settings.shop) { modal(`<h2>Shop</h2><p class="dim">The shop is closed. You can open it in Settings.</p><div class="row end"><button class="btn primary" data-act="close">Close</button></div>`, 'narrow'); return; }
+    const h = heroById(id) || heroById(selId) || c.heroes[0]; if (!h) return;
+    if (selId !== h.id) { selId = h.id; dockMode = null; render(); }
+    const who = c.heroes.map(x => `<button class="shopwho ${x.id === h.id ? 'on' : ''}" data-act="shop" data-id="${x.id}" title="${esc(x.name)}"><span class="mini">${figureHTML(x)}</span><small>${esc(x.name)}</small></button>`).join('');
+    const row = (it, k) => {
+      const old = h.items[it.slot], cost = priceOf(it, c) - (old ? sellValue(old, c) : 0), worse = old && old.r > it.r, same = old && old.r === it.r && old.name === it.name;
+      const why = same ? 'Has it' : worse ? 'Has better' : h.gold < cost ? 'Needs ' + cost + ' gold' : '';
+      return `<div class="lrow shoprow ${it.deal ? 'deal' : ''}"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[it.slot].icon} ${esc(it.name)}</span>
+        <span class="dim grow">${SLOTS[it.slot].eff(it.r)}${it.deal ? ' · this lesson only' : ''}</span>
+        <button class="btn sm ${why ? '' : 'primary'}" data-act="buy" data-id="${h.id}" data-k="${k}" ${why ? 'disabled' : ''} title="${old && !why ? 'Trades in ' + esc(old.name) : ''}">${why || 'Buy · ' + cost + ' gold'}</button></div>`;
+    };
+    const stock = shopStock(c);
+    const mine = Object.keys(SLOTS).map(sl => { const it = h.items[sl];
+      return it ? `<div class="lrow shoprow"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
+        : `<div class="lrow shoprow"><span class="dim grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('');
+    modal(`<h2>Shop <span class="dim">${lessonInfo(c).season} prices</span></h2>
+      <div class="shopwhos">${who}</div>
+      <div class="row"><b style="font-size:22px">${esc(h.name)}</b><span class="s-chip coin"><b>${h.gold}</b> gold</span>
+        <button class="btn" data-act="shopGold" data-id="${h.id}" data-v="50" title="Teacher: give 50 gold">+50 gold</button><button class="btn" data-act="shopGold" data-id="${h.id}" data-v="-50" title="Teacher: take 50 gold" ${h.gold > 0 ? '' : 'disabled'}>−50 gold</button><span class="grow"></span><span class="dim">Teacher gives or takes gold here</span></div>
+      <div class="shopcols"><div><h3>For sale</h3><div class="list">${stock.map(row).join('')}</div></div>
+      <div><h3>${esc(h.name)} is wearing</h3><div class="list">${mine}</div>
+      <p class="dim" style="font-size:14px">Buying puts the item on and trades the old one in. Rare and better items come from monsters, not the shop. Undo takes back the last change.</p></div></div>
+      <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`, 'wide');
   }
   /* ----- the selected student: equipment, and the "more" menu ----- */
   function openEquip(id) {
@@ -700,7 +793,7 @@
       <div class="row tight wrap">${STATS.map(s => statChip(s[1], h[s[0]], s[2])).join('')}${statChip('Health', maxHp(h), 'Health in fights')}${statChip('Power', Math.round(power(h)), 'Damage each round')}</div>
       <h3>Equipment</h3><div class="eslots">${slots}</div>
       <div class="row end"><button class="btn" data-act="findItem" data-id="${h.id}" ${toSpend(h) >= 1 ? '' : 'disabled'} title="Spend 1 point to look for an item. Better items are equipped by themselves.">Look for an item · 1 point</button>
-        <span class="grow"></span><button class="btn primary" data-act="close">Close</button></div>`, 'narrow');
+        <button class="btn" data-act="shop" data-id="${h.id}">Shop</button><span class="grow"></span><button class="btn primary" data-act="close">Close</button></div>`, 'narrow');
   }
   function openHeroMore(id) {
     const h = heroById(id); if (!h) return;
@@ -727,6 +820,7 @@
       <div class="fl"><span>Bigger reset</span><div class="row tight wrap">${opt('cadence', 1, 'Every lesson')}${opt('cadence', 2, 'Every 2 lessons')}${opt('cadence', 3, 'Every 3 lessons')}${opt('cadence', 0, 'Only when I choose')}</div></div>
       <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
       <div class="fl"><span>Dragon difficulty</span><div class="row tight wrap">${opt('difficulty', 0.75, 'Easy')}${opt('difficulty', 1, 'Normal')}${opt('difficulty', 1.3, 'Hard')}</div></div>
+      <div class="fl"><span>Shop</span><div class="row tight wrap"><button class="btn sm ${s.shop ? 'on' : ''}" data-act="setOpt" data-f="shop" data-v="1">Open</button><button class="btn sm ${s.shop ? '' : 'on'}" data-act="setOpt" data-f="shop" data-v="0">Closed</button></div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple, low motion (slow PC)</button></div></div>
       <div class="fl"><span>Character art</span><div class="row tight wrap"><button class="btn sm ${store.paint ? 'on' : ''}" data-act="setPaint" data-v="1">Painted</button><button class="btn sm ${store.paint ? '' : 'on'}" data-act="setPaint" data-v="0">Drawn (older)</button></div></div>
       <div class="row wrap"><button class="btn" data-act="roster">Roster and guests</button><button class="btn" data-act="review" title="Final scores of past lessons, for the teacher">Teacher review</button></div>
@@ -834,6 +928,10 @@
       case 'healHero': if (h && heal(h)) { save(); render(); closeModal(); floater(h.id, 'Healed', 'blue'); } break;
       case 'innRest': if (c) { let n = 0; c.heroes.forEach(x => { if (heal(x)) n++; }); save(); render(); closeModal(); toast(n ? n + ' healed at the inn.' : 'Everyone is already in good shape.'); } break;
       case 'place': openPlace(t.dataset.k); break;
+      case 'shop': openShop(id); break;
+      case 'buy': if (h && buyItem(h, Number(t.dataset.k))) openShop(id); break;
+      case 'sell': if (h && sellItem(h, t.dataset.slot)) openShop(id); break;
+      case 'shopGold': if (h && giftGold(h, Number(t.dataset.v))) openShop(id); break;
       case 'review': openReview(); break;
       case 'addGuest': openEditor(null, true); break;
       case 'setPaint': store.paint = t.dataset.v === '1'; saveLocal(); render(); openSettings(); break;
@@ -875,7 +973,7 @@
       case 'standings': openStandings(); break;
       case 'endSession': openEndSession(); break;
       case 'settings': openSettings(); break;
-      case 'setOpt': if (c) { c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? (RESETS[t.dataset.v] ? t.dataset.v : 'points') : Number(t.dataset.v); if (c.settings.cadence && c.session > c.settings.cadence) c.session = c.settings.cadence; save(); render(); openSettings(); } break;
+      case 'setOpt': if (c) { c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? (RESETS[t.dataset.v] ? t.dataset.v : 'points') : t.dataset.f === 'shop' ? t.dataset.v === '1' : Number(t.dataset.v); if (c.settings.cadence && c.session > c.settings.cadence) c.session = c.settings.cadence; save(); render(); openSettings(); } break;
       case 'setFx': store.lowFx = t.dataset.v === '1'; saveLocal(); render(); openSettings(); break;
       case 'speedTest': speedTest(); break;
       case 'exportOpen': openExport(); break;
@@ -978,5 +1076,5 @@
 
   window.Game = { $, esc, rnd, pick, clamp, cur, heroById, save, render, modal, closeModal, toast, sparkles, power, maxHp, clsOf, addXp, rollRarity, effect, toSpend, figureHTML,
     RARITY, SLOTS, PREFIX, CLASSES, DRAGONS, TEAMS, teamOf, WPN, ARM, CHM, lowFx: () => !!store.lowFx };
-  window.__game = { store: () => store, cur, endSession, doReset, changeScore, train, exchange, findItem, heal, undoLast, toSpend, lessonInfo, normalizeClass, heroById, LESSON_MS };   // for testing
+  window.__game = { shopStock, buyItem, sellItem, priceOf, sellValue, store: () => store, cur, endSession, doReset, changeScore, train, exchange, findItem, heal, undoLast, toSpend, lessonInfo, normalizeClass, heroById, LESSON_MS };   // for testing
 })();

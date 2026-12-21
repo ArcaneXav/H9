@@ -34,10 +34,21 @@ const PLANT = process.argv.includes('--plant');
   assert.ok(b2 !== c3, 'skin tone choice changes the painted figure');
   await set('gender', 'm'); await drawn(); const d4 = await shot();
   assert.ok(c3 !== d4, 'body choice changes the painted figure');
-  // the look editor still opens and saves
+  // hairstyle: all six styles give different pictures for every job and body; an unknown or missing style (old save) still shows a figure
+  for (const g of ['m', 'f']) for (const j of jobs) { const seen = new Set();
+    for (const st of ['short', 'spiky', 'bob', 'long', 'twintails', 'ponytail']) { await p.evaluate(([j, g, st]) => { const h = window.__game.cur().heroes[0]; h.cls = j; h.gender = g; h.hair = st; window.Game.render(); }, [j, g, process.argv.includes('--plant-hair') && st === 'bob' ? 'short' : st]); await drawn(); seen.add(await shot()); }
+    assert.strictEqual(seen.size, 6, `six different hairstyle pictures for ${j || 'no job'} ${g}`); }
+  for (const bad of ['mohawk', undefined, null, '']) { await p.evaluate(v => { const h = window.__game.cur().heroes[0]; h.hair = v; window.Game.render(); }, bad); await drawn(); assert.strictEqual(await p.locator('.card canvas.paint').count(), 8, 'a figure still shows when the saved hairstyle is ' + bad); }
+  await p.evaluate(() => { const h = window.__game.cur().heroes[0]; h.cls = 'knight'; h.gender = 'f'; h.hair = 'short'; window.Game.render(); }); await drawn();
+  // the look editor: Hairstyle is offered with painted art, and choosing one changes the preview
   await p.click('[data-act=settings]'); await p.click('.modal [data-act=roster]');
   await p.click('.modal [data-act=editHero] >> nth=0').catch(async () => { await p.click('.modal .lrow >> nth=0 >> button >> nth=0'); });
-  await p.waitForSelector('#edName'); await p.fill('#edName', 'Renamed'); await p.click('[data-act=edSave]');
+  await p.waitForSelector('#edName'); await drawn();
+  const prev = () => p.evaluate(() => document.querySelector('.edprev canvas.paint').toDataURL()); const e1 = await prev();
+  const hb = p.locator('.modal .fl:has(> span:text-is("Hairstyle")) button'); assert.strictEqual(await hb.count(), 6, 'six hairstyle buttons in the editor'); assert.ok(await hb.first().isVisible(), 'Hairstyle is visible with painted art');
+  await hb.nth(4).click(); await drawn(); assert.ok((await prev()) !== e1, 'picking a hairstyle changes the editor preview');
+  await p.fill('#edName', 'Renamed'); await p.click('[data-act=edSave]');
+  assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[0].hair), 'twintails', 'the hairstyle is saved');
   assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[0].name), 'Renamed', 'look editor saves');
   await p.evaluate(() => window.Game.closeModal());
   // portrait in the strip is painted too
