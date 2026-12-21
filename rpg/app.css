@@ -355,8 +355,8 @@ b.neg { color: #ff9f9f; }
 /* the selected student's strip */
 #dock { min-height: 104px; gap: 12px; padding: 10px 16px; flex-wrap: nowrap; }
 .s-id { display: flex; gap: 12px; align-items: center; min-width: 0; flex: 0 1 300px; }
-.d-face { width: 78px; height: 78px; border-width: 4px; } .d-face img.paint { width: 160%; height: auto; max-width: none; margin: -8% 0 0 -30%; }
-.mini img.paint { width: 160%; height: auto; max-width: none; margin: -8% 0 0 -30%; }
+.d-face { width: 78px; height: 78px; border-width: 4px; } .d-face .paint { width: 160%; height: auto; max-width: none; margin: -8% 0 0 -30%; }
+.mini .paint { width: 160%; height: auto; max-width: none; margin: -8% 0 0 -30%; }
 .s-who { min-width: 0; } .d-name { font-size: 28px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .d-sub { font-size: 17px; white-space: nowrap; }
 .d-sub b.tired { color: #cfc8ff; } .d-sub b.injured { color: #ff9f9f; }
 .s-hp { height: 10px; width: 170px; max-width: 100%; background: #120f2b; border-radius: 6px; overflow: hidden; margin-top: 5px; } .s-hp i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #4cc36b, #9be07a); transition: width .3s; }
@@ -384,3 +384,20 @@ b.neg { color: #ff9f9f; }
 .sc.long { font-size: clamp(13px, calc(var(--cw) * .15), 26px); letter-spacing: -.5px; } #party.tight .plate { padding: 3px 2px 4px; border-width: 1px; } #party.tight .pm { gap: 2px; } #party.tight .sc { flex: 1.05 1 0; }
 
 .plate.guest { border-style: dashed; border-color: var(--blue); } #party.tight .nm small { display: none; }
+
+/* asset pass: gentle condition cues, bigger targets when the row is tight */
+.card.tired .figure .hero-svg { filter: saturate(.8) brightness(.96); } .card.injured .figure .hero-svg { filter: saturate(.55) brightness(.92); transform: none; }
+.cond, .card.injured .cond { top: calc(var(--fh) * -.02); background: rgba(240, 236, 255, .92); border: 2px solid #b9b2e0; color: #2a2350; border-radius: 999px; padding: 0 6px; font-size: clamp(13px, calc(var(--cw) * .14), 20px); line-height: 1.5; }
+.sc.neg { background: #e6e1f7; color: #453a7a; }
+#party.tight .pm { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; } #party.tight .sc { grid-column: 1 / 3; grid-row: 1; height: 24px; font-size: 19px; } #party.tight .pmb { height: 30px; font-size: 21px; }
+.cond svg { display: block; margin: 3px 1px; }
+canvas.paint { object-fit: contain; object-position: center bottom; }
+.card .figure .paint { max-width: none; }   /* same body height for every job; a sword or staff may reach over the neighbour */
+.d-face canvas.paint, .mini canvas.paint { object-fit: cover; object-position: center top; width: 100%; height: 100%; margin: 0; }
+.bh canvas.paint, .edprev canvas.paint, .jfig canvas.paint, .chero canvas.paint, .cmini canvas.paint { width: 100%; height: auto; max-height: 100%; }
+.edprev canvas.paint { max-height: 46vh; width: auto; max-width: 100%; }
+/* checker round 2: no grey on tired or injured figures, bigger cue and bigger narrow buttons */
+.card.tired .figure .hero-svg, .card.injured .figure .hero-svg { filter: none; }
+.cond, .card.injured .cond { font-size: clamp(18px, calc(var(--cw) * .2), 26px); padding: 0 7px; box-shadow: 0 2px 6px rgba(20, 14, 50, .35); }
+#party.tight .pmb { height: 38px; font-size: 24px; } #party.tight .sc { height: 24px; }
+.fl[hidden] { display: none; }

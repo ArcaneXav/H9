@@ -365,10 +365,13 @@
   function render() { renderTop(); renderParty(); renderDock(); }
 
   /* A hero's picture. Painted art is used where a painted sprite exists (so far: the knight), drawn art everywhere else. */
-  const PAINTED = { knight: 'art/knight.png' };
   function figureHTML(h, opt) {
     const k = (opt && opt.cls) || h.cls;
-    return store.paint && PAINTED[k] ? `<img class="hero-svg paint" src="${PAINTED[k]}" alt="" draggable="false">` : A.heroSVG(h, opt);
+    if (store.paint && window.Paint && Paint.has(k, h.gender)) {
+      const hx = (list, key) => (list.find(x => x[0] === key) || list[0])[1];
+      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin));
+    }
+    return A.heroSVG(h, opt);
   }
 
   function renderTop() {
@@ -394,18 +397,27 @@
   /* Everyone stands in one row. Portraits shrink first; name plates and the +/− buttons keep their place. */
   function layout() {
     const c = cur(), el = $('#party'); if (!c || !c.heroes.length) return;
-    const n = c.heroes.length, W = el.clientWidth - 16, H = el.clientHeight;
+    const n = c.heroes.length, H = el.clientHeight;
     const gap = n > 10 ? 4 : n > 6 ? 8 : 14;
-    const cw = Math.floor(clamp((W - gap * (n - 1)) / n, 56, 210));
-    const fh = Math.floor(clamp(H - 150, 70, Math.min(cw * 2.3, H * 0.47)));   // 150 = name plate + the day badge above
+    let W = el.clientWidth - 16, cw = 0, fh = 0, side = 0;
+    for (let pass = 0; pass < 2; pass++) {       // second pass leaves room so the end figures are not cut by the screen edge
+      cw = Math.floor(clamp((W - 2 * side - gap * (n - 1)) / n, 56, 210));
+      const plateH = cw < 100 ? 192 : 150;        // name plate + the day badge above; the narrow plate has two rows of controls
+      fh = Math.floor(clamp(H - plateH, 70, Math.min(cw * 2.3, H * 0.47)));
+      side = Math.max(0, Math.ceil((fh * 0.8 - cw) / 2));   // painted figures are up to 0.8 as wide as they are tall
+    }
     el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--fh', fh + 'px'); el.style.setProperty('--gap', gap + 'px');
+    el.style.paddingLeft = el.style.paddingRight = (8 + side) + 'px';
     el.classList.toggle('tight', cw < 100);
     // long names: shrink the letters before cutting the name short
     el.querySelectorAll('.nm').forEach(nm => {
-      nm.style.fontSize = ''; nm.style.height = ''; nm.style.lineHeight = '';
+      nm.style.fontSize = ''; nm.style.height = ''; nm.style.lineHeight = ''; nm.style.letterSpacing = '';
       let f = parseFloat(getComputedStyle(nm).fontSize);
       const hgt = nm.getBoundingClientRect().height; nm.style.height = hgt + 'px'; nm.style.lineHeight = hgt + 'px';   // keep every plate the same height
-      while (nm.scrollWidth > nm.clientWidth && f > 9) { f -= 1; nm.style.fontSize = f + 'px'; }
+      const rg = document.createRange(); rg.selectNodeContents(nm);
+      const over = () => rg.getBoundingClientRect().width > nm.getBoundingClientRect().width - 0.5;   // exact widths: a sub-pixel overflow still cuts the name
+      while (over() && f > 9) { f -= 1; nm.style.fontSize = f + 'px'; }
+      if (over()) nm.style.letterSpacing = '-0.6px';
     });
   }
 
@@ -413,7 +425,7 @@
     const c = cur(), ti = teamOf(c, h), tm = c.teams > 1 && ti >= 0 ? TEAMS[ti] : null, cond = condition(h);
     return `<div class="card ${h.id === selId ? 'sel' : ''} ${cond}" data-act="select" data-id="${h.id}">
       <div class="figure" style="animation-delay:-${(i * 0.37 % 3).toFixed(2)}s">${figureHTML(h)}</div>
-      ${cond !== 'ok' ? `<div class="cond" title="${cond === 'injured' ? 'Injured: weaker until the score is back to 0, or the teacher heals' : 'Tired: a little weaker while the score is below 0'}">${cond === 'injured' ? 'Injured' : 'Tired'}</div>` : ''}
+      ${cond !== 'ok' ? `<div class="cond" data-cond="${cond}" title="${cond === 'injured' ? 'Injured: weaker until the score is back to 0, or the teacher heals' : 'Tired: a little weaker while the score is below 0'}">${cond === 'injured' ? '<svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true"><rect x="2" y="7" width="16" height="6" rx="3" fill="#f2c9a0" stroke="#7a5a3a" stroke-width="1.2" transform="rotate(-35 10 10)"/><rect x="8" y="7" width="4" height="6" fill="#fff6e8" transform="rotate(-35 10 10)"/></svg>' : '<svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true"><path d="M4 5h6l-6 7h6M11 11h5l-5 6h5" fill="none" stroke="#4a3f8a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</div>` : ''}
       <div class="plate ${tm ? 'team' : ''} ${h.guest ? 'guest' : ''}" ${tm ? `style="--tc:${tm.color}"` : ''}>
         <div class="nm">${esc(h.name)}${h.guest ? ' <small>guest</small>' : ''}</div>
         <div class="pm"><button class="pmb sub1" data-act="minus" data-id="${h.id}" title="Take 1 point">−</button><b class="sc ${h.score < 0 ? 'neg' : ''} ${fmtScore(h.score).length > 2 ? 'long' : ''}" title="Score this lesson">${fmtScore(h.score)}</b><button class="pmb add1" data-act="plus" data-id="${h.id}" title="Give 1 point">+</button></div>
@@ -572,13 +584,13 @@
     const sw = (list, key, field) => list.map(x => `<button class="sw ${ed[field] === x[0] ? 'on' : ''}" style="background:${x[1]}" title="${x[0]}" data-act="edSet" data-f="${field}" data-v="${x[0]}"></button>`).join('');
     const seg = (list, field) => list.map(x => `<button class="btn sm ${ed[field] === x[0] ? 'on' : ''}" data-act="edSet" data-f="${field}" data-v="${x[0]}">${x[1]}</button>`).join('');
     modal(`<h2>${ed.id ? 'Edit ' + (ed.guest ? 'guest' : 'student') : ed.guest ? 'New guest (today only)' : 'New student'}</h2>
-      <div class="edgrid"><div class="edprev" id="edPrev">${A.heroSVG(Object.assign({ id: ed.id || 'new' }, ed))}</div>
+      <div class="edgrid"><div class="edprev" id="edPrev">${figureHTML(Object.assign({ id: ed.id || 'new' }, ed))}</div>
       <div class="edform">
         <label>Name<input id="edName" class="in" maxlength="24" value="${esc(ed.name)}" placeholder="Student name" autocomplete="off"></label>
         <div class="fl"><span>Body</span><div class="row tight">${seg([['f', 'Female'], ['m', 'Male']], 'gender')}</div></div>
-        <div class="fl"><span>Hairstyle</span><div class="row tight wrap">${seg(A.HAIR_STYLES, 'hair')}</div></div>
+        <div class="fl" ${store.paint ? 'hidden' : ''}><span>Hairstyle</span><div class="row tight wrap">${seg(A.HAIR_STYLES, 'hair')}</div></div>
         <div class="fl"><span>Hair color</span><div class="row tight wrap">${sw(A.HAIR_COLORS, 0, 'hairColor')}</div></div>
-        <div class="fl"><span>Eyes</span><div class="row tight wrap">${sw(A.EYE_COLORS, 0, 'eye')}</div></div>
+        <div class="fl" ${store.paint ? 'hidden' : ''}><span>Eyes</span><div class="row tight wrap">${sw(A.EYE_COLORS, 0, 'eye')}</div></div>
         <div class="fl"><span>Skin</span><div class="row tight wrap">${sw(A.SKINS, 0, 'skin')}</div></div>
       </div></div>
       <div class="row end"><button class="btn" data-act="edRandom">🎲 Randomize</button><span class="grow"></span>
@@ -716,7 +728,7 @@
       <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
       <div class="fl"><span>Dragon difficulty</span><div class="row tight wrap">${opt('difficulty', 0.75, 'Easy')}${opt('difficulty', 1, 'Normal')}${opt('difficulty', 1.3, 'Hard')}</div></div>
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple, low motion (slow PC)</button></div></div>
-      <div class="fl"><span>Painted art test</span><div class="row tight wrap"><button class="btn sm ${store.paint ? 'on' : ''}" data-act="setPaint" data-v="1">Painted knight</button><button class="btn sm ${store.paint ? '' : 'on'}" data-act="setPaint" data-v="0">Drawn art for everyone</button></div></div>
+      <div class="fl"><span>Character art</span><div class="row tight wrap"><button class="btn sm ${store.paint ? 'on' : ''}" data-act="setPaint" data-v="1">Painted</button><button class="btn sm ${store.paint ? '' : 'on'}" data-act="setPaint" data-v="0">Drawn (older)</button></div></div>
       <div class="row wrap"><button class="btn" data-act="roster">Roster and guests</button><button class="btn" data-act="review" title="Final scores of past lessons, for the teacher">Teacher review</button></div>
       <h3>Save file</h3>
       <p class="dim">This class saves by itself after every click. A backup file lets you keep a copy or move the class to another computer.</p>

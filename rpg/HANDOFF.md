@@ -1,5 +1,15 @@
 # Starfall Homeroom (H9 anime RPG) handoff
 
+## ASSET PASS (2026-12-21 09:45 UTC, preview only, NOT live)
+James 09:14 UTC: "Starfall Town preview art direction approved. Proceed with matching painted artwork for the other seven jobs using existing ElevenLabs credits. HARD cumulative cap 10,000 credits total for Starfall including all prior spend ... check one additional job before scaling, fix the clipped leftmost knight and improve the tiny +/- targets at 14 students on 1366px. Keep signed scores, with gentle condition cues. ... No live replacement, merge to main, or Tower changes. This approval is for the asset pass in the preview only."
+- Preview artifact now version 1797846093-1b8e (64 files). Live game still 1797758220-578a.
+- Spend: 2,016 credits total for Starfall (540 before + 9 pictures x 164 = 1,476, confirmed by the account counter). Cap 10,000. Flow e7Z9gjQ9gjM6bFfP5wWN.
+- 18 painted figures: 8 jobs + beginner (no job), male and female. art/<job>_<m|f>.webp + .hair.webp + .skin.webp masks. paint.js lays the student's hair colour and skin tone over the picture on a canvas (blend modes only, no pixel reads). paint-data.js = sizes and reference colours, written by the build.
+- Build: rpg/artbuild/proc.py (needs numpy, scipy, Pillow). Pictures were made with magenta hair on green (rangers on blue because they wear green) so hair can be masked by hue. Per-sprite options used: knight_m "350 30 hair_sat=0.62 hair_rows=0.36 skin_sat=0.61 skin_rows=0.45 skin_min=0.003" (older picture with red hair); rangers "key=blue skin_near=40"; monks "skin_rows=0.6"; priest_f, crusader_f "hair_join=70"; bard_f "hair_join=70 skin_grow=4"; bard_m "skin_grow=4". Pairs are split at x 0 to 0.5 and 0.5 to 1.
+- Not reflected in painted art: hairstyle and eye colour (hidden in the editor while painted art is on; values are kept). Settings > Character art switches back to the drawn figures.
+- Also: end figures no longer cut by the screen edge; narrow plates (14 students) stack score over 38 px minus and plus; tired and injured are small icon bubbles, no grey; minus scores lavender, not red; fights and the look editor use the painted figures.
+- Tests: t9.js painted art (serves the folder on 127.0.0.1:8765), `--plant` must fail.
+
 ## TOWN UPDATE (branch claude/starfall-town, NOT live) updated 2026-12-21 09:10 UTC
 James approved the picture Starfall-Town-v1.png on 2026-12-21 and asked for "a working playable classroom screen matching this composition, using separate original art and live controls", with a preview "before replacing the live version". His design notes: Starfall-design-notes.md (uploaded to the project).
 

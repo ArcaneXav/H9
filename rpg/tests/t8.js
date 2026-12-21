@@ -26,7 +26,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   assert.ok((await p.textContent('#cloud')).length > 0, 'save status shown');
   assert.strictEqual(await p.locator('.card').count(), 8, '8 demo students'); assert.strictEqual(await p.locator('.card .pm').count(), 8, 'each has − score +');
   assert.ok(await p.evaluate(() => { const i = new Image(); i.src = 'art/town.jpg'; return i.decode().then(() => i.naturalWidth === 1920, () => false); }), 'town picture loads');
-  assert.strictEqual(await p.locator('.card img.paint').count(), 1, 'painted knight shown for the knight');
+  assert.strictEqual(await p.locator('.card canvas.paint').count(), 8, 'every demo student has a painted figure');
   // ---- quick plus and minus, score against spending (James's example: earn 5, spend 5, lose 3)
   await plus(0, 5);
   assert.deepStrictEqual((({ score, ts }) => ({ score, ts }))(await hero(0)), { score: 5, ts: 5 }, 'earn 5: score 5, 5 to spend');
@@ -57,11 +57,11 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   await p.click('#undoBtn'); assert.strictEqual(await p.evaluate(() => Object.keys(window.__game.cur().heroes[0].items).length), 0, 'undo also takes back the item and gives the point back');
   assert.strictEqual((await hero(0)).ts, 1, 'point to spend is back');
   // ---- below zero: tired, then injured once, then recovered with a small loss
-  await minus(2, 1); assert.strictEqual(await p.textContent('.card >> nth=2 >> .cond'), 'Tired', 'below 0 shows Tired');
+  await minus(2, 1); assert.strictEqual(await p.getAttribute('.card >> nth=2 >> .cond', 'data-cond'), 'tired', 'below 0 shows Tired');
   assert.strictEqual(await p.textContent('.card >> nth=2 >> .sc'), '−1', 'signed score');
   const pw0 = await p.evaluate(() => window.Game.power(window.__game.cur().heroes[3])), pwT = await p.evaluate(() => window.Game.power(window.__game.cur().heroes[2]));
   await minus(2, 4); h = await hero(2); assert.deepStrictEqual([h.score, h.hurt], [-5, true], 'crossing −5 injures');
-  assert.strictEqual(await p.textContent('.card >> nth=2 >> .cond'), 'Injured', 'shows Injured');
+  assert.strictEqual(await p.getAttribute('.card >> nth=2 >> .cond', 'data-cond'), 'injured', 'shows Injured');
   const statsAt = async () => { const x = await hero(2); return x.str + x.arc + x.def + x.agi + x.vit; };
   const s0 = await statsAt();
   await plus(2, 1); await minus(2, 1); await plus(2, 2); await minus(2, 2);
@@ -74,7 +74,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   // teacher can heal freely
   await minus(3, 6); await p.click('.card >> nth=3'); if (!(await p.locator('[data-act=heroMore]').count())) await p.click('.card >> nth=3');
   await p.click('[data-act=heroMore]'); await p.click('[data-act=healHero]'); assert.strictEqual((await hero(3)).hurt, false, 'teacher heal clears the injury');
-  assert.strictEqual(await p.textContent('.card >> nth=3 >> .cond'), 'Tired', 'still tired while below 0');
+  assert.strictEqual(await p.getAttribute('.card >> nth=3 >> .cond', 'data-cond'), 'tired', 'still tired while below 0');
   // ---- roster: 12 students and 2 guests, all in one row
   await p.evaluate(() => { const g = window.__game, c = g.cur(); ['Maximilian', 'Seo-yeon', 'Li', 'Bartholomew'].forEach((n, i) => { const x = JSON.parse(JSON.stringify(c.heroes[4])); x.id = 'n' + i; x.name = n; x.score = 0; x.peak = 0; x.spent = 0; c.heroes.push(x); }); window.Game.save(); window.Game.render(); });
   await p.click('[data-act=settings]'); await p.click('.modal [data-act=roster]');

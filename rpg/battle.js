@@ -6,7 +6,7 @@
   const G = window.Game, A = window.Art;
   const { $, esc, rnd, pick, clamp, TEAMS, RARITY, SLOTS } = G;
   const diff = () => (G.cur() ? G.cur().settings.difficulty : 1);
-  const mini = h => `<span class="mini">${A.heroSVG(h)}</span>`;
+  const mini = h => `<span class="mini">${G.figureHTML(h)}</span>`;
   /* True random from the browser's secure source, 0 <= x < 1. */
   const trueRandom = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
 
@@ -380,7 +380,7 @@
     } else bar = `<div class="loot over">${R.overHtml}</div>`;
     G.modal(`<div class="dun">
       <div class="dunh"><b>Dungeon floor ${R.floor} · room ${R.room + 1} of 5</b><span class="rooms">${ROOMS.map((r, i) => `<i class="${i < R.room ? 'done' : i === R.room ? 'now' : ''}">${i === 4 ? '👑' : i + 1}</i>`).join('')}</span><span class="grow"></span><span id="dunlog">${R.log}</span></div>
-      <div class="bt-party">${R.heroes.map(s => `<div class="bh ${s.hp <= 0 ? 'ko' : ''}" data-bh="${s.id}">${A.heroSVG(s.h)}<div class="hpbar"><i style="width:${s.hp / s.max * 100}%"></i></div><div class="bn">${esc(s.h.name)}</div></div>`).join('')}</div>
+      <div class="bt-party">${R.heroes.map(s => `<div class="bh ${s.hp <= 0 ? 'ko' : ''}" data-bh="${s.id}">${G.figureHTML(s.h)}<div class="hpbar"><i style="width:${s.hp / s.max * 100}%"></i></div><div class="bn">${esc(s.h.name)}</div></div>`).join('')}</div>
       <div class="bt-dragon"><h2>${m.name}${m.boss ? ' <span class="rtag" style="--rc:#ffc53d">Boss</span>' : ''}</h2><div class="hpbar big"><i id="dhp" style="width:${m.hp / m.max * 100}%"></i></div><div class="tphp">${Math.round(m.hp)} / ${m.max} HP</div>
         <div class="dwrap mon ${m.hp <= 0 ? 'dead' : ''}" id="dwrap">${A.monsterSVG(m.key)}<div id="dfloat"></div></div></div>
       <div class="dunbar">${bar}</div>
