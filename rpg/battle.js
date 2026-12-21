@@ -405,7 +405,7 @@
     if (cmd === 'magic') R.mana--;
     for (const s of alive()) {
       const cl = G.clsOf(s.h); let dmg;
-      if (cmd === 'magic') dmg = (s.h.arc * cl.mag * 2.5 + s.h.str * cl.phys * 0.5 + (s.h.items.weapon ? G.WPN[s.h.items.weapon.r] : 0)) * (1 + 0.1 * s.h.compliments);
+      if (cmd === 'magic') dmg = (s.h.arc * cl.mag * 2.5 + s.h.str * cl.phys * 0.5 + (s.h.items.weapon ? G.WPN[s.h.items.weapon.r] : 0)) * G.effect(s.h);
       else dmg = G.power(s.h);
       dmg *= inspire * rnd(0.85, 1.15) * (cmd === 'guard' ? 0.5 : 1);
       if (s.h.cls === 'rogue' && Math.random() < 0.2) { dmg *= 2; crit = true; }

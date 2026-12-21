@@ -1,5 +1,32 @@
 # Starfall Homeroom (H9 anime RPG) handoff
 
+## TOWN UPDATE (branch claude/starfall-town, NOT live) updated 2026-12-21 09:10 UTC
+James approved the picture Starfall-Town-v1.png on 2026-12-21 and asked for "a working playable classroom screen matching this composition, using separate original art and live controls", with a preview "before replacing the live version". His design notes: Starfall-design-notes.md (uploaded to the project).
+
+- Preview (private, separate storage, live saves untouched): https://claude.ai/artifact/FYh2PWCuwsYXTMTPeJoRL8 (slug 75cca9ea-72bb-4e70-b988-c5961beb7395, version 1797844048-3b6a, db + downloads).
+- Live game is unchanged: slug b7e2d7ab-ea1a-4472-af4b-932a739b5bcd, version 1797758220-578a = main rpg/ before this branch.
+- Working copy: /mnt/project-files/h9-rpg-town/ = this branch's rpg/. Comparison sheets: /mnt/project-files/h9-rpg-town-preview/.
+- Build sha256: index.html 375b69c9943e, app.css 9a1fad04756b, game.js 62dc17d27b3d, battle.js 55e9e9ea4ab1, art/town.jpg 48e301dd0e56, art/knight.png 38eb7f1750be; art.js, board.js, quiz.js unchanged. (The artifact rewrites the <title> in index.html, so its checksum differs there only.)
+- To go live after James says yes: publish these 9 files over the live slug, compare checksums, merge this branch into main.
+- Rollback: the first time the new version opens an old save it copies it untouched to localStorage `h9rpg.v1.before-town`; the new save still mirrors day/points/tokens, so the old version can open it.
+
+What changed
+- One screen: top bar (class, Teams, Standings, Town, World Map, Arena, save status, End class, settings, full screen), day badge (Day, season, time of day over a 150 minute lesson), Undo, one row of up to 14 (12 students + 2 guests), name plate with minus / signed score / plus, strip for the selected student (to spend, gold, Train, Special 5, Exchange, Equipment, more).
+- Two ledgers per lesson: score (signed) and spending. to spend = max(0, highest score reached - spent). Spending never lowers the score.
+- Below 0 = Tired (85% power), at -5 = Injured once (60% power, 75% HP), back to 0 clears both and costs 1 point of the highest stat. Teacher can heal any time (more menu, or Town > Inn for all).
+- Five stats STR, MAG, DEF, AGI, HP. Train 1 point = +2 to one stat. Special 5 points = +6 and +2 to two random others. Exchange 1 point = 47 to 54 gold by season. Equipment > look for an item, 1 point.
+- End class: last chance to spend, then final score gives compliments 10-11 = 1, 12-14 = 2, 15+ = 3. Warnings (-5 to -9) and strikes (-10 or lower) only on the Teacher review page, never in the summary.
+- Older activities kept: World Map = Battle the Dragon, Dungeon; Arena = Castle Board, Questions. Town = Guild (roster), Inn, Shop (later).
+- Painted art: art/town.jpg and art/knight.png (Seedream 5.5 through ElevenLabs, about 540 credits for 3 pictures: background 164, knight 164, one edit 212 to remove a helmet the model added). Every other hero is still the drawn SVG. Settings has a "Painted art test" switch.
+
+Checked (tests in rpg/tests, need Playwright; paths inside point at the working copy): t8 town rules and layout at 1366x768, 1024x768, 1280x720, 1920x1080 with 14, save compatibility both ways; t4, t5, t6 older activities; t8_fault planted fault fails as it should. Fresh Sonnet checker on stills.
+Not checked: cloud save and downloads inside the preview artifact, the classroom PC, motion, t7 (real JeopardyLabs pages) on this copy.
+
+All numbers above are GUESS until James confirms. Not built: shop, abilities, job lock per week, drag to group, seasonal backgrounds (tint only), more painted characters. DEF and AGI are trained and saved but not yet used in fights.
+
+---
+(Below: the live version, as of 2026-12-20.)
+
 Updated 2026-12-20 09:20 UTC.
 
 ## Exact state

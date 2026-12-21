@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Starfall Homeroom</title>
-<meta name="claude:search" content="Starfall Homeroom is a classroom participation game shown on a big screen. A teacher clicks anime-style student heroes to award points, which let heroes train, study, go on quests for rare items, pick a fantasy class and fight a ladder of dragons together. Each class code keeps its own save. Also called a classroom RPG, gamified engagement tracker or point board.">
+<meta name="claude:search" content="Starfall Homeroom is a classroom participation game shown on a big screen. A teacher clicks plus or minus under anime-style student heroes standing in a town square. Points earned can be spent on training, gold and items, and teams can battle a dragon with trivia. Each class code keeps its own save. Also called a classroom RPG, gamified engagement tracker or point board.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,49 +12,25 @@
 <body>
 <div id="app">
   <header id="top">
-    <div class="brand"><span class="logo">✦</span> Starfall<span class="bfull"> Homeroom</span> <span class="tag">pre-alpha</span></div>
+    <div class="brand"><span class="logo">✦</span> Starfall<span class="bfull"> Homeroom</span></div>
     <button class="btn chip" data-act="classBtn" id="classBtn" title="Back to the class list">Classes</button>
-    <span id="sessionInfo"></span>
+    <span class="grow"></span>
+    <button class="btn nav inclass" data-act="teams" title="Make and change teams">Teams</button>
+    <button class="btn nav inclass" data-act="standings" title="Today's scores">Standings</button>
+    <button class="btn nav inclass" data-act="place" data-k="town" title="Guild, inn and shop">Town</button>
+    <button class="btn nav inclass" data-act="place" data-k="map" title="Dragon and dungeon">World Map</button>
+    <button class="btn nav inclass" data-act="place" data-k="arena" title="Team games">Arena</button>
     <span class="grow"></span>
     <span id="cloud" title="Where this class is saved"></span>
-    <button class="btn inclass" data-act="roster">Roster</button>
-    <button class="btn inclass" data-act="teams">Teams</button>
-    <button class="btn inclass" data-act="standings">Standings</button>
-    <button class="btn inclass" data-act="quiz" title="Question sets: import a Jeopardy game and ask from a board">📋 Questions</button>
-    <button class="btn hot inclass" data-act="raid" title="Battle the Dragon: a trivia fight for teams">⚔ Dragon</button>
-    <button class="btn hot3 inclass" data-act="board" title="Castle Board: five in a row for teams">🏯 Castles</button>
-    <button class="btn hot2 inclass" data-act="dungeon" title="Dungeon run for the end of class">🏰 Dungeon</button>
-    <button class="btn primary inclass" data-act="endSession" title="Close today's class and save it">End class and save</button>
-    <button class="btn icon inclass" data-act="settings" title="Settings">⚙</button>
+    <button class="btn primary inclass" data-act="endSession" title="Close today's class and save it">End class</button>
+    <button class="btn icon inclass" data-act="settings" title="Settings, roster and backups">⚙</button>
     <button class="btn icon" data-act="fullscreen" title="Full screen">⛶</button>
   </header>
 
-  <main id="stage">
-    <svg id="skyline" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="bA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3f8f"/><stop offset="1" stop-color="#2b2560"/></linearGradient>
-        <linearGradient id="bB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f2a6b"/><stop offset="1" stop-color="#1b1842"/></linearGradient>
-      </defs>
-      <circle cx="1280" cy="110" r="64" fill="#fff1c9" opacity=".9"/><circle cx="1280" cy="110" r="100" fill="#fff1c9" opacity=".12"/>
-      <g fill="url(#bA)" opacity=".75">
-        <rect x="40" y="170" width="120" height="250"/><rect x="190" y="110" width="90" height="310"/><rect x="310" y="200" width="150" height="220"/>
-        <rect x="520" y="140" width="100" height="280"/><rect x="660" y="60" width="80" height="360"/><rect x="780" y="190" width="140" height="230"/>
-        <rect x="980" y="120" width="110" height="300"/><rect x="1130" y="210" width="160" height="210"/><rect x="1340" y="150" width="100" height="270"/><rect x="1470" y="220" width="130" height="200"/>
-      </g>
-      <g fill="url(#bB)">
-        <rect x="0" y="250" width="170" height="170"/><rect x="230" y="230" width="130" height="190"/><rect x="420" y="270" width="180" height="150"/>
-        <rect x="690" y="240" width="150" height="180"/><rect x="900" y="280" width="200" height="140"/><rect x="1180" y="250" width="140" height="170"/><rect x="1400" y="270" width="200" height="150"/>
-      </g>
-      <g fill="#ffd97a" opacity=".85">
-        <rect x="62" y="196" width="12" height="16"/><rect x="100" y="196" width="12" height="16"/><rect x="100" y="230" width="12" height="16"/><rect x="212" y="140" width="12" height="16"/><rect x="244" y="176" width="12" height="16"/>
-        <rect x="340" y="226" width="12" height="16"/><rect x="410" y="226" width="12" height="16"/><rect x="544" y="170" width="12" height="16"/><rect x="580" y="206" width="12" height="16"/><rect x="684" y="90" width="12" height="16"/>
-        <rect x="708" y="150" width="12" height="16"/><rect x="684" y="200" width="12" height="16"/><rect x="810" y="216" width="12" height="16"/><rect x="880" y="216" width="12" height="16"/><rect x="1004" y="150" width="12" height="16"/>
-        <rect x="1050" y="190" width="12" height="16"/><rect x="1160" y="236" width="12" height="16"/><rect x="1240" y="236" width="12" height="16"/><rect x="1364" y="180" width="12" height="16"/><rect x="1500" y="246" width="12" height="16"/>
-        <rect x="30" y="280" width="14" height="18"/><rect x="110" y="320" width="14" height="18"/><rect x="262" y="262" width="14" height="18"/><rect x="460" y="300" width="14" height="18"/><rect x="540" y="340" width="14" height="18"/>
-        <rect x="720" y="272" width="14" height="18"/><rect x="790" y="320" width="14" height="18"/><rect x="940" y="310" width="14" height="18"/><rect x="1040" y="350" width="14" height="18"/><rect x="1210" y="282" width="14" height="18"/><rect x="1440" y="300" width="14" height="18"/><rect x="1540" y="340" width="14" height="18"/>
-      </g>
-    </svg>
-    <div id="floor"></div>
+  <main id="stage" data-time="morning" data-season="Spring">
+    <div id="scene"></div><div id="tint"></div><div id="seasontint"></div>
+    <div id="daypill" class="inclass"></div>
+    <button id="undoBtn" class="btn inclass" data-act="undoLast" title="Take back the last change" disabled>↶ Undo</button>
     <div id="party"></div>
   </main>
 
