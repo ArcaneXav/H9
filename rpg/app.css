@@ -501,3 +501,9 @@ body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
 .shopwho { width: 74px; } .shopwho .mini { width: 50px; height: 50px; } .shopwho small { font-size: 13px; max-width: 70px; color: #20254c; }
 @media (max-height: 800px) { .shopwho { width: 70px; } .shopwho .mini { width: 46px; height: 46px; } }
 .brand .bname { font-size: 19px; } .crest.sm { width: 34px; }
+
+/* mage paths */
+.modal .note { background: #efeaff; border: 2px solid #5a4098; border-radius: 12px; padding: 8px 12px; color: #20254c; margin: 6px 0 10px; }
+.jgrid.three { grid-template-columns: repeat(3, 1fr); }
+.modal .jgrid:not(.three) { grid-template-columns: repeat(5, 1fr); gap: 8px; } .modal .jgrid:not(.three) .jcard { padding: 6px; } .modal .jgrid:not(.three) .jfig { height: min(21vh, 170px); }
+.modal .jgrid:not(.three) .jfig canvas.paint { height: 100%; width: auto; max-width: 100%; } .modal .jcard small { font-size: 13.5px; color: #45486e; line-height: 1.25; } .modal .jcard b { font-size: 18px; }

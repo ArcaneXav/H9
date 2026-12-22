@@ -23,7 +23,7 @@ const HT = [105, 95, 100, 105, 95, 100, 105, 95, 100, 105, 95, 105, 95, 105];
   await p.reload();
   assert.strictEqual(await p.locator('.welcome.opening').count(), 1, 'opening screen after reload'); assert.strictEqual((await p.textContent('.welcome.opening h1')).trim(), 'Habit Nine Kingdoms');
   assert.strictEqual(await p.locator('.welcome.opening .crest svg').count(), 1, 'crest'); assert.strictEqual(await p.locator('.modal').count(), 0, 'no forced intro');
-  await p.click('.welcome.opening [data-act=pickClass]'); assert.strictEqual(await p.locator('.tile[data-code=DEMO]').count(), 1, 'Classes shows the class list');
+  await p.click('.welcome.opening [data-act=showClasses]'); assert.strictEqual(await p.locator('.tile[data-code=DEMO]').count(), 1, 'Classes shows the class list');
   await p.click('.brand'); await p.click('.welcome.opening [data-act=switchClass]'); await drawn();
   assert.strictEqual(await p.evaluate(() => JSON.stringify(window.__game.cur().heroes.map(h => [h.id, h.name, h.cls, h.gender, h.hair, h.hairColor, h.skin, h.level, h.score]))), before, 'old save: students unchanged');
   assert.deepStrictEqual(await p.evaluate(() => window.__game.cur().heroes.map(h => h.height)), Array(8).fill(plant === '--plant-save' ? 105 : 100), 'old save: everyone is at 100');

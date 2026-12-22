@@ -14,9 +14,11 @@ Done in stage 1 (preview version 1797912433-9fc6, all 337 checksums equal to thi
 - Tests: t14.js is new (opening screen, old save, heights at 1/8/12/14 with guests, portraits; plants --plant-height, --plant-face, --plant-save). t10's "one figure height" check became feet line + feet-to-face length, because picture boxes now differ on purpose. Tests that reopen a class click the Continue button.
 - Paid proofs, NOT in the game, waiting for James: ten male hairstyles and eight expressions (project files h9-rpg-town-preview/proofs-hnk-1/, sheet-14). 328 credits. Ledger 7,900 of 40,000.
 
-Not started (later stages of his brief): White / Dark / Red Mage split with free one-time choice for old mages, ten hairstyles per body and eight expressions in the game, level looks, town life remarks and guard at the gate, maps and Wheel of Destiny, shop filters and locked curios, dragon gallery, 17 x 17 board with castle choice, dungeon staging, music and effects toggles, Special Training level rule (he wants to confirm battle XP first).
+STAGE 2 (same day, preview version 1797913174-2e29, checksums equal): White Mage (wmage: party takes 8% less per White Mage in the dungeon, +6% team health against the dragon, up to three), Dark Mage (dmage), Red Mage (rmage). All numbers are guesses. The old `mage` job stays valid (legacy flag, not offered); such a student shows a "Mage path · free" button (openMagePath) and is never changed without a click. Pictures: the three paths use the mage picture with the purple cloth recoloured in paint.js (robe()), a free placeholder until James approves paid outfits; Red Mage has no sword yet. Test t15.js (plant: a build that maps mage to dmage on load, or with robe() off, must fail). Fixed in this stage: my stage 1 "Classes" button reused the action name pickClass and broke the Job buttons; it is now showClasses. Shop has no job filter yet.
 
-Next three things: 1. James's verdict on stage 1 and on the two proofs. 2. Mage split with save migration. 3. Town life remarks and guard at the gate.
+Not started (later stages of his brief): painted outfits for the three mage paths, ten hairstyles per body and eight expressions in the game, level looks, town life remarks and guard at the gate, maps and Wheel of Destiny, shop filters and locked curios, dragon gallery, 17 x 17 board with castle choice, dungeon staging, music and effects toggles, Special Training level rule (he wants to confirm battle XP first).
+
+Next three things: 1. James's verdict on stages 1 and 2 and on the two proofs. 2. Town life remarks and guard at the gate. 3. Shop filters and locked curios.
 
 # Starfall Homeroom (H9 anime RPG) handoff
 

@@ -38,7 +38,11 @@
   const NOCLASS = { name: 'Student', phys: 1, mag: 1, hp: 1, desc: 'No class yet' };
   const CLASSES = {                                       // GUESS: class list and bonuses
     knight: { name: 'Knight', phys: 1.5, mag: 0.8, hp: 1.3, desc: 'Strong and tough. Best with Train.' },
-    mage: { name: 'Mage', phys: 0.7, mag: 1.7, hp: 0.85, desc: 'Huge magic damage. Best with Study.' },
+    // 'mage' is the earlier single mage job. It stays valid so old saves keep working, but it is no longer offered: its owner picks one of the three paths for free.
+    mage: { name: 'Mage', phys: 0.7, mag: 1.7, hp: 0.85, desc: 'Earlier mage. Choose a path for free; nothing is lost.', legacy: true },
+    wmage: { name: 'White Mage', phys: 0.7, mag: 1.3, hp: 1.0, desc: 'Barriers and support: the whole party takes less damage.' },      // GUESS: numbers
+    dmage: { name: 'Dark Mage', phys: 0.6, mag: 1.85, hp: 0.8, desc: 'Offensive magic: the biggest spells, little health.' },
+    rmage: { name: 'Red Mage', phys: 1.2, mag: 1.25, hp: 1.0, desc: 'Sword and spell in balance.' },
     priest: { name: 'Priest', phys: 0.8, mag: 1.2, hp: 1.0, desc: 'Heals the weakest ally every round.' },
     crusader: { name: 'Crusader', phys: 1.25, mag: 1.05, hp: 1.2, desc: 'Balanced holy warrior.' },
     ranger: { name: 'Ranger', phys: 1.4, mag: 0.9, hp: 1.0, desc: 'Sharp shooter with steady damage.' },
@@ -494,7 +498,7 @@
       if (!pickClass) {
         el.innerHTML = `<div class="welcome opening"><div class="crest">${crestSVG()}</div><h1>Habit Nine Kingdoms</h1><p class="sub">The Ninth Kingdom awaits the Emperor’s warriors.</p>
           <div class="row center"><button class="btn big primary" data-act="switchClass" data-code="${esc(last)}">Continue · ${esc(last)}</button>
-          <button class="btn big" data-act="pickClass">Classes</button></div></div>`;
+          <button class="btn big" data-act="showClasses">Classes</button></div></div>`;
         return;
       }
       el.innerHTML = `<div class="welcome wide"><h1>Habit Nine Kingdoms</h1><p>Choose your class</p>
@@ -567,6 +571,7 @@
       <button class="btn sbtn special" data-act="trainOpen" data-k="special" data-id="${h.id}" ${ts >= 5 ? '' : 'disabled'} title="5 points: +6 to one ability and +2 to two others">✦ Special · 5</button>
       <button class="btn sbtn" data-act="exchange" data-id="${h.id}" ${ts >= 1 ? '' : 'disabled'} title="1 point: about 50 gold">🪙 Exchange</button>
       <button class="btn sbtn" data-act="equip" data-id="${h.id}" title="Abilities and equipment">🛡 Equipment</button>
+      ${h.cls === 'mage' ? `<button class="btn sbtn special" data-act="magePath" data-id="${h.id}" title="Free one-time choice: White, Dark or Red Mage">✦ Mage path · free</button>` : ''}
       <button class="btn sbtn more" data-act="heroMore" data-id="${h.id}" title="Job, look, heal">⋯</button>`;
   }
 
@@ -691,10 +696,23 @@
   /* ----- class (job) picker ----- */
   function openClassPicker(id) {
     const h = heroById(id); if (!h) return;
-    const cards = Object.keys(CLASSES).map(k => `<button class="jcard ${h.cls === k ? 'on' : ''}" data-act="setClass" data-id="${h.id}" data-k="${k}">
+    const legacy = h.cls === 'mage';
+    const cards = Object.keys(CLASSES).filter(k => !CLASSES[k].legacy).map(k => `<button class="jcard ${h.cls === k ? 'on' : ''}" data-act="setClass" data-id="${h.id}" data-k="${k}">
       <div class="jfig">${figureHTML(h, { cls: k })}</div><b>${CLASSES[k].name}</b><small>${CLASSES[k].desc}</small></button>`).join('');
-    modal(`<h2>Choose a job for ${esc(h.name)}</h2><div class="jgrid">${cards}</div>
+    modal(`<h2>Choose a job for ${esc(h.name)}</h2>${legacy ? '<p class="note">' + esc(h.name) + ' is a Mage from before the three mage paths. White, Dark or Red Mage is a free choice: level, stats, gold and gear all stay.</p>' : ''}<div class="jgrid">${cards}</div>
       <div class="row end"><button class="btn" data-act="close">Cancel</button></div>`, 'wide');
+  }
+
+  /* ----- the free one-time choice for a Mage from an older save. Nothing is changed until the teacher clicks a path. ----- */
+  const MAGE_PATHS = ['wmage', 'dmage', 'rmage'];
+  function openMagePath(id) {
+    const h = heroById(id); if (!h || h.cls !== 'mage') return;
+    const cards = MAGE_PATHS.map(k => `<button class="jcard" data-act="setMagePath" data-id="${h.id}" data-k="${k}">
+      <div class="jfig">${figureHTML(h, { cls: k })}</div><b>${CLASSES[k].name}</b><small>${CLASSES[k].desc}</small></button>`).join('');
+    modal(`<h2>Choose a mage path for ${esc(h.name)}</h2>
+      <p class="note">The Mage job is now three paths. This choice is free and resets nothing: level ${h.level}, stats, gold and gear all stay. ${esc(h.name)} stays a Mage until you choose.</p>
+      <div class="jgrid three">${cards}</div>
+      <div class="row end"><button class="btn" data-act="close">Decide later</button></div>`, 'wide');
   }
 
   /* ----- standings ----- */
@@ -968,6 +986,8 @@
       case 'equip': openEquip(id); break;
       case 'findItem': if (h && findItem(h)) closeModal(); break;
       case 'heroMore': openHeroMore(id); break;
+      case 'magePath': openMagePath(id); break;
+      case 'setMagePath': if (h && h.cls === 'mage' && MAGE_PATHS.includes(t.dataset.k)) { pushUndo(h); h.cls = t.dataset.k; h.magePath = true; save(); render(); closeModal(); floater(h.id, CLASSES[h.cls].name + '!', 'gold'); } break;
       case 'healHero': if (h && heal(h)) { save(); render(); closeModal(); floater(h.id, 'Healed', 'blue'); } break;
       case 'innRest': if (c) { let n = 0; c.heroes.forEach(x => { if (heal(x)) n++; }); save(); render(); closeModal(); toast(n ? n + ' healed at the inn.' : 'Everyone is already in good shape.'); } break;
       case 'place': openPlace(t.dataset.k); break;
@@ -982,7 +1002,7 @@
       case 'createClass': createClass(); break;
       case 'switchClass': store.current = t.dataset.code; atHome = false; selId = null; dockMode = null; saveLocal(); render(); closeModal(); break;
       case 'home': atHome = true; pickClass = false; selId = null; closeModal(); render(); break;
-      case 'pickClass': pickClass = true; render(); break;
+      case 'showClasses': pickClass = true; render(); break;
       case 'classBtn': if (cur()) { atHome = true; pickClass = true; selId = null; render(); } else if (Object.keys(store.classes).length && !pickClass) { pickClass = true; render(); } else openClasses(); break;
       case 'startOver': openStartOver(); break;
       case 'resetGo': if (c && RESETS[t.dataset.v]) { const mode = t.dataset.v; askConfirm('Start over: ' + RESETS[mode][0] + '?', '<p class="warn">Class ' + esc(c.code) + ': ' + RESETS[mode][1] + ' This cannot be undone.</p>', 'Yes, start over', () => { doReset(c, mode); save(); selId = null; render(); closeModal(); toast('Class ' + c.code + ' started over: ' + RESETS[mode][0].toLowerCase() + '.'); }, true); } break;

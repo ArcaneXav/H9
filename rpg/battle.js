@@ -133,7 +133,7 @@
     const teams = [];
     for (let i = 0; i < c.teams; i++) {
       const members = c.heroes.filter(h => G.teamOf(c, h) === i); if (!members.length) continue;
-      const max = members.reduce((a, h) => a + G.maxHp(h), 0);
+      const max = Math.round(members.reduce((a, h) => a + G.maxHp(h), 0) * (1 + 0.06 * Math.min(3, members.filter(h => h.cls === 'wmage').length)));   // GUESS: White Mage barrier = 6% more team health each, up to three
       teams.push({ i, name: c.teams > 1 ? TEAMS[i].name + ' team' : 'The class', color: c.teams > 1 ? TEAMS[i].color : '#ffc53d', members, max, hp: max,
         power: members.reduce((a, h) => a + G.power(h, cfg.physResist), 0), dmg: 0, streak: 0, mark: null,
         shield: 1, shielded: false, time: 1, heal: members.some(h => h.cls === 'priest') ? 1 : 0 });
@@ -417,7 +417,8 @@
     note += (cmd === 'magic' ? 'Magic blast for ' : cmd === 'guard' ? 'Guarding. A careful hit for ' : 'The party hits for ') + total + (crit ? ' (critical!)' : '') + '.';
     const hits = [];
     if (m.hp > 0) {
-      const liv = alive(), k = Math.min(liv.length, Math.max(1, Math.round(R.heroes.length / 4))), per = m.atk / k * (cmd === 'guard' ? 0.35 : 1);
+      const barrier = 1 - 0.08 * Math.min(3, alive().filter(s => s.h.cls === 'wmage').length);          // GUESS: each White Mage standing takes 8% off every hit, up to three
+      const liv = alive(), k = Math.min(liv.length, Math.max(1, Math.round(R.heroes.length / 4))), per = m.atk / k * (cmd === 'guard' ? 0.35 : 1) * barrier;
       for (let i = 0; i < k; i++) { const t = liv.splice(Math.floor(Math.random() * liv.length), 1)[0]; t.hp = Math.max(0, t.hp - Math.max(1, Math.round(per * rnd(0.8, 1.2)))); hits.push(t.id); }
       for (const s of alive()) {
         if (s.h.cls !== 'priest') continue;
