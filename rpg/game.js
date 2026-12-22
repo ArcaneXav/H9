@@ -771,7 +771,7 @@
   /* ----- places: the older activities live behind three doors ----- */
   const PLACES = {
     town: ['The Ninth Kingdom', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold']]],
-    map: ['World Map', [['raid', '🐉 Dragon’s Lair', 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 'A five-room run for the end of class']]],
+    map: ['World Map', [['raid', '🐉 Dragon’s Lair', 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 'A five-room run for the end of class'], ['wheel', '🎡 Wheel of Destiny', 'Picks names for teams or turns. Never changes points']]],
     arena: ['Arena', [['board', '🏯 Castle Board', 'Teams place castles: five in a row wins'], ['quiz', '📋 Question Board', 'Ask from an imported Jeopardy game']]]
   };
   function openPlace(k) {

@@ -18,9 +18,11 @@ STAGE 2 (same day, preview version 1797913174-2e29, checksums equal): White Mage
 
 STAGE 3 (same day, preview version 1797913663-7a7d, checksums equal): shop shows "Show gear for" job buttons first (starts on the student's job), then Clothes / Weapons / Armor / Accessories / Potions & Items / Misc. shopStock now carries every base as Simple and Polished (32 basic + 2 seasonal; the first eight keep their old order). SUITS in game.js only filters the list, there is no equip restriction and the screen says so. Misc lists the ten locked curios (CURIOS), no button, no effect. Clothes and Potions & Items say "not on sale yet". Tests: t16.js new (plant: --plant adds a Buy button to curios), t11.js follows the new layout (34 items over three groups).
 
-Not started (later stages of his brief): painted outfits for the three mage paths, ten hairstyles per body and eight expressions in the game, level looks, town life remarks and guard at the gate, maps and Wheel of Destiny, things to sell under Clothes and Potions & Items, older adult merchant picture, dragon gallery, 17 x 17 board with castle choice, dungeon staging, music and effects toggles, Special Training level rule (he wants to confirm battle XP first).
+STAGE 4 (same day, preview version 1797914252-d15b, 338 files, checksums equal): wheel.js = Wheel of Destiny, opened from the World Map only (WheelExt, chained from battle.js like board and quiz). Nothing is saved and the class is never touched. Wedges are roster ids; `gone` counts removed copies so Shuffle never brings them back; only "Put removed names back" does. Over 200 names shows a warning and blocks the spin (cannot happen with 14 students x 10, kept for safety). Roster rows carry the wedge colour and the winning row is marked, so two students with one name stay apart. No tick sound yet (sound is a later stage). Test t17.js (plant: --plant).
 
-Next three things: 1. James's verdict on stages 1 and 2 and on the two proofs. 2. Wheel of Destiny. 3. Town life remarks (guard at the gate needs art).
+Not started (later stages of his brief): painted outfits for the three mage paths, ten hairstyles per body and eight expressions in the game, level looks, town life remarks and guard at the gate, painted town and world maps, things to sell under Clothes and Potions & Items, older adult merchant picture, dragon gallery, 17 x 17 board with castle choice, dungeon staging, music and effects toggles, Special Training level rule (he wants to confirm battle XP first).
+
+Next three things: 1. James's verdict on stages 1 and 2 and on the two proofs. 2. Town life remarks (guard at the gate needs art). 3. Sound toggles with wheel ticks.
 
 # Starfall Homeroom (H9 anime RPG) handoff
 

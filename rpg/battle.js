@@ -524,6 +524,7 @@
       default: if (a === 'board' || a === 'quiz') { stopLoops(); B = null; }
         if (window.BoardExt) window.BoardExt.act(a, t);
         if (window.QuizExt) window.QuizExt.act(a, t);
+        if (window.WheelExt) window.WheelExt.act(a, t);
     }
   }
   window.GameExt = { act, onClose: () => { if (!$('#modalRoot .modal')) { stopLoops(); } } };
