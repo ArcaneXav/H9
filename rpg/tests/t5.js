@@ -44,7 +44,7 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   st = await p.evaluate(() => { const b = window.__board.board(); return [b.cells[84], b.cells[85], b.pieces[0], b.pieces[1]]; });
   assert.deepStrictEqual(st, [0, 1, 1, 0], 'board saved across reload');
   // four in a row is not a win; five is (diagonal for green)
-  const xpBefore = await p.evaluate(() => { const c = window.__game.cur(); return c.heroes.filter(h => h.team === 2).map(h => h.xp + h.level * 1000); });
+  const xpBefore = await p.evaluate(() => { const c = window.__game.cur(); return c.heroes.filter(h => h.team === 2).map(h => [h.gold, h.level]); });
   for (let k = 0; k < 5; k++) await p.click('.bteam[data-t="2"] [data-act=bdGive][data-n="1"]');
   for (const i of [0, 14, 28, 42]) await p.click('button.bc[data-i="' + i + '"]');
   assert.strictEqual(await p.evaluate(() => window.__board.board().winner), -1, 'four in a row does not win');
@@ -53,8 +53,9 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   assert.deepStrictEqual(st, { w: 2, line: [0, 14, 28, 42, 56], wins: 1 }, 'five on the diagonal wins for green');
   assert.strictEqual(await p.locator('.bc.win').count(), 5, 'winning line highlighted');
   assert.ok((await p.textContent('.bwin')).includes('Green team wins'), 'winner banner');
-  const xpAfter = await p.evaluate(() => { const c = window.__game.cur(); return c.heroes.filter(h => h.team === 2).map(h => h.xp + h.level * 1000); });
-  assert.ok(xpAfter.every((v, i) => v !== xpBefore[i]), 'winning team gained XP');
+  const xpAfter = await p.evaluate(() => { const c = window.__game.cur(); return c.heroes.filter(h => h.team === 2).map(h => [h.gold, h.level]); });
+  // 2026-12-22 teacher's rule: levels only from Special Training, so a board win pays gold (5 old XP = 50 gold) and never a level
+  assert.ok(xpAfter.every((v, i) => v[0] === xpBefore[i][0] + 50 && v[1] === xpBefore[i][1]), 'winning team gained 50 gold each and no level: ' + JSON.stringify([xpBefore, xpAfter]));
   assert.strictEqual(await p.locator('button.bc:not([disabled])').count(), 0, 'board locked after the win');
   await p.waitForTimeout(300); await shot('3_win');
   // win check: all directions, edges, no wrap-around

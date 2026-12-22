@@ -328,7 +328,7 @@
       if (c) { c.trophies[B.key] = (c.trophies[B.key] || 0) + 1; G.save(); G.render(); }
       html = `<div class="vic big">🏆 VICTORY!</div><p>The ${B.name} is defeated in ${B.round} round${B.round === 1 ? '' : 's'}.</p>
         ${B.teams.length > 1 ? `<div class="rank">${rank.map((t, i) => `<div style="color:${t.color}">${i === 0 ? '👑 ' : ''}${t.name}: <b>${Math.round(t.dmg)}</b> damage</div>`).join('')}</div>` : ''}
-        <p>Every hero gains <b>${WIN_XP[grp]} XP</b>. ${items} hero${items === 1 ? '' : 'es'} found better gear${versus ? ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ' for the ' + top.name + ', ' + RARITY[grp].name + ' for the rest)' : ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ')'}.</p>${G.sparkles(G.lowFx() ? 8 : 20)}`;
+        <p>Every hero gains <b>${WIN_XP[grp] * 10} gold</b>. ${items} hero${items === 1 ? '' : 'es'} found better gear${versus ? ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ' for the ' + top.name + ', ' + RARITY[grp].name + ' for the rest)' : ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ')'}.</p>${G.sparkles(G.lowFx() ? 8 : 20)}`;
     } else {
       html = `<div class="def big">Defeat…</div><p>Every team was knocked out. The ${B.name} flies off with ${Math.round(B.hp)} health left.</p><p class="dim">Nothing is lost. Earn more points, then battle again.</p>`;
     }
@@ -350,7 +350,7 @@
         <p>An end-of-class run of about two minutes. The whole class fights through five rooms, and the last one holds the boss.</p>
         <p>Each turn the class shouts a command and you click it: <b>Attack</b>, <b>Magic</b> (big damage, 3 charges), <b>Guard</b> (take less damage) or <b>Potion</b> (heal everyone, 2 potions).
           If nobody chooses within 6 seconds, the party attacks. When a monster drops gear, the class picks who equips it.</p>
-        <p class="dim">Clearing the floor opens floor ${c.dungeon + 1}, which is harder. Heroes keep the XP and gear they find.</p></div>
+        <p class="dim">Clearing the floor opens floor ${c.dungeon + 1}, which is harder. Heroes keep the gold and gear they find.</p></div>
         <div class="wheel">${A.monsterSVG('golem')}</div></div>
       <div class="row end"><button class="btn" data-act="close">Not now</button><button class="btn primary big" data-act="dunStart">Enter the dungeon</button></div>`, 'wide');
   }
@@ -469,7 +469,7 @@
     if (c) { c.heroes.forEach(h => G.addXp(h, xp)); if (win) c.dungeon++; G.save(); G.render(); }
     R.overHtml = (win ? `<div class="vic big">🏆 Floor cleared!</div><p>The Stone Warden falls after ${R.turn} turns. Floor ${c.dungeon} is now open.</p>${G.sparkles(G.lowFx() ? 8 : 18)}`
       : `<div class="def big">The party retreats…</div><p>Everyone was knocked out in room ${R.room + 1}. Train, study and quest, then come back.</p>`)
-      + `<p>Every hero gains <b>${xp} XP</b>.${R.found.length ? ' Gear found: ' + R.found.join(', ') + '.' : ''}</p>`;
+      + `<p>Every hero gains <b>${xp * 10} gold</b>.${R.found.length ? ' Gear found: ' + R.found.join(', ') + '.' : ''}</p>`;
     R.phase = 'over'; drawDungeon();
   }
 

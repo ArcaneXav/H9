@@ -33,24 +33,36 @@
   let used = {}, lastWho = '', lastCode = '', turn = 0;
   /* Next remark: nothing repeats until every line has been heard, the same person never speaks twice in a row,
      and when the class has news, every second remark is about the class. */
-  function next(c) {
+  function next(c, who) {
     if (lastCode !== c.code) { used = {}; lastWho = ''; lastCode = c.code; turn = 0; }
     const ev = eventLines(c).filter(l => !used[l.id]), base = LINES.filter(l => !used[l.id]);
-    if (!ev.length && !base.length) { used = {}; return next(c); }
+    if (!ev.length && !base.length) { used = {}; return next(c, who); }
     turn++;
+    if (who) { const mine = base.concat(ev).filter(l => l.who === who); if (mine.length) { const l = mine[Math.floor(Math.random() * mine.length)]; used[l.id] = true; lastWho = l.who; return l; } }
     let pool = (turn % 2 === 0 && ev.length) || !base.length ? ev : base;
     const other = pool.filter(l => l.who !== lastWho); if (other.length) pool = other;
     const l = pool[Math.floor(Math.random() * pool.length)]; used[l.id] = true; lastWho = l.who; return l;
   }
-  function close() { const el = $('#remark'); if (el) el.remove(); }
-  function show() {
-    const c = G.cur(); if (!c) return; close(); const l = next(c);
+  const FACE = { 'Guard': 'guard', 'Bard': 'bard', 'Scholar': 'scholar', 'Gatekeeper': 'gatekeeper', 'Baker': 'baker', 'Innkeeper': 'innkeeper', 'Flower seller': 'flower' };
+  let typing = 0;
+  function close() { clearInterval(typing); const el = $('#remark'); if (el) el.remove(); }
+  /* An RPG message window: the speaker's picture and name plate, the line typed out letter by letter, a "next" mark.
+     The whole line is in the page from the start (the untyped part is only invisible), so the window never changes size. */
+  function show(who) {
+    const c = G.cur(); if (!c) return; close(); const l = next(c, who);
     const el = document.createElement('div'); el.id = 'remark'; el.dataset.line = l.id; el.dataset.who = l.who;
-    el.innerHTML = `<div class="rbubble" role="status"><b class="rwho">${esc(l.who)}</b><p class="rtext">“${esc(l.text)}”</p>
-      <div class="row end"><button class="btn" data-act="walk">Hear another</button><button class="btn primary" data-act="remarkClose">Close</button></div></div>`;
+    const text = '“' + l.text + '”', low = document.body.classList.contains('lowfx');
+    el.innerHTML = `<div class="rpgbox" role="status"><div class="rface"><img src="art/npc-${FACE[l.who] || 'guard'}.webp" alt=""></div><b class="rwho">${esc(l.who)}</b>
+      <p class="rtext"><span class="rshown">${low ? esc(text) : ''}</span><span class="rhid">${low ? '' : esc(text)}</span></p>
+      <div class="rbtns"><button class="btn rnext" data-act="walk" title="Hear another remark">Next <i>▼</i></button><button class="btn rclose" data-act="remarkClose" title="Put the remark away">Close ✕</button></div></div>`;
     ($('#stage') || document.body).appendChild(el);
+    if (!low) { let i = 0; const a = el.querySelector('.rshown'), b = el.querySelector('.rhid');
+      typing = setInterval(() => { i = Math.min(text.length, i + 2); a.textContent = text.slice(0, i); b.textContent = text.slice(i); if (i >= text.length) clearInterval(typing); }, 28); }
   }
-  function act(a) { if (a === 'walk') { if ($('#modalRoot .modal')) G.closeModal(); show(); } else if (a === 'remarkClose') close(); }
+  /* the guard stands by the gate tower; clicking him is the same as Walk Around Town, and he speaks first */
+  function guard() { const st = $('#stage'); if (!st || $('#gateGuard')) return; const b = document.createElement('button'); b.id = 'gateGuard'; b.dataset.act = 'guard'; b.title = 'Talk to the guard'; b.innerHTML = '<img src="art/npc-guard.webp" alt="The guard at the gate">'; st.appendChild(b); }
+  guard();
+  function act(a) { if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
   /* leaving the town view (a menu, another class, ending the lesson) puts the remark away */
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-act]'); if (t && ['place', 'endSession', 'home', 'classBtn', 'switchClass', 'settings', 'teams', 'standings'].includes(t.dataset.act)) close(); }, true);
   window.TownExt = { act };

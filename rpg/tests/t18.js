@@ -15,7 +15,7 @@ const WHO = ['Guard', 'Bard', 'Scholar', 'Gatekeeper', 'Baker'];
   const s0 = await state();
   assert.deepStrictEqual(await p.evaluate(() => window.__town.LINES.filter(l => l.james).map(l => [l.who, l.text])), JAMES.map((t, i) => [WHO[i], t]), "the teacher's five lines, word for word, with their speakers");
   await p.click('#top [data-k=town]'); assert.ok((await p.textContent('.modal')).includes('Walk Around Town')); await p.click('.modal [data-act=walk]');
-  await p.waitForSelector('#remark .rbubble'); assert.strictEqual(await p.locator('.modal').count(), 0, 'the menu closes, the town stays in view');
+  await p.waitForSelector('#remark .rpgbox'); assert.strictEqual(await p.locator('.modal').count(), 0, 'the menu closes, the town stays in view');
   assert.ok((await p.textContent('#remark .rtext')).length > 20 && (await p.textContent('#remark .rwho')).length > 2, 'a speaker and a line');
   if (SHOTS) await p.screenshot({ path: SHOTS + 'remark.png' });
   // hear every line once: no repeats before all are heard, never the same speaker twice in a row, class news is mixed in

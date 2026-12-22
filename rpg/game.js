@@ -187,17 +187,16 @@
     d *= 1 + (h.items.charm ? CHM[h.items.charm.r] : 0) / 100;
     return d * effect(h);
   }
-  function addXp(h, n) {
-    let ups = 0; h.xp += n;
-    while (h.xp >= needXp(h.level)) { h.xp -= needXp(h.level); h.level++; for (const s of STATS) h[s[0]]++; ups++; }
-    return ups;
-  }
+  /* 2026-12-22, the teacher's rule: levels come ONLY from Special Training. Fights and spare items used to give XP;
+     they now pay gold instead, and never a level. Old saves keep their level; the old h.xp number is kept but no longer used. */
+  const FIGHT_GOLD = 10;                                            // GUESS: gold for each old XP point
+  function addXp(h, n) { h.gold += Math.round(n * FIGHT_GOLD); return 0; }
   function rollRarity() {
     let x = Math.random() * 100;
     for (let i = 0; i < QUEST_ODDS.length; i++) { if (x < QUEST_ODDS[i]) return i; x -= QUEST_ODDS[i]; }
     return 0;
   }
-  /* Gives an item of rarity r. Better gear is equipped; otherwise it turns into 2 XP. */
+  /* Gives an item of rarity r. Better gear is equipped; otherwise it is sold for 20 gold. */
   function giveItem(h, r, slot) {
     if (!slot) {
       const order = Object.keys(SLOTS).sort((a, b) => (h.items[a] ? h.items[a].r : -1) - (h.items[b] ? h.items[b].r : -1));
@@ -242,7 +241,7 @@
     if (!c.lessonStart) c.lessonStart = Date.now();
     h.score = clamp(h.score + n, -99, 99);
     let ups = 0, note = null;
-    if (h.score > h.peak) { const g = h.score - h.peak; h.peak = h.score; h.lifetime += g; ups = addXp(h, g); }   // a new high: new points to spend, and XP
+    if (h.score > h.peak) { const g = h.score - h.peak; h.peak = h.score; h.lifetime += g; }   // a new high: new points to spend (no XP: levels come from Special Training)
     if (h.score <= -5 && !h.hurt) { h.hurt = true; note = ['Injured', 'red']; }                                    // once per fall, not again while hovering near −5
     else if (h.score >= 0 && h.hurt) { h.hurt = false; note = ['Recovered · −1 ' + weaken(h), 'blue']; }          // a small lasting loss after an injury
     save(); render();
@@ -263,10 +262,10 @@
     pushUndo(h); h.spent += cost;
     const label = STATS.find(s => s[0] === stat)[1];
     if (!special) { h[stat] += 2; save(); render(); floater(h.id, '+2 ' + label, 'gold'); return true; }
-    h[stat] += 6;                                                                // GUESS: special training numbers
+    h[stat] += 6; h.level++;                                                     // one level for every finished Special Training (teacher's rule); +6 is a GUESS
     const bonus = STATS.filter(s => s[0] !== stat).sort(() => Math.random() - 0.5).slice(0, 2);
     bonus.forEach(s => { h[s[0]] += 2; });
-    save(); render(); floater(h.id, '+6 ' + label, 'gold'); floater(h.id, bonus.map(s => '+2 ' + s[1]).join('  '), 'blue', 450);
+    save(); render(); floater(h.id, 'LEVEL ' + h.level + '!', 'blue'); floater(h.id, '+6 ' + label, 'gold', 350); floater(h.id, bonus.map(s => '+2 ' + s[1]).join('  '), 'blue', 700);
     return true;
   }
   function exchange(h) {
@@ -362,7 +361,7 @@
         <div class="cgrid"><div class="cmini">${A.heroSVG(h)}</div>
           <div><div class="crar">${R.name}</div><div class="iname">${SLOTS[it.slot].icon} ${esc(it.name)}</div>
           <div class="ieff">${SLOTS[it.slot].eff(it.r)}</div>
-          <div class="inote">${res.equipped ? 'Equipped by ' + esc(h.name) + '!' : 'Not better than current gear: traded for +2 XP'}</div></div></div>
+          <div class="inote">${res.equipped ? 'Equipped by ' + esc(h.name) + '!' : 'Not better than current gear: sold for +20 gold'}</div></div></div>
         <div class="hint">click to continue</div>
       </div>`, 'ov-item r' + it.r, autoMs);
   }
@@ -568,7 +567,7 @@
       <span class="s-chip spend" title="Points earned today that are not spent yet. Spending never lowers the score."><b>${ts}</b> to spend</span>
       <span class="s-chip coin" title="Gold"><b>${h.gold}</b> gold</span><span class="s-sep"></span>
       <button class="btn sbtn" data-act="trainOpen" data-k="train" data-id="${h.id}" ${ts >= 1 ? '' : 'disabled'} title="1 point: +2 to one ability">⚔ Train</button>
-      <button class="btn sbtn special" data-act="trainOpen" data-k="special" data-id="${h.id}" ${ts >= 5 ? '' : 'disabled'} title="5 points: +6 to one ability and +2 to two others">✦ Special · 5</button>
+      <button class="btn sbtn special" data-act="trainOpen" data-k="special" data-id="${h.id}" ${ts >= 5 ? '' : 'disabled'} title="5 points: one level up, +6 to one ability and +2 to two others">✦ Special · 5 · Level up</button>
       <button class="btn sbtn" data-act="exchange" data-id="${h.id}" ${ts >= 1 ? '' : 'disabled'} title="1 point: about 50 gold">🪙 Exchange</button>
       <button class="btn sbtn" data-act="equip" data-id="${h.id}" title="Abilities and equipment">🛡 Equipment</button>
       ${h.cls === 'mage' ? `<button class="btn sbtn special" data-act="magePath" data-id="${h.id}" title="Free one-time choice: White, Dark or Red Mage">✦ Mage path · free</button>` : ''}
@@ -850,7 +849,7 @@
     const mine = Object.keys(SLOTS).map(sl => { const it = h.items[sl];
       return it ? `<div class="lrow shoprow"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
         : `<div class="lrow shoprow"><span class="dim grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('');
-    modal(`<h2>Shop <span class="dim">${lessonInfo(c).season} prices</span></h2>
+    modal(`<div class="shophead"><img class="merchant" src="art/npc-merchant.webp" alt="The merchant"><div><h2>Shop <span class="dim">${lessonInfo(c).season} prices</span></h2><p class="msay">“Welcome, ${esc(h.name)}. Take your time. Good gear is never in a hurry.”</p></div></div>
       <div class="shopwhos">${who}</div>
       <div class="row"><b style="font-size:22px">${esc(h.name)}</b><span class="s-chip coin"><b>${h.gold}</b> gold</span>
         <button class="btn" data-act="shopGold" data-id="${h.id}" data-v="50" title="Teacher: give 50 gold">+50 gold</button><button class="btn" data-act="shopGold" data-id="${h.id}" data-v="-50" title="Teacher: take 50 gold" ${h.gold > 0 ? '' : 'disabled'}>−50 gold</button><span class="grow"></span><span class="dim">Teacher gives or takes gold here</span></div>
@@ -870,7 +869,7 @@
     }).join('');
     const need = needXp(h.level);
     modal(`<h2>${esc(h.name)} <span class="dim">Lv. ${h.level} ${esc(clsOf(h).name)}</span></h2>
-      <div class="xp" title="${h.xp} of ${need} XP to the next level"><i style="width:${h.xp / need * 100}%"></i></div>
+      <p class="lvnote">Next level: finish one Special Training (5 points).</p>
       <div class="row tight wrap">${STATS.map(s => statChip(s[1], h[s[0]], s[2])).join('')}${statChip('Health', maxHp(h), 'Health in fights')}${statChip('Power', Math.round(power(h)), 'Damage each round')}</div>
       <h3>Equipment</h3><div class="eslots">${slots}</div>
       <div class="row end"><button class="btn" data-act="findItem" data-id="${h.id}" ${toSpend(h) >= 1 ? '' : 'disabled'} title="Spend 1 point to look for an item. Better items are equipped by themselves.">Look for an item · 1 point</button>
