@@ -565,3 +565,4 @@ body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
 .msay { margin: 4px 0 0; display: inline-block; background: #fff; border: 2px solid #20254c; border-radius: 12px 12px 12px 2px; padding: 3px 12px; font-size: 17px; color: #20254c; }
 .lvnote { margin: 0 0 8px; font-size: 16px; color: #45486e; }
 .rpgbox .rnext:hover { background: linear-gradient(#fff1c2, #ffe08a); }
+.fl > #edHair { flex: 1; min-width: 0; }

@@ -88,6 +88,8 @@
       const name = pick(job, body, style), s = SPR[name]; if (!s) return '';
       return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" style="--ar:${(s.w / s.h).toFixed(3)};--bc:${s.bc == null ? 0.5 : s.bc};--hk:${s.hk || 1};--ft:${s.ft || 1};--fx:${s.fx == null ? 0.5 : s.fx};--fy:${s.fy == null ? 0.28 : s.fy};--fs:${s.f1 ? Math.max(0.1, s.f1 - s.f0).toFixed(3) : 0.2}" data-pk="${name}|${hairHex}|${skinHex}${ROBE[job] ? '|' + ROBE[job] : ''}"></canvas>`;
     },
+    /* true when this job and body has its own picture of this hairstyle */
+    hasStyle(job0, body, style) { const job = ROBE[job0] ? 'mage' : job0; return !!SPR[(job || 'novice') + '_' + (body === 'f' ? 'f' : 'm') + '_' + style]; },
     /* hairstyles that have a painted picture for this body, in the order of the list given */
     styles(body, order) { const b = 'novice_' + (body === 'f' ? 'f' : 'm') + '_', have = Object.keys(SPR).filter(k => k.indexOf(b) === 0).map(k => k.slice(b.length)); return (order || []).filter(k => have.indexOf(k) >= 0).concat(have.filter(k => (order || []).indexOf(k) < 0)); },
     scan

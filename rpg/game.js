@@ -384,8 +384,14 @@
   const HEIGHTS = [['95', 'Shorter'], ['100', 'Standard'], ['105', 'Taller']];
   function heightOf(h) { const v = Number(h && h.height); return v === 95 || v === 105 ? v / 100 : 1; }
   /* the hairstyles of one body: only those with a painted picture for that body while painted art is on */
-  const HAIR_NAMES = { short: 'Short', spiky: 'Spiky', bob: 'Bob', long: 'Long', twintails: 'Twin tails', ponytail: 'Ponytail' };
-  function hairList(body) {
+  const HAIR_NAMES = { short: 'Short', spiky: 'Spiky', bob: 'Bob', long: 'Long', twintails: 'Twin tails', ponytail: 'Ponytail',
+    buzz: 'Buzz cut', messy: 'Messy', sweep: 'Side sweep', spikeup: 'Spiked up', curly: 'Curly', slick: 'Slicked back', wild: 'Wild spikes', shaggy: 'Shaggy', tail: 'Tied back', bowl: 'Bowl cut' };
+  const BOY_STYLES = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'shaggy', 'tail', 'bowl'];     // the ten boys' hairstyles (2026-12-22)
+  /* Boys whose outfit already has the ten boys' pictures get exactly those ten. A style a student already wears is never taken away:
+     an older style stays in the list, marked, until the teacher picks another. Outfits not yet painted keep the old list. */
+  function hairList(body, job, current) {
+    if (body !== 'f' && store && store.paint && window.Paint && Paint.hasStyle && BOY_STYLES.every(k => Paint.hasStyle(job, 'm', k))) {
+      const l = BOY_STYLES.map(k => [k, HAIR_NAMES[k]]); if (current && !BOY_STYLES.includes(current) && HAIR_NAMES[current]) l.push([current, HAIR_NAMES[current] + ' (old)']); return l; }
     const order = A.HAIR_STYLES.map(x => x[0]);
     if (store && store.paint && window.Paint && Paint.styles) { const ks = Paint.styles(body, order); if (ks.length) return ks.map(k => [k, HAIR_NAMES[k] || k.charAt(0).toUpperCase() + k.slice(1)]); }
     return A.HAIR_STYLES;
@@ -654,7 +660,7 @@
   let ed = null;
   function openEditor(id, guest) {
     const c = cur(); if (!c) return;
-    if (id) { const h = heroById(id); if (!h) return; ed = { id, name: h.name, gender: h.gender, hair: h.hair, hairColor: h.hairColor, eye: h.eye, skin: h.skin, height: String(Math.round(heightOf(h) * 100)), cls: h.cls, guest: !!h.guest }; }
+    if (id) { const h = heroById(id); if (!h) return; ed = { id, hair0: h.hair, name: h.name, gender: h.gender, hair: h.hair, hairColor: h.hairColor, eye: h.eye, skin: h.skin, height: String(Math.round(heightOf(h) * 100)), cls: h.cls, guest: !!h.guest }; }
     else { const n = newHero('', 'f'); ed = { id: null, name: '', gender: n.gender, hair: n.hair, hairColor: n.hairColor, eye: n.eye, skin: n.skin, height: '100', cls: null, guest: !!guest }; }
     drawEditor(true);
   }
@@ -666,7 +672,7 @@
       <div class="edform">
         <label>Name<input id="edName" class="in" maxlength="24" value="${esc(ed.name)}" placeholder="Student name" autocomplete="off"></label>
         <div class="fl"><span>Body</span><div class="row tight">${seg([['f', 'Female'], ['m', 'Male']], 'gender')}</div></div>
-        <div class="fl"><span>Hairstyle</span><div class="row tight wrap" id="edHair">${seg(hairList(ed.gender), 'hair')}</div></div>
+        <div class="fl"><span>Hairstyle</span><div class="row tight wrap" id="edHair">${seg(hairList(ed.gender, ed.cls, ed.hair0), 'hair')}</div></div>
         <div class="fl"><span>Height</span><div class="row tight" id="edHeight">${seg(HEIGHTS, 'height')}</div></div>
         <div class="fl"><span>Hair color</span><div class="row tight wrap">${sw(A.HAIR_COLORS, 0, 'hairColor')}</div></div>
         <div class="fl" ${store.paint ? 'hidden' : ''}><span>Eyes</span><div class="row tight wrap">${sw(A.EYE_COLORS, 0, 'eye')}</div></div>
@@ -1050,7 +1056,7 @@
       }, true); break;
       case 'bulkOpen': openBulk(); break;
       case 'bulkAdd': { const n = addNames(c, $('#bulkTxt').value); save(); render(); openRoster(); toast(n ? n + ' added.' : 'No names found.'); break; }
-      case 'edSet': ed[t.dataset.f] = t.dataset.v; if (t.dataset.f === 'gender' && !hairList(ed.gender).some(x => x[0] === ed.hair)) ed.hair = hairList(ed.gender)[0][0]; drawEditor(false); break;
+      case 'edSet': ed[t.dataset.f] = t.dataset.v; if (t.dataset.f === 'gender' && !hairList(ed.gender, ed.cls, ed.hair0).some(x => x[0] === ed.hair)) { const l = hairList(ed.gender, ed.cls, ed.hair0); ed.hair = (l.find(x => x[0] === 'messy') || l[0])[0]; } drawEditor(false); break;
       case 'edRandom': { const n = newHero('x', ed.gender); Object.assign(ed, { hair: n.hair, hairColor: n.hairColor, eye: n.eye, skin: n.skin }); drawEditor(false); break; }
       case 'edSave': saveEditor(); break;
       case 'pickClass': openClassPicker(id); break;
