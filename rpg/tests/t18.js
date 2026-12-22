@@ -1,0 +1,43 @@
+// t18: town remarks ("Walk Around Town").   node t18.js [--plant]   (--plant lets a remark move the clock: the test must fail)
+const { chromium } = require('playwright'); const assert = require('assert'); const { spawn } = require('child_process');
+const DIR = process.env.TOWN_DIR || '/mnt/project-files/h9-rpg-town/', SHOTS = process.env.SHOTS || '', plant = process.argv.includes('--plant');
+const srv = spawn('python3', ['-m', 'http.server', '8796', '--bind', '127.0.0.1', '--directory', DIR], { stdio: 'ignore' }); process.on('exit', () => srv.kill());
+const JAMES = ['I once saw Emperor James stop a dragon with one raised eyebrow. I’ve been practising ever since.', 'The court says his personality type begins with C and U. He’s definitely a T. And an E. Wait… C-U-T-E?', 'I had I, S and E for his type. The Emperor added a W at the front. W-I-S-E. Of course he did.', 'This is only the Ninth Kingdom. They say another one stretches straight up into the clouds.', 'They say he was a knight before he became a magician. That explains how he slices the bread from across the room.'];
+const WHO = ['Guard', 'Bard', 'Scholar', 'Gatekeeper', 'Baker'];
+(async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://127.0.0.1:8796/index.html'); await p.click('[data-act=demo]');
+  // real class events: a top score, an injured student, a beaten dragon, a high level, a compliment
+  await p.evaluate(() => { const c = window.__game.cur(); c.heroes[0].score = 11; c.heroes[0].peak = 11; c.heroes[1].hurt = true; c.heroes[2].level = 4; c.heroes[3].compliments = 2; c.trophies = { earth: 1 }; window.Game.save(); window.Game.render(); });
+  const names = await p.evaluate(() => window.__game.cur().heroes.map(h => h.name));
+  const state = () => p.evaluate(() => JSON.stringify([localStorage.getItem('h9rpg.v1'), document.querySelector('#daypill').textContent, getComputedStyle(document.querySelector('#scene'), '::after').backgroundImage, window.__game.lessonInfo(window.__game.cur())]));
+  const s0 = await state();
+  assert.deepStrictEqual(await p.evaluate(() => window.__town.LINES.filter(l => l.james).map(l => [l.who, l.text])), JAMES.map((t, i) => [WHO[i], t]), "the teacher's five lines, word for word, with their speakers");
+  await p.click('#top [data-k=town]'); assert.ok((await p.textContent('.modal')).includes('Walk Around Town')); await p.click('.modal [data-act=walk]');
+  await p.waitForSelector('#remark .rbubble'); assert.strictEqual(await p.locator('.modal').count(), 0, 'the menu closes, the town stays in view');
+  assert.ok((await p.textContent('#remark .rtext')).length > 20 && (await p.textContent('#remark .rwho')).length > 2, 'a speaker and a line');
+  if (SHOTS) await p.screenshot({ path: SHOTS + 'remark.png' });
+  // hear every line once: no repeats before all are heard, never the same speaker twice in a row, class news is mixed in
+  const total = await p.evaluate(() => window.__town.LINES.length + window.__town.eventLines(window.__game.cur()).length);
+  const seen = [], who = []; for (let i = 0; i < total; i++) { if (i) await p.click('#remark [data-act=walk]'); if (plant && i === 3) await p.evaluate(() => { window.__game.cur().session += 1; window.Game.save(); window.Game.render(); });
+    seen.push(await p.getAttribute('#remark', 'data-line')); who.push(await p.getAttribute('#remark', 'data-who')); assert.strictEqual(await p.locator('#remark').count(), 1, 'one remark at a time'); }
+  assert.strictEqual(new Set(seen).size, total, 'all ' + total + ' lines heard once before any repeat: ' + seen.join(' '));
+  const twice = who.filter((w, i) => i && w === who[i - 1]).length; assert.ok(twice <= 1, 'speakers rotate (same speaker back to back at most once, when only one is left): ' + who.join(', '));
+  assert.ok(new Set(who).size >= 6, 'several speakers: ' + [...new Set(who)].join(', '));
+  const ev = await p.evaluate(() => window.__town.eventLines(window.__game.cur()).map(l => l.text));
+  assert.ok(ev.some(t => t.includes(names[0]) && t.includes('11 points')), 'praise uses the real top score: ' + ev.join(' | ')); assert.ok(ev.some(t => t.includes(names[1]) && /rest well/.test(t)), 'a get-well wish for the injured student');
+  assert.ok(ev.some(t => /Earth Dragon/.test(t)), 'the dragon this class beat'); assert.ok(ev.some(t => t.includes(names[2]) && t.includes('level 4')), 'a level'); assert.ok(ev.some(t => t.includes(names[3]) && /compliment/.test(t)), 'a compliment');
+  assert.ok(seen.filter(x => x.startsWith('e-')).length === ev.length && seen.slice(0, 6).some(x => x.startsWith('e-')), 'class news comes up early, not only at the end');
+  // after all are heard the round starts again, and it is still a remark, not an error
+  await p.click('#remark [data-act=walk]'); assert.ok(seen.includes(await p.getAttribute('#remark', 'data-line')), 'a new round begins');
+  // nothing moved: clock, scene, season, day and every saved value are exactly as before
+  assert.strictEqual(await state(), s0, 'remarks never move the clock, scene or season and save nothing');
+  // dismissible: Close removes it; opening a menu removes it too
+  await p.click('#remark [data-act=remarkClose]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'Close puts the remark away');
+  await p.click('#top [data-k=town]'); await p.click('.modal [data-act=walk]'); await p.waitForSelector('#remark'); await p.click('#top [data-k=map]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'opening another menu puts the remark away'); await p.evaluate(() => window.Game.closeModal());
+  // the one-row controls stay usable while a remark is showing
+  await p.click('#top [data-k=town]'); await p.click('.modal [data-act=walk]'); await p.waitForSelector('#remark'); const sc = await p.evaluate(() => window.__game.cur().heroes[4].score); await p.click('#party .card >> nth=4 >> .pmb.add1');
+  assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[4].score), sc + 1, 'the + button still works under a remark');
+  assert.deepStrictEqual(errs, [], 'no page errors'); console.log('ALL TOWN REMARK CHECKS PASSED'); await b.close(); process.exit(0);
+})().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

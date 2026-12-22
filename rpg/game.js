@@ -770,7 +770,7 @@
   }
   /* ----- places: the older activities live behind three doors ----- */
   const PLACES = {
-    town: ['The Ninth Kingdom', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold']]],
+    town: ['The Ninth Kingdom', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold'], ['walk', '🚶 Walk Around Town', 'Hear what people are saying. Time does not pass']]],
     map: ['World Map', [['raid', '🐉 Dragon’s Lair', 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 'A five-room run for the end of class'], ['wheel', '🎡 Wheel of Destiny', 'Picks names for teams or turns. Never changes points']]],
     arena: ['Arena', [['board', '🏯 Castle Board', 'Teams place castles: five in a row wins'], ['quiz', '📋 Question Board', 'Ask from an imported Jeopardy game']]]
   };
@@ -822,8 +822,8 @@
   const suits = (it, job) => { if (!job || job === 'all') return true; const s = SUITS[it.name.split(' ').pop()]; return !s || s.includes(job); };
   const SHOP_CATS = [['clothes', 'Clothes'], ['weapon', 'Weapons'], ['armor', 'Armor'], ['charm', 'Accessories'], ['items', 'Potions & Items'], ['misc', 'Misc']];
   /* Ten curios nobody can afford. They are for looking at: no buying, no gold taken, no effect. */
-  const CURIOS = [["His Majesty's Spare Eyebrow", 25000], ["The Knight's Self-Polishing Boots", 40000], ["The Bard's Last Encore", 60000], ["The Wizard's Weather Vane", 90000], ['A Key to the Tenth Gate', 125000],
-    ["The First Crusader's Cape", 200000], ["The Dragon's Written Apology", 350000], ['The Crown of Nine Bells', 500000], ['A Deed to the Sky Tower', 750000], ["Emperor James's Gift", 999999]];
+  const CURIOS = [["His Majesty’s Spare Eyebrow", 25000], ["The Knight’s Self-Polishing Boots", 40000], ["The Bard’s Last Encore", 60000], ["The Wizard’s Weather Vane", 90000], ['A Key to the Tenth Gate', 125000],
+    ["The First Crusader’s Cape", 200000], ["The Dragon’s Written Apology", 350000], ['The Crown of Nine Bells', 500000], ['A Deed to the Sky Tower', 750000], ["Emperor James’s Gift", 999999]];
   let shopView = { id: null, job: 'all', cat: 'weapon' };
   function openShop(id) {
     const c = cur(); if (!c) return;
