@@ -797,6 +797,8 @@
       const slot = slots[(day + k) % slots.length], bases = SLOTS[slot].bases;
       out.push({ slot, r: 1, deal: true, name: SEASON_WORD[info.season] + ' ' + bases[(day * 2 + k * 3) % bases.length] });
     }
+    // the rest of the basic range, so every job finds gear that suits it. Added after the first eight so their order never changes.
+    slots.forEach(slot => SLOTS[slot].bases.forEach(base => [['Simple', 0], ['Polished', 1]].forEach(([w, r]) => { const name = w + ' ' + base; if (!out.some(it => it.name === name)) out.push({ slot, r, name }); })));
     return out;
   }
   function buyItem(h, k) {
@@ -814,11 +816,21 @@
     save(); render(); floater(h.id, '+' + v + ' gold', 'gold'); return true;
   }
   function giftGold(h, n) { pushUndo(h); h.gold = Math.max(0, h.gold + n); save(); render(); return true; }
+  /* Which jobs a kind of gear suits. This only filters the shop list: anyone may still buy and wear anything. */
+  const SUITS = { Blade: ['knight', 'crusader', 'rogue', 'rmage'], Wand: ['mage', 'wmage', 'dmage', 'rmage', 'priest'], Bow: ['ranger'], Gauntlets: ['monk'], Spear: ['knight', 'crusader'], Tome: ['mage', 'wmage', 'dmage', 'priest', 'bard'],
+    Cloak: ['ranger', 'rogue', 'mage', 'dmage'], Mail: ['knight', 'crusader'], Robe: ['mage', 'wmage', 'dmage', 'rmage', 'priest'], Vest: ['monk', 'bard', 'rogue', 'ranger'] };
+  const suits = (it, job) => { if (!job || job === 'all') return true; const s = SUITS[it.name.split(' ').pop()]; return !s || s.includes(job); };
+  const SHOP_CATS = [['clothes', 'Clothes'], ['weapon', 'Weapons'], ['armor', 'Armor'], ['charm', 'Accessories'], ['items', 'Potions & Items'], ['misc', 'Misc']];
+  /* Ten curios nobody can afford. They are for looking at: no buying, no gold taken, no effect. */
+  const CURIOS = [["His Majesty's Spare Eyebrow", 25000], ["The Knight's Self-Polishing Boots", 40000], ["The Bard's Last Encore", 60000], ["The Wizard's Weather Vane", 90000], ['A Key to the Tenth Gate', 125000],
+    ["The First Crusader's Cape", 200000], ["The Dragon's Written Apology", 350000], ['The Crown of Nine Bells', 500000], ['A Deed to the Sky Tower', 750000], ["Emperor James's Gift", 999999]];
+  let shopView = { id: null, job: 'all', cat: 'weapon' };
   function openShop(id) {
     const c = cur(); if (!c) return;
     if (!c.settings.shop) { modal(`<h2>Shop</h2><p class="dim">The shop is closed. You can open it in Settings.</p><div class="row end"><button class="btn primary" data-act="close">Close</button></div>`, 'narrow'); return; }
     const h = heroById(id) || heroById(selId) || c.heroes[0]; if (!h) return;
     if (selId !== h.id) { selId = h.id; dockMode = null; render(); }
+    if (shopView.id !== h.id) shopView = { id: h.id, job: h.cls && !CLASSES[h.cls].legacy ? h.cls : 'all', cat: shopView.cat };   // a new student: start from gear that suits their job
     const who = c.heroes.map(x => `<button class="shopwho ${x.id === h.id ? 'on' : ''}" data-act="shop" data-id="${x.id}" title="${esc(x.name)}"><span class="mini">${figureHTML(x)}</span><small>${esc(x.name)}</small></button>`).join('');
     const row = (it, k) => {
       const old = h.items[it.slot], cost = priceOf(it, c) - (old ? sellValue(old, c) : 0), worse = old && old.r > it.r, same = old && old.r === it.r && old.name === it.name;
@@ -827,7 +839,14 @@
         <span class="dim grow">${SLOTS[it.slot].eff(it.r)}${it.deal ? ' · this lesson only' : ''}</span>
         <button class="btn sm ${why ? '' : 'primary'}" data-act="buy" data-id="${h.id}" data-k="${k}" ${why ? 'disabled' : ''} title="${old && !why ? 'Trades in ' + esc(old.name) : ''}">${why || 'Buy · ' + cost + ' gold'}</button></div>`;
     };
-    const stock = shopStock(c);
+    const stock = shopStock(c), cat = shopView.cat;
+    const jobs = `<div class="row tight wrap shopjobs"><span class="sj">Show gear for</span><button class="btn sm ${shopView.job === 'all' ? 'on' : ''}" data-act="shopJob" data-id="${h.id}" data-v="all">All jobs</button>${Object.keys(CLASSES).filter(k => !CLASSES[k].legacy).map(k => `<button class="btn sm ${shopView.job === k ? 'on' : ''}" data-act="shopJob" data-id="${h.id}" data-v="${k}">${CLASSES[k].name}</button>`).join('')}</div>`;
+    const cats = `<div class="row tight wrap shopcats">${SHOP_CATS.map(([k, n]) => `<button class="btn ${cat === k ? 'on' : ''}" data-act="shopCat" data-id="${h.id}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    const shown = stock.map((it, k) => [it, k]).filter(([it]) => it.slot === cat && suits(it, shopView.job)).sort((a, b) => (b[0].deal ? 1 : 0) - (a[0].deal ? 1 : 0) || a[0].r - b[0].r);
+    const list = cat === 'misc' ? CURIOS.map(([n, p]) => `<div class="lrow shoprow curio"><span class="grow"><b>${esc(n)}</b></span><span class="cprice">${p.toLocaleString('en-US')} gold</span><span class="locked" title="Locked">🔒 Locked</span></div>`).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Curios from across the Nine Kingdoms. For looking only: nothing here can be bought.</p>'
+      : cat === 'clothes' ? '<p class="dim">Outfits are not on sale yet. They arrive with the level looks in a later stage.</p>'
+      : cat === 'items' ? '<p class="dim">Potions and items for everyone are not on sale yet. They arrive in a later stage.</p>'
+      : shown.length ? shown.map(([it, k]) => row(it, k)).join('') : `<p class="dim">Nothing in this group is made for a ${esc(CLASSES[shopView.job] ? CLASSES[shopView.job].name : 'student')}. "All jobs" shows everything; anyone can wear anything.</p>`;
     const mine = Object.keys(SLOTS).map(sl => { const it = h.items[sl];
       return it ? `<div class="lrow shoprow"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
         : `<div class="lrow shoprow"><span class="dim grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('');
@@ -835,9 +854,10 @@
       <div class="shopwhos">${who}</div>
       <div class="row"><b style="font-size:22px">${esc(h.name)}</b><span class="s-chip coin"><b>${h.gold}</b> gold</span>
         <button class="btn" data-act="shopGold" data-id="${h.id}" data-v="50" title="Teacher: give 50 gold">+50 gold</button><button class="btn" data-act="shopGold" data-id="${h.id}" data-v="-50" title="Teacher: take 50 gold" ${h.gold > 0 ? '' : 'disabled'}>−50 gold</button><span class="grow"></span><span class="dim">Teacher gives or takes gold here</span></div>
-      <div class="shopcols"><div><h3>For sale</h3><div class="list">${stock.map(row).join('')}</div></div>
+      ${jobs}${cats}
+      <div class="shopcols"><div><div class="list shoplist" id="shopList">${list}</div></div>
       <div><h3>${esc(h.name)} is wearing</h3><div class="list">${mine}</div>
-      <p class="dim" style="font-size:14px">Buying puts the item on and trades the old one in. Rare and better items come from monsters, not the shop. Undo takes back the last change.</p></div></div>
+      <p class="shopnote">The job buttons only shorten the list. Anyone can buy and wear anything.</p><p class="dim" style="font-size:14px">Buying puts the item on and trades the old one in. Rare and better items come from monsters, not the shop. Undo takes back the last change.</p></div></div>
       <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`, 'wide');
   }
   /* ----- the selected student: equipment, and the "more" menu ----- */
@@ -993,6 +1013,8 @@
       case 'place': openPlace(t.dataset.k); break;
       case 'shop': openShop(id); break;
       case 'buy': if (h && buyItem(h, Number(t.dataset.k))) openShop(id); break;
+      case 'shopJob': if (h && (t.dataset.v === 'all' || (CLASSES[t.dataset.v] && !CLASSES[t.dataset.v].legacy))) { shopView.job = t.dataset.v; openShop(id); } break;
+      case 'shopCat': if (h && SHOP_CATS.some(x => x[0] === t.dataset.v)) { shopView.cat = t.dataset.v; openShop(id); } break;
       case 'sell': if (h && sellItem(h, t.dataset.slot)) openShop(id); break;
       case 'shopGold': if (h && giftGold(h, Number(t.dataset.v))) openShop(id); break;
       case 'review': openReview(); break;

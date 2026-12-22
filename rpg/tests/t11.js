@@ -18,8 +18,11 @@ process.on('exit', () => srv.kill());
   // open from the Town menu: two clicks from the class screen
   await p.click('[data-act=place][data-k=town]'); await p.click('.modal [data-act=shop]');
   await p.waitForSelector('.modal .shoprow');
-  assert.strictEqual(await p.locator('.modal [data-act=buy]').count(), 8, 'six basic items and two seasonal offers');
-  assert.strictEqual(await p.locator('.modal .shoprow.deal').count(), 2, 'two seasonal offers are marked');
+  // Stage 3: the shop now shows one group at a time with a job filter, and carries the whole basic range (every base, Simple and Polished).
+  const tab = async k => { await p.click('.modal [data-act=shopJob][data-v=all]'); await p.click(`.modal [data-act=shopCat][data-v=${k}]`); };
+  let buys = 0, deals = 0; for (const k of ['weapon', 'armor', 'charm']) { await tab(k); buys += await p.locator('.modal [data-act=buy]').count(); deals += await p.locator('.modal .shoprow.deal').count(); }
+  assert.strictEqual(buys, 34, '32 basic items (16 bases, Simple and Polished) and two seasonal offers'); assert.strictEqual(deals, 2, 'two seasonal offers are marked');
+  await tab('weapon');
   const stock = await p.evaluate(() => { const g = window.__game, c = g.cur(); return g.shopStock(c).map(it => ({ ...it, price: g.priceOf(it, c), sell: g.sellValue(it, c) })); });
   assert.ok(stock.every(it => it.r <= 1), 'the shop sells Common and Uncommon only (rare and better come from monsters)');
   assert.ok(stock.every(it => it.price > 0 && it.price % 5 === 0 && it.sell > 0 && it.sell <= it.price * 0.65), 'prices are set automatically, selling always gives clearly less than buying costs');
@@ -53,7 +56,7 @@ process.on('exit', () => srv.kill());
   await p.click('.modal [data-act=shopGold][data-v="-50"]'); assert.strictEqual((await H(1)).gold, 0, 'teacher takes 50 gold');
   // a rare item from a monster is never downgraded by the shop
   await p.evaluate(() => { const c = window.__game.cur(); c.heroes[0].items.armor = { slot: 'armor', r: 3, name: 'Dragon Mail' }; window.Game.save(); });
-  await p.click('.modal .shopwho >> nth=0');
+  await p.click('.modal .shopwho >> nth=0'); await tab('armor');
   const armorBtns = stock.map((it, k) => it.slot === 'armor' ? k : -1).filter(k => k >= 0);
   for (const k of armorBtns) assert.ok(await p.locator(`.modal [data-act=buy][data-k="${k}"]`).isDisabled(), 'shop armour is off while wearing a rare one');
   // seasonal offers rotate with the lesson, basic stock stays
