@@ -89,7 +89,7 @@ const assert = require('assert');
   await p.click('[data-act=dunLeave]'); await p.click('[data-act=dunLeave]');
   assert.strictEqual(await p.locator('.modal').count(), 0, 'left the dungeon');
   // reload keeps teams
-  await p.goto('file:///mnt/project-files/h9-rpg-town/index.html'); await p.click('.tile[data-code=DEMO]');
+  await p.goto('file:///mnt/project-files/h9-rpg-town/index.html'); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]');
   assert.strictEqual(await p.evaluate(() => window.__game.cur().teams), 3, 'teams saved');
   assert.deepStrictEqual(errs, [], 'no page errors');
   console.log('ALL STAGE 2-4 CHECKS PASSED');

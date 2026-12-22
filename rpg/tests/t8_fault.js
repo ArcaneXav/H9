@@ -117,7 +117,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   // older activities are still reachable
   for (const [k, a, sel] of [['map', 'raid', '.rsetup'], ['map', 'dungeon', '.rsetup'], ['arena', 'board', '.modal'], ['arena', 'quiz', '.modal']]) { await p.click(`#top [data-k=${k}]`); await p.click(`.place[data-act=${a}]`); await p.waitForSelector(sel); await p.keyboard.press('Escape'); if (await p.locator('.modal').count()) await p.evaluate(() => window.Game.closeModal()); }
   // reload keeps everything
-  await plus(0, 3); await p.goto(URL); await p.click('.tile[data-code=DEMO]');
+  await plus(0, 3); await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]');
   h = await hero(0); assert.deepStrictEqual([h.score, h.ts, h.comp], [3, 3, 3], 'reload keeps score, points to spend and compliments');
   assert.deepStrictEqual(errs, [], 'no page errors');
 
@@ -130,12 +130,12 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   fs.writeFileSync('/tmp/town/old-save.json', oldRaw);
   await q.goto(URL); await q.evaluate(raw => { localStorage.clear(); localStorage.setItem('h9rpg.v1', raw); }, oldRaw); await q.goto(URL);
   assert.strictEqual(await q.evaluate(() => localStorage.getItem('h9rpg.v1.before-town')), oldRaw, 'an untouched copy of the old save is kept');
-  await q.click('.tile[data-code=OLD1]');
+  await q.click('.opening [data-act=switchClass][data-code=OLD1], .tile[data-code=OLD1]');
   st = await q.evaluate(() => { const g = window.__game, c = g.cur(), x = c.heroes[0]; return { n: c.heroes.length, name: x.name, cls: x.cls, level: x.level, str: x.str, arc: x.arc, items: Object.keys(x.items).length, comp: x.compliments, score: x.score, ts: g.toSpend(x), look: [x.hair, x.hairColor, x.eye, x.skin, x.gender], teams: c.teams, team1: c.heroes[1].team, trophies: c.trophies.fire, dungeon: c.dungeon, s1: c.heroes[1].score }; });
   assert.deepStrictEqual(st, { n: 8, name: oldHero.name, cls: 'mage', level: oldHero.level, str: oldHero.str, arc: oldHero.arc, items: Object.keys(oldHero.items).length, comp: oldHero.compliments, score: 7, ts: oldHero.tokens, look: [oldHero.hair, oldHero.hairColor, oldHero.eye, oldHero.skin, oldHero.gender], teams: 2, team1: 1, trophies: 2, dungeon: 3, s1: 3 }, 'old class opens with names, looks, jobs, levels, abilities, items, teams and trophies intact');
   await q.click(`.card[data-id="${await q.evaluate(() => window.__game.cur().heroes[1].id)}"] [data-act=plus]`);   // cards are grouped by team, so pick by id
   const newRaw = await q.evaluate(() => localStorage.getItem('h9rpg.v1'));
-  await q.goto(OLD); await q.evaluate(raw => { localStorage.clear(); localStorage.setItem('h9rpg.v1', raw); }, newRaw); await q.goto(OLD); await q.click('.tile[data-code=OLD1]');
+  await q.goto(OLD); await q.evaluate(raw => { localStorage.clear(); localStorage.setItem('h9rpg.v1', raw); }, newRaw); await q.goto(OLD); await q.click('.opening [data-act=switchClass][data-code=OLD1], .tile[data-code=OLD1]');
   st = await q.evaluate(() => { const c = window.__game.cur(); return [c.heroes.length, c.heroes[0].name, c.heroes[0].level, c.heroes[0].cls, c.heroes[1].day, c.teams]; });
   assert.deepStrictEqual(st, [8, oldHero.name, oldHero.level, 'mage', 4, 2], 'rolling back: the old version still opens a save written by the new one');
   // an exported old class imports into the new version

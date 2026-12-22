@@ -40,7 +40,7 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   await p.click('button.bc[data-i="85"]');
   await shot('2_mid');
   // reload keeps the board
-  await p.goto(URL); await p.click('.tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=board]');
+  await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=board]');
   st = await p.evaluate(() => { const b = window.__board.board(); return [b.cells[84], b.cells[85], b.pieces[0], b.pieces[1]]; });
   assert.deepStrictEqual(st, [0, 1, 1, 0], 'board saved across reload');
   // four in a row is not a win; five is (diagonal for green)
@@ -84,7 +84,7 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   assert.deepStrictEqual(after, [before[0] + 1, before[1], before[2], before[3]], 'right team earned one castle, others none');
   // a broken saved board does not crash
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('h9rpg.v1')); s.classes.DEMO.board = { cells: new Array(169).fill('x'), pieces: 'no', moves: [999, -4], wins: null }; localStorage.setItem('h9rpg.v1', JSON.stringify(s)); });
-  await p.goto(URL); await p.click('.tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=board]');
+  await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=board]');
   assert.strictEqual(await p.locator('button.bc').count(), 169, 'bad board data becomes an empty board');
   // 4 teams at 1600x900 for a picture
   await p.click('.modal [data-act=close]'); await p.setViewportSize({ width: 1600, height: 900 });

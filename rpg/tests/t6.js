@@ -74,7 +74,7 @@ function asHtml() {
   assert.deepStrictEqual(st, { score: [400, 0, 400, 0], pieces: [1, 0, 1, 0] }, 'right teams got 400 points and one castle each');
   await shot('5_board_teams');
   // reload keeps the set, the asked marks and the scores
-  await p.goto(URL); await p.click('.tile[data-code=DEMO]');
+  await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]');
   st = await p.evaluate(() => { const s = window.__quiz.sets()[0]; return [s.name, s.cats.length, s.cats[0].clues[3].used, s.cats[2].clues[2].used, s.cats[1].clues[0].used, s.score[2]]; });
   assert.deepStrictEqual(st, ['Weather', 5, true, true, false, 400], 'set saved across reload');
   // Battle the Dragon takes a question from the board
@@ -90,7 +90,7 @@ function asHtml() {
   for (const ti of tis) await p.click(`[data-act=raidMark][data-t="${ti}"][data-v="1"]`);
   await p.click('[data-act=raidResolve]'); await p.waitForTimeout(300);
   assert.strictEqual(await p.evaluate(() => window.__quiz.sets()[0].cats[4].clues[0].used), true, 'the picked question is marked as asked');
-  await p.goto(URL); await p.click('.tile[data-code=DEMO]');
+  await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]');
   // second set from a file, start again, delete
   fs.writeFileSync('/tmp/h9test/q/sample.html', asHtml());
   await p.click('#top [data-k=arena]'); await p.click('.place[data-act=quiz]'); await p.click('[data-act=qzHome]'); await p.click('[data-act=qzImport]');
@@ -105,7 +105,7 @@ function asHtml() {
   await p.click('[data-act=qzDel][data-s="1"]'); assert.strictEqual(await p.evaluate(() => window.__quiz.sets().length), 1, 'second click deletes');
   // broken saved data does not crash
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('h9rpg.v1')); s.classes.DEMO.qsets = [null, 5, { name: 7, cats: 'x' }, { name: '<img src=x onerror=alert(1)>', cats: [{ name: null, clues: [{ q: '<i>ok</i>', v: 'abc' }, null] }] }]; localStorage.setItem('h9rpg.v1', JSON.stringify(s)); });
-  await p.goto(URL); await p.click('.tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=quiz]');
+  await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=quiz]');
   assert.strictEqual(await p.evaluate(() => window.__quiz.sets().length), 1, 'bad sets dropped, good one kept');
   assert.strictEqual(await p.locator('.modal img, .modal i').count(), 0, 'no markup from saved data');
   await p.click('.modal [data-act=close]'); await p.setViewportSize({ width: 1600, height: 900 }); await p.waitForTimeout(150); await shot('8_topbar_1600');

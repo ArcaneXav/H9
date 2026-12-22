@@ -1,4 +1,4 @@
-/* Starfall Homeroom styles. Animations use only transform and opacity so they stay cheap on an old PC. */
+/* Habit Nine Kingdoms styles (earlier working name Starfall Homeroom). Animations use only transform and opacity so they stay cheap on an old PC. */
 :root {
   --bg: #15122e; --panel: #231e49; --panel2: #2f2960; --line: #4a4388; --ink: #f5f2ff; --dim: #b3acd8;
   --gold: #ffc53d; --blue: #6fd3ff; --red: #ff6b6b; --green: #5ddc8a;
@@ -426,3 +426,78 @@ body:has(#modalRoot > *) .card .figure { animation-play-state: paused; }
 .dun .bh canvas.paint { position: relative; left: calc((.5 - var(--bc, .5)) * var(--ar, .6) * var(--bhh, 26vh)); max-height: none; }
 .dun .bh .hpbar, .dun .bh .bn { width: 100%; } .dun .bh .bn { font-size: 13px; }
 .cmdbar i { transform-origin: 0 50%; }
+
+/* ================= Habit Nine Kingdoms: Imperial Indigo =================
+   #20254C indigo frames, #F6F3FF light panels with dark text, #5A4098 for what is active, #FFD16A gold highlights. */
+:root { --bg: #20254c; --panel: #2a3061; --panel2: #343b78; --line: #5a4098; --gold: #ffd16a; --indigo: #20254c; --lav: #f6f3ff; --violet: #5a4098; }
+#top, #dock { background: #20254c; border-color: #ffd16a; }
+#top { border-bottom-width: 3px; } #dock { border-top-width: 3px; }
+.brand { display: flex; align-items: center; gap: 8px; cursor: pointer; color: #ffd16a; } .brand .bname { color: #f6f3ff; } .brand .bfull { color: #ffd16a; }
+.crest { display: inline-block; width: 84px; } .crest svg { display: block; width: 100%; height: auto; } .crest.sm { width: 30px; }
+#top .btn { background: #f6f3ff; color: #20254c; border-color: #8f86c9; } #top .btn:hover:not(:disabled) { background: #fff; border-color: #ffd16a; }
+#top .btn.primary { background: linear-gradient(#ffe08a, #ffd16a); border-color: #b9770e; color: #20254c; }
+#top .btn.chip b { color: #5a4098; }
+#daypill, #undoBtn { background: #20254cf2; border: 2px solid #ffd16a; color: #f6f3ff; display: flex; align-items: center; gap: 7px; }
+#daypill b { color: #ffd16a; } #daypill .wx { flex: none; } #daypill .wxn { color: #d9d2ff; font-weight: 500; }
+/* name plates: light cards, dark text */
+.plate { background: #f6f3ff; border-color: #20254c; color: #20254c; box-shadow: 0 2px 0 #20254c; }
+.plate .nm { color: #20254c; } .plate .nm small { color: #5a4098; }
+.card.sel .plate { border-color: #5a4098; box-shadow: 0 0 0 3px #ffd16a, 0 2px 0 #20254c; }
+.plate.guest { border-style: dashed; border-color: #5a4098; }
+.plate .sc { background: #fff; color: #20254c; border-color: #20254c; } .plate .sc.neg { background: #e4defb; color: #5a4098; }
+/* light dialogs */
+.modal:not(.arena), .welcome { background: #f6f3ff; color: #20254c; border: 3px solid #20254c; box-shadow: 0 0 0 2px #ffd16a, 0 20px 60px rgba(0, 0, 0, .5);
+  --ink: #20254c; --dim: #5c5f85; --panel: #ffffff; --panel2: #ffffff; --line: #b3a9e0; --blue: #5a4098; --gold: #8a5a00; --green: #1d7a45; --red: #b3312f; }
+.modal:not(.arena) .btn, .welcome .btn { color: #20254c; } .modal:not(.arena) .btn:hover:not(:disabled), .welcome .btn:hover:not(:disabled) { background: #e9e3fb; }
+.modal:not(.arena) .btn.primary, .welcome .btn.primary { background: linear-gradient(#ffe08a, #ffd16a); border-color: #b9770e; color: #20254c; }
+.modal:not(.arena) .btn.danger { color: #a3262a; border-color: #c9666a; } .modal:not(.arena) .btn.danger:hover:not(:disabled) { background: #fbe4e4; }
+.btn.on, .modal:not(.arena) .btn.on { background: #5a4098; border-color: #ffd16a; color: #fff; font-weight: 600; }
+.modal:not(.arena) h3 { color: #5a4098; } .modal:not(.arena) .in { background: #fff; color: #20254c; border-color: #8f86c9; }
+.welcome h1 { color: #20254c; } .welcome p { color: #20254c; }
+.welcome.opening { padding: 22px 46px 26px; max-width: 640px; } .welcome.opening .crest { width: 92px; margin: -64px auto 4px; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .35)); }
+.welcome.opening h1 { font-size: 46px; font-weight: 700; margin-bottom: 2px; } .welcome.opening .sub { color: #5a4098; font-size: 19px; }
+body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
+/* the strip under the town */
+#dock { color: #f6f3ff; } .d-face, .mini { position: relative; background: #d9d2ff; border-color: #ffd16a; }
+.s-chip { background: #f6f3ff; color: #20254c; border-color: #8f86c9; } .s-chip b { color: #5a4098; }
+#dock .btn.sbtn { background: #f6f3ff; color: #20254c; border-color: #8f86c9; } #dock .btn.sbtn:hover:not(:disabled) { background: #fff; border-color: #ffd16a; }
+#dock .btn.sbtn.special:not(:disabled) { background: linear-gradient(#ffe08a, #ffd16a); border-color: #b9770e; }
+#dock .btn.sbtn.stat-b b { color: #5a4098; } #dock .btn.sbtn.stat-b small { color: #1d7a45; }
+/* portraits: the face in the middle, eyes on the centre line, room for chin, hairline and a hat */
+.d-face canvas.paint, .mini canvas.paint, .edface canvas.paint { position: absolute; object-fit: fill; width: auto; max-width: none; max-height: none; margin: 0;
+  height: calc(42% / var(--fs, .2)); left: calc(50% - 100% * var(--fx, .5) * var(--ar, .5) * .42 / var(--fs, .2)); top: calc(54% - 100% * var(--fy, .28) * .42 / var(--fs, .2)); filter: none; }
+/* painted figures: the same feet-to-face height for every job, feet on one line, then the student's own height choice */
+.card .figure canvas.paint { height: calc(var(--fh) * var(--hk, 1) * var(--hp, 1)); left: calc((.5 - var(--bc, .5)) * var(--ar, .6) * var(--fh) * var(--hk, 1) * var(--hp, 1)); margin-bottom: calc((var(--ft, 1) - 1) * var(--fh) * var(--hk, 1) * var(--hp, 1)); }
+.edprev { position: relative; } .edstage { height: 48vh; display: flex; align-items: flex-end; justify-content: center; }
+.edstage canvas.paint, .edprev .edstage canvas.paint { height: calc(40vh * var(--hk, 1) * var(--hp, 1)); width: auto; max-width: none; max-height: none; margin-bottom: calc((var(--ft, 1) - 1) * 40vh * var(--hk, 1) * var(--hp, 1)); }
+.edstage .hero-svg:not(.paint) { height: 40vh; width: auto; }
+.edface { position: absolute; right: 2px; top: 2px; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; border: 3px solid #ffd16a; background: #d9d2ff; box-shadow: 0 0 0 2px #20254c; }
+.edface .hero-svg:not(.paint) { width: 150%; margin: -55% 0 0 -25%; }
+.edgrid { grid-template-columns: 270px 1fr; } .edprev { background: linear-gradient(#dfe9ff, #f6f3ff); border: 2px solid #b3a9e0; padding: 8px 10px; }
+.pmb.sub1 { background: #dcd6f6; color: #20254c; border-color: #20254c; } .pmb.add1 { background: linear-gradient(#ffe08a, #ffd16a); border-color: #20254c; color: #20254c; } .sc { box-shadow: inset 0 0 0 2px #20254c; }
+.tile { background: #fff; border-color: #8f86c9; color: #20254c; } .tile b { color: #5a4098; } .tile:hover { border-color: #ffd16a; box-shadow: 0 0 0 3px #5a4098; } .tile.new { background: transparent; }
+/* rows and cards inside light dialogs */
+.modal:not(.arena) :is(.lrow, .place, .jcard, .lad, .choice, .stat, .tcol, .tp, .bteam, .rd, .rq, .shopwho, .qcat, .bt-bar) { background: #fff; color: #20254c; border-color: #b3a9e0; }
+.modal:not(.arena) :is(.tcol, .tp, .bteam) { border-color: var(--tc); }
+.modal:not(.arena) :is(.slot, .rtag) { background: #20254c; }
+.modal:not(.arena) .place:hover:not(:disabled), .modal:not(.arena) .choice:hover { border-color: #5a4098; background: #efeaff; }
+.modal:not(.arena) .place:disabled { background: #e7e3f3; color: #77799a; }
+.modal:not(.arena) .lrow.on, .modal:not(.arena) .shopwho.on, .modal:not(.arena) .jcard.on { border-color: #5a4098; box-shadow: 0 0 0 2px #ffd16a; }
+.modal:not(.arena) .shoprow.deal { background: #fff6dc; border-color: #b9770e; }
+.modal:not(.arena) .sw { border-color: #fff; outline-color: #8f86c9; } .modal:not(.arena) .sw.on { outline: 3px solid #5a4098; }
+.modal:not(.arena) .warnbox, .modal:not(.arena) .lad.now { border-color: #5a4098; }
+.shopwho { position: relative; overflow: hidden; }
+@media (max-width: 1500px) { .brand .bfull { display: inline; } } @media (max-width: 1150px) { .brand .bfull { display: inline; } .brand .bname { font-size: 15px; } }
+.modal:not(.arena) .warn { background: #fbe9e7; color: #7a1c1c; border-color: #c9666a; } .modal:not(.arena) .warn b { color: #7a1c1c; }
+.modal:not(.arena) .shopwho.on { background: #e4defb; }
+.modal:not(.arena) .slot.none { background: #fff; color: #5c5f85; border-color: #b3a9e0; }
+
+/* after the independent picture check: stronger small text, bigger weather picture and shop faces */
+.s-chip.spend b { color: #17663a; } .s-chip.coin b { color: #8a5a00; } #dock .btn.sbtn:disabled { opacity: .7; }
+.modal:not(.arena) .btn:disabled { opacity: 1; color: #6d6f8f; background: #ebe8f5; border-color: #c9c4e2; }
+.modal:not(.arena) .dim, .modal:not(.arena) label { color: #45486e; }
+#daypill { font-size: 17px; padding: 5px 14px 5px 8px; } #daypill .wx { width: 30px; height: 30px; }
+#undoBtn { color: #f6f3ff; opacity: 1; } #cloud { color: #f6f3ff; }
+.shopwho { width: 74px; } .shopwho .mini { width: 50px; height: 50px; } .shopwho small { font-size: 13px; max-width: 70px; color: #20254c; }
+@media (max-height: 800px) { .shopwho { width: 70px; } .shopwho .mini { width: 46px; height: 46px; } }
+.brand .bname { font-size: 19px; } .crest.sm { width: 34px; }

@@ -62,12 +62,12 @@ process.on('exit', () => srv.forEach(s => s.kill()));
   if (OLD) {
     const ctx2 = await b.newContext({ viewport: { width: 1366, height: 768 } }); const o = await ctx2.newPage(); const e2 = []; o.on('pageerror', e => e2.push(e.message));
     await o.goto('http://127.0.0.1:8778/index.html'); await o.evaluate(s => { const d = JSON.parse(s); Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); }, saved); await o.reload();
-    await o.click('.tile[data-code=DEMO]'); await o.waitForTimeout(400);
+    await o.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await o.waitForTimeout(400);
     const os = await o.evaluate(() => { const c = window.__game.cur(); return { n: c.heroes.length, s2: c.heroes[2].score, s5: c.heroes[5].score, cards: document.querySelectorAll('#party .card').length }; });
     assert.deepStrictEqual(os, { n: 8, s2: 3, s5: -5, cards: 8 }, 'the previous build opens a save from this build'); assert.deepStrictEqual(e2, [], 'previous build: no errors');
     await o.click('#party .pmb.add1 >> nth=0'); const back = await o.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))));
     const ctx3 = await b.newContext({ viewport: { width: 1366, height: 768 } }); const n = await ctx3.newPage(); const e3 = []; n.on('pageerror', e => e3.push(e.message));
-    await n.goto('http://127.0.0.1:8777/index.html'); await n.evaluate(s => { const d = JSON.parse(s); Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); }, back); await n.reload(); await n.click('.tile[data-code=DEMO]'); await n.waitForTimeout(400);
+    await n.goto('http://127.0.0.1:8777/index.html'); await n.evaluate(s => { const d = JSON.parse(s); Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); }, back); await n.reload(); await n.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await n.waitForTimeout(400);
     const ns = await n.evaluate(() => { const c = window.__game.cur(); return { n: c.heroes.length, s2: c.heroes[2].score, shop: c.settings.shop, hair: c.heroes[0].hair, cards: document.querySelectorAll('#party .card canvas.paint').length }; });
     assert.deepStrictEqual(ns, { n: 8, s2: 3, shop: true, hair: 'twintails', cards: 8 }, 'this build opens the save after the previous build touched it'); assert.deepStrictEqual(e3, [], 'no errors after the round trip');
   }

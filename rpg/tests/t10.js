@@ -28,7 +28,7 @@ const measure = p => p.evaluate(() => { const st = document.querySelector('#stag
   return { stage: [st.left, st.right, st.top], cards: [...document.querySelectorAll('#party .card')].map(card => { const cv = card.querySelector('canvas.paint'), r = cv.getBoundingClientRect(), m = window.Paint.meta ? window.Paint.meta(cv.getAttribute('data-pk').split('|')[0]) : null, pl = card.querySelector('.plate').getBoundingClientRect();
     const bs = [...card.querySelectorAll('.pmb')].map(b => { const q = b.getBoundingClientRect(); return [Math.round(q.width * 10) / 10, Math.round(q.height * 10) / 10]; });
     const bc = m && m.bc != null ? m.bc : 0.5, bw = m && m.bw ? m.bw : 0.4;
-    return { l: r.left, r: r.right, t: r.top, h: r.height, mid: r.left + bc * r.width, half: bw * r.height / 2, plate: (pl.left + pl.right) / 2, btn: bs, name: card.querySelector('.nm').textContent }; }) }; });
+    return { l: r.left, r: r.right, t: r.top, h: r.height, mid: r.left + bc * r.width, half: bw * r.height / 2, feet: m && m.ft != null ? r.top + m.ft * r.height : null, body: m && m.ft != null ? (m.ft - m.fy) * r.height / (parseFloat(card.style.getPropertyValue('--hp')) || 1) : null, plate: (pl.left + pl.right) / 2, btn: bs, name: card.querySelector('.nm').textContent }; }) }; });
 (async () => {
   await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -41,7 +41,11 @@ const measure = p => p.evaluate(() => { const st = document.querySelector('#stag
     assert.deepStrictEqual(errs, [], 'no page errors at ' + n);
     assert.strictEqual(m.cards.length, n, 'all ' + n + ' are on screen');
     if (process.env.DBG) console.log(n, JSON.stringify(m.cards.map(c => [Math.round(c.t), Math.round(c.h), Math.round(c.l), Math.round(c.r), Math.round(c.mid), Math.round(c.plate)])));
-    assert.ok(m.cards.every(c => Math.abs(c.t - m.cards[0].t) < 1.5 && Math.abs(c.h - m.cards[0].h) < 1.5), 'one row, one figure height at ' + n);
+    // Stage 1 of Habit Nine Kingdoms: pictures are now sized so that the feet-to-face length is equal, so the picture boxes differ on purpose.
+    // The row check is therefore on the painted feet line and the feet-to-face length (builds without landmarks keep the old box check).
+    if (m.cards[0].feet == null) assert.ok(m.cards.every(c => Math.abs(c.t - m.cards[0].t) < 1.5 && Math.abs(c.h - m.cards[0].h) < 1.5), 'one row, one figure height at ' + n);
+    else { const f0 = m.cards[0].feet, b0 = m.cards[0].body;
+      m.cards.forEach(c => { assert.ok(Math.abs(c.feet - f0) < 1.5, `feet on one line at ${n}: ${c.name} ${c.feet.toFixed(1)} vs ${f0.toFixed(1)}`); assert.ok(Math.abs(c.body - b0) < 1.5, `same feet-to-face length at ${n}: ${c.name} ${c.body.toFixed(1)} vs ${b0.toFixed(1)}`); }); }
     let cross = 0, gapBody = Infinity;
     m.cards.forEach((c, i) => {
       assert.ok(c.l >= m.stage[0] - 0.5 && c.r <= m.stage[1] + 0.5, `figure ${i + 1} of ${n} (${c.name}) is cut by the screen edge: ${c.l.toFixed(1)}..${c.r.toFixed(1)}`);

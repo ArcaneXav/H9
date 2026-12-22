@@ -1,4 +1,4 @@
-/* game.js: Starfall Homeroom, a classroom participation RPG (pre-alpha, Town update).
+/* game.js: Habit Nine Kingdoms (earlier working name Starfall Homeroom), a classroom participation RPG (pre-alpha, Town update).
    Sections: data tables, saved state, rules, rendering, dialogs, cloud save, boot.
    Two ledgers per lesson: the signed participation score, and the points a student may spend.
    Spending never lowers the score. Both start again at 0 every lesson.
@@ -71,6 +71,7 @@
   /* ================= saved state ================= */
   let store = { v: 2, current: null, classes: {}, deleted: [], lowFx: false, paint: true };
   let selId = null;
+  let pickClass = false;                                // on the opening screen: true once the teacher asked for the class list
   let atHome = false;                                   // true while the class list is showing
   const dirty = new Set();
   const cur = () => (atHome ? null : store.classes[store.current] || null);
@@ -84,7 +85,7 @@
   function newHero(name, gender) {
     return Object.assign({
       id: uid(), name: String(name).trim().slice(0, 24) || 'Hero', gender: gender === 'f' ? 'f' : 'm',
-      hair: pick(A.HAIR_STYLES)[0], hairColor: pick(A.HAIR_COLORS)[0], eye: pick(A.EYE_COLORS)[0], skin: pick(A.SKINS)[0], team: -1, guest: false
+      hair: pick(hairList(gender === 'f' ? 'f' : 'm'))[0], hairColor: pick(A.HAIR_COLORS)[0], eye: pick(A.EYE_COLORS)[0], skin: pick(A.SKINS)[0], height: 100, team: -1, guest: false
     }, freshProgress());
   }
   function newClass(code) {
@@ -123,7 +124,8 @@
       if (!h || typeof h !== 'object') continue;
       const n = newHero(h.name, h.gender);
       n.id = typeof h.id === 'string' && /^[a-z0-9]{2,12}$/i.test(h.id) ? h.id : n.id;
-      if (has(A.HAIR_STYLES, h.hair)) n.hair = h.hair;
+      if (has(A.HAIR_STYLES, h.hair) || /^[a-z]{3,14}$/.test(String(h.hair))) n.hair = h.hair;   // later hairstyles keep their key; a picture that is missing falls back to Short
+      n.height = Number(h.height) === 95 || Number(h.height) === 105 ? Number(h.height) : 100;
       if (has(A.HAIR_COLORS, h.hairColor)) n.hairColor = h.hairColor;
       if (has(A.EYE_COLORS, h.eye)) n.eye = h.eye;
       if (has(A.SKINS, h.skin)) n.skin = h.skin;
@@ -375,11 +377,43 @@
     return A.heroSVG(h, opt);
   }
 
+  /* cosmetic height: 95, 100 or 105 percent. Saves without the field (all older saves) count as 100. */
+  const HEIGHTS = [['95', 'Shorter'], ['100', 'Standard'], ['105', 'Taller']];
+  function heightOf(h) { const v = Number(h && h.height); return v === 95 || v === 105 ? v / 100 : 1; }
+  /* the hairstyles of one body: only those with a painted picture for that body while painted art is on */
+  const HAIR_NAMES = { short: 'Short', spiky: 'Spiky', bob: 'Bob', long: 'Long', twintails: 'Twin tails', ponytail: 'Ponytail' };
+  function hairList(body) {
+    const order = A.HAIR_STYLES.map(x => x[0]);
+    if (store && store.paint && window.Paint && Paint.styles) { const ks = Paint.styles(body, order); if (ks.length) return ks.map(k => [k, HAIR_NAMES[k] || k.charAt(0).toUpperCase() + k.slice(1)]); }
+    return A.HAIR_STYLES;
+  }
+  /* the weather of one lesson day: fixed for the day, drawn as a small picture beside day, season and time */
+  const WEATHER = { Spring: ['sun', 'cloud', 'rain', 'sun', 'petal'], Summer: ['sun', 'sun', 'cloud', 'storm', 'sun'], Autumn: ['cloud', 'wind', 'rain', 'sun', 'wind'], Winter: ['snow', 'cloud', 'snow', 'sun', 'snow'] };
+  const WNAME = { sun: 'Clear', cloud: 'Cloudy', rain: 'Rain', storm: 'Storm', wind: 'Windy', snow: 'Snow', petal: 'Blossom breeze', moon: 'Clear night' };
+  function weatherOf(c, li) { let s = 0; for (const ch of c.code + '|' + li.day + '|' + li.season) s = (s * 31 + ch.charCodeAt(0)) >>> 0; const w = WEATHER[li.season][s % 5]; return li.key === 'night' && (w === 'sun' || w === 'petal') ? 'moon' : w; }
+  function weatherSVG(w, night) {
+    const cl = '<path d="M7 17a4 4 0 0 1 .6-7.9A5.5 5.5 0 0 1 18 10.5 3.3 3.3 0 0 1 17.5 17z" fill="#f6f3ff" stroke="#20254c" stroke-width="1.3" stroke-linejoin="round"/>';
+    const sun = night ? '<path d="M15.5 4.5a6 6 0 1 0 4.2 9.6A7 7 0 0 1 15.5 4.500z" fill="#ffd16a" stroke="#20254c" stroke-width="1.2" transform="translate(-3 -1)"/>' : '<circle cx="9" cy="9" r="4.2" fill="#ffd16a" stroke="#20254c" stroke-width="1.2"/><g stroke="#ffd16a" stroke-width="1.8" stroke-linecap="round"><path d="M9 1.6v2M9 14.4v2M1.6 9h2M14.4 9h2M3.8 3.8l1.4 1.4M12.800 12.800l1.4 1.4M3.8 14.2l1.4-1.4M12.800 5.2l1.4-1.4"/></g>';
+    const drops = (col, d) => `<g stroke="${col}" stroke-width="1.8" stroke-linecap="round">${d}</g>`;
+    const body = { sun: `<g transform="translate(3 3)">${sun}</g>`, moon: '<path d="M15.5 3.500a8 8 0 1 0 5 12.5A9 9 0 0 1 15.5 3.500z" fill="#ffd16a" stroke="#20254c" stroke-width="1.3"/><circle cx="6" cy="6" r="1" fill="#f6f3ff"/><circle cx="4.500" cy="13" r=".8" fill="#f6f3ff"/>',
+      cloud: `<g transform="translate(6 0) scale(.75)">${sun}</g>${cl}`, rain: cl + drops('#7fc4ff', '<path d="M8 19l-1 3M12 19l-1 3M16 19l-1 3"/>'), storm: cl + '<path d="M12.500 16l-3 4h3l-1.500 3.500 4.500-5h-3l1.500-2.500z" fill="#ffd16a" stroke="#20254c" stroke-width=".9" stroke-linejoin="round"/>',
+      snow: cl + '<g fill="#f6f3ff" stroke="#20254c" stroke-width=".7"><circle cx="8" cy="20.500" r="1.400"/><circle cx="12.500" cy="21.500" r="1.400"/><circle cx="16.500" cy="20.200" r="1.400"/></g>',
+      wind: '<g fill="none" stroke="#f6f3ff" stroke-width="2" stroke-linecap="round"><path d="M3 9h10a3 3 0 1 0-3-3M3 13.500h15a3 3 0 1 1-3 3M3 18h7"/></g>',
+      petal: `<g transform="translate(2 2)">${sun}</g><g fill="#ffb7d5" stroke="#20254c" stroke-width=".7"><ellipse cx="17" cy="16" rx="2.600" ry="1.500" transform="rotate(-30 17 16)"/><ellipse cx="12" cy="20" rx="2.300" ry="1.300" transform="rotate(20 12 20)"/><ellipse cx="20" cy="21" rx="2" ry="1.200" transform="rotate(-50 20 21)"/></g>` }[w] || '';
+    return `<svg class="wx" viewBox="0 0 24 24" width="1.25em" height="1.25em" aria-hidden="true">${body}</svg>`;
+  }
+  /* the small imperial crest: a shield with nine stars under a crown (own drawing) */
+  function crestSVG() {
+    let stars = ''; for (let i = 0; i < 9; i++) { const x = 30 + (i % 3) * 20, y = 42 + Math.floor(i / 3) * 17; stars += `<path d="M${x} ${y - 6}l1.800 4.200 4.500.4-3.400 3 1 4.400-3.900-2.300-3.900 2.300 1-4.400-3.400-3 4.500-.4z" fill="#ffd16a"/>`; }
+    return `<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M26 14l8 10 8-13 8 13 8-13 8 13 8-10-3 16H29z" fill="#ffd16a" stroke="#20254c" stroke-width="2.500" stroke-linejoin="round"/><path d="M14 30h72v34c0 22-18 34-36 42C32 98 14 86 14 64z" fill="#5a4098" stroke="#ffd16a" stroke-width="4" stroke-linejoin="round"/><path d="M14 30h72v34c0 22-18 34-36 42C32 98 14 86 14 64z" fill="none" stroke="#20254c" stroke-width="1.500" stroke-linejoin="round" transform="translate(0 0)"/>${stars}</svg>`;
+  }
+
   function renderTop() {
     const c = cur();
     $('#classBtn').innerHTML = c ? '<b>' + esc(c.code) + '</b> ▾' : 'Classes';
     $('#classBtn').title = c ? 'Back to the class list' : 'Classes';
     document.body.classList.toggle('home', !c);
+    const bc = $('#brandCrest'); if (bc && !bc.firstChild) bc.innerHTML = crestSVG();
     document.body.classList.toggle('lowfx', !!store.lowFx);
     renderClock();
     const u = $('#undoBtn'); if (u) u.disabled = !c || !undoStack.some(x => x.code === c.code);
@@ -389,8 +423,9 @@
     const c = cur(), pill = $('#daypill'), st = $('#stage'); if (!pill || !st) return;
     if (!c) { pill.textContent = ''; st.dataset.time = 'morning'; st.dataset.season = 'Spring'; return; }
     const li = lessonInfo(c), last = c.settings.cadence > 0 && c.session >= c.settings.cadence;
-    pill.innerHTML = `<span class="sun">${li.key === 'night' ? '☾' : '☀'}</span> Day ${li.day} · ${li.season} · ${li.time}`;
-    pill.title = last ? 'Last lesson before a reset' : 'One lesson is one day in the town';
+    const wx = weatherOf(c, li); pill.dataset.wx = wx;
+    pill.innerHTML = `${weatherSVG(wx, li.key === 'night')} <b>Day ${li.day}</b> · ${li.season} · ${li.time} · <span class="wxn">${WNAME[wx]}</span>`;
+    pill.title = last ? 'Last lesson before a reset' : 'One lesson is one day in the Ninth Kingdom';
     st.dataset.time = li.key; st.dataset.season = li.season;
     // the season changes half way through a lesson: fetch the next picture a little early so the change is not a blank moment
     if (li.p > 0.4 && li.p < 0.5 && !renderClock.pre) { renderClock.pre = new Image(); renderClock.pre.src = 'art/town-' + (li.season === 'Spring' ? 'summer' : 'winter') + '.jpg'; } else if (li.p < 0.4) renderClock.pre = null;
@@ -404,7 +439,7 @@
     const gap = n > 10 ? 4 : n > 6 ? 8 : 14;
     let W = el.clientWidth - 16, cw = 0, fh = 0;
     // painted figures: where each body's middle is and how far hair and gear reach to each side (in units of the figure height)
-    const fig = [...el.querySelectorAll('.card .figure canvas.paint')].map(cv => { const m = window.Paint && Paint.meta((cv.getAttribute('data-pk') || '').split('|')[0]); if (!m) return null; const ar = m.w / m.h, bc = m.bc == null ? 0.5 : m.bc; return { l: bc * ar, r: (1 - bc) * ar, bw: m.bw || ar * 0.7 }; });
+    const fig = [...el.querySelectorAll('.card .figure canvas.paint')].map(cv => { const m = window.Paint && Paint.meta((cv.getAttribute('data-pk') || '').split('|')[0]); if (!m) return null; const ar = m.w / m.h, bc = m.bc == null ? 0.5 : m.bc, card = cv.closest('.card'), hh = card && heroById(card.dataset.id), k = (m.hk || 1) * (hh ? heightOf(hh) : 1); return { l: bc * ar * k, r: (1 - bc) * ar * k, bw: (m.bw || ar * 0.7) * k }; });
     const painted = fig.length === n && fig.every(Boolean);
     let sideL = 0, sideR = 0;
     for (let pass = 0; pass < 3; pass++) {       // later passes leave room so the end figures are not cut by the screen edge
@@ -438,7 +473,7 @@
 
   function cardHTML(h, i) {
     const c = cur(), ti = teamOf(c, h), tm = c.teams > 1 && ti >= 0 ? TEAMS[ti] : null, cond = condition(h);
-    return `<div class="card ${h.id === selId ? 'sel' : ''} ${cond}" data-act="select" data-id="${h.id}">
+    return `<div class="card ${h.id === selId ? 'sel' : ''} ${cond}" style="--hp:${heightOf(h)}" data-act="select" data-id="${h.id}">
       <div class="figure" style="animation-delay:-${(i * 0.37 % 3).toFixed(2)}s">${figureHTML(h)}</div>
       ${cond !== 'ok' ? `<div class="cond" data-cond="${cond}" title="${cond === 'injured' ? 'Injured: weaker until the score is back to 0, or the teacher heals' : 'Tired: a little weaker while the score is below 0'}">${cond === 'injured' ? '<svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true"><rect x="2" y="7" width="16" height="6" rx="3" fill="#f2c9a0" stroke="#7a5a3a" stroke-width="1.2" transform="rotate(-35 10 10)"/><rect x="8" y="7" width="4" height="6" fill="#fff6e8" transform="rotate(-35 10 10)"/></svg>' : '<svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true"><path d="M4 5h6l-6 7h6M11 11h5l-5 6h5" fill="none" stroke="#4a3f8a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</div>` : ''}
       <div class="plate ${tm ? 'team' : ''} ${h.guest ? 'guest' : ''}" ${tm ? `style="--tc:${tm.color}"` : ''}>
@@ -455,15 +490,22 @@
     const codes = Object.keys(store.classes).sort();
     if (!c && codes.length) {
       el.className = 'empty';
-      el.innerHTML = `<div class="welcome wide"><h1>✦ Starfall Homeroom</h1><p>Choose your class</p>
+      const last = store.current && store.classes[store.current] ? store.current : codes[0];
+      if (!pickClass) {
+        el.innerHTML = `<div class="welcome opening"><div class="crest">${crestSVG()}</div><h1>Habit Nine Kingdoms</h1><p class="sub">The Ninth Kingdom awaits the Emperor’s warriors.</p>
+          <div class="row center"><button class="btn big primary" data-act="switchClass" data-code="${esc(last)}">Continue · ${esc(last)}</button>
+          <button class="btn big" data-act="pickClass">Classes</button></div></div>`;
+        return;
+      }
+      el.innerHTML = `<div class="welcome wide"><h1>Habit Nine Kingdoms</h1><p>Choose your class</p>
         <div class="tiles">${codes.map(k => { const x = store.classes[k]; return `<button class="tile" data-act="switchClass" data-code="${k}"><b>${esc(k)}</b><span>${x.heroes.length} student${x.heroes.length === 1 ? '' : 's'} · day ${x.session}</span></button>`; }).join('')}
         <button class="tile new" data-act="classes"><b>＋</b><span>New class, import or delete</span></button></div></div>`;
       return;
     }
     if (!c) {
       el.className = 'empty';
-      el.innerHTML = `<div class="welcome"><h1>✦ Starfall Homeroom</h1>
-        <p>Turn class participation into an adventure. Create a class, add your students, and click to reward them.</p>
+      el.innerHTML = `<div class="welcome opening"><div class="crest">${crestSVG()}</div><h1>Habit Nine Kingdoms</h1>
+        <p class="sub">Turn class participation into an adventure. Create a class, add your students, and click to reward them.</p>
         <div class="row center"><button class="btn big primary" data-act="classes">Create a class</button>
         <button class="btn big" data-act="demo">Try a demo class</button></div></div>`;
       return;
@@ -608,19 +650,20 @@
   let ed = null;
   function openEditor(id, guest) {
     const c = cur(); if (!c) return;
-    if (id) { const h = heroById(id); if (!h) return; ed = { id, name: h.name, gender: h.gender, hair: h.hair, hairColor: h.hairColor, eye: h.eye, skin: h.skin, cls: h.cls, guest: !!h.guest }; }
-    else { const n = newHero('', 'f'); ed = { id: null, name: '', gender: n.gender, hair: n.hair, hairColor: n.hairColor, eye: n.eye, skin: n.skin, cls: null, guest: !!guest }; }
+    if (id) { const h = heroById(id); if (!h) return; ed = { id, name: h.name, gender: h.gender, hair: h.hair, hairColor: h.hairColor, eye: h.eye, skin: h.skin, height: String(Math.round(heightOf(h) * 100)), cls: h.cls, guest: !!h.guest }; }
+    else { const n = newHero('', 'f'); ed = { id: null, name: '', gender: n.gender, hair: n.hair, hairColor: n.hairColor, eye: n.eye, skin: n.skin, height: '100', cls: null, guest: !!guest }; }
     drawEditor(true);
   }
   function drawEditor(focus) {
     const sw = (list, key, field) => list.map(x => `<button class="sw ${ed[field] === x[0] ? 'on' : ''}" style="background:${x[1]}" title="${x[0]}" data-act="edSet" data-f="${field}" data-v="${x[0]}"></button>`).join('');
     const seg = (list, field) => list.map(x => `<button class="btn sm ${ed[field] === x[0] ? 'on' : ''}" data-act="edSet" data-f="${field}" data-v="${x[0]}">${x[1]}</button>`).join('');
     modal(`<h2>${ed.id ? 'Edit ' + (ed.guest ? 'guest' : 'student') : ed.guest ? 'New guest (today only)' : 'New student'}</h2>
-      <div class="edgrid"><div class="edprev" id="edPrev">${figureHTML(Object.assign({ id: ed.id || 'new' }, ed))}</div>
+      <div class="edgrid"><div class="edprev" id="edPrev" style="--hp:${Number(ed.height) / 100}"><div class="edstage">${figureHTML(Object.assign({ id: ed.id || 'new' }, ed))}</div><div class="edface">${figureHTML(Object.assign({ id: ed.id || 'new' }, ed))}</div></div>
       <div class="edform">
         <label>Name<input id="edName" class="in" maxlength="24" value="${esc(ed.name)}" placeholder="Student name" autocomplete="off"></label>
         <div class="fl"><span>Body</span><div class="row tight">${seg([['f', 'Female'], ['m', 'Male']], 'gender')}</div></div>
-        <div class="fl"><span>Hairstyle</span><div class="row tight wrap">${seg(A.HAIR_STYLES, 'hair')}</div></div>
+        <div class="fl"><span>Hairstyle</span><div class="row tight wrap" id="edHair">${seg(hairList(ed.gender), 'hair')}</div></div>
+        <div class="fl"><span>Height</span><div class="row tight" id="edHeight">${seg(HEIGHTS, 'height')}</div></div>
         <div class="fl"><span>Hair color</span><div class="row tight wrap">${sw(A.HAIR_COLORS, 0, 'hairColor')}</div></div>
         <div class="fl" ${store.paint ? 'hidden' : ''}><span>Eyes</span><div class="row tight wrap">${sw(A.EYE_COLORS, 0, 'eye')}</div></div>
         <div class="fl"><span>Skin</span><div class="row tight wrap">${sw(A.SKINS, 0, 'skin')}</div></div>
@@ -641,7 +684,7 @@
       if (ed.guest ? guests(c) >= MAX_GUESTS : regulars(c) >= MAX_REGULAR) return toast(ed.guest ? 'Only ' + MAX_GUESTS + ' guests at a time.' : 'Only ' + MAX_REGULAR + ' enrolled students. Add a visitor as a guest.');
       h = newHero(name, ed.gender); h.guest = !!ed.guest; c.heroes.push(h);
     }
-    Object.assign(h, { name, gender: ed.gender, hair: ed.hair, hairColor: ed.hairColor, eye: ed.eye, skin: ed.skin });
+    Object.assign(h, { name, gender: ed.gender, hair: ed.hair, hairColor: ed.hairColor, eye: ed.eye, skin: ed.skin, height: [95, 100, 105].includes(Number(ed.height)) ? Number(ed.height) : 100 });
     ed = null; save(); render(); openRoster();
   }
 
@@ -709,7 +752,7 @@
   }
   /* ----- places: the older activities live behind three doors ----- */
   const PLACES = {
-    town: ['Town', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold']]],
+    town: ['The Ninth Kingdom', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold']]],
     map: ['World Map', [['raid', '🐉 Dragon’s Lair', 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 'A five-room run for the end of class']]],
     arena: ['Arena', [['board', '🏯 Castle Board', 'Teams place castles: five in a row wins'], ['quiz', '📋 Question Board', 'Ask from an imported Jeopardy game']]]
   };
@@ -938,8 +981,9 @@
       case 'classes': openClasses(); break;
       case 'createClass': createClass(); break;
       case 'switchClass': store.current = t.dataset.code; atHome = false; selId = null; dockMode = null; saveLocal(); render(); closeModal(); break;
-      case 'home': atHome = true; selId = null; closeModal(); render(); break;
-      case 'classBtn': if (cur()) { atHome = true; selId = null; render(); } else openClasses(); break;
+      case 'home': atHome = true; pickClass = false; selId = null; closeModal(); render(); break;
+      case 'pickClass': pickClass = true; render(); break;
+      case 'classBtn': if (cur()) { atHome = true; pickClass = true; selId = null; render(); } else if (Object.keys(store.classes).length && !pickClass) { pickClass = true; render(); } else openClasses(); break;
       case 'startOver': openStartOver(); break;
       case 'resetGo': if (c && RESETS[t.dataset.v]) { const mode = t.dataset.v; askConfirm('Start over: ' + RESETS[mode][0] + '?', '<p class="warn">Class ' + esc(c.code) + ': ' + RESETS[mode][1] + ' This cannot be undone.</p>', 'Yes, start over', () => { doReset(c, mode); save(); selId = null; render(); closeModal(); toast('Class ' + c.code + ' started over: ' + RESETS[mode][0].toLowerCase() + '.'); }, true); } break;
       case 'delClass': {
@@ -965,7 +1009,7 @@
       }, true); break;
       case 'bulkOpen': openBulk(); break;
       case 'bulkAdd': { const n = addNames(c, $('#bulkTxt').value); save(); render(); openRoster(); toast(n ? n + ' added.' : 'No names found.'); break; }
-      case 'edSet': ed[t.dataset.f] = t.dataset.v; drawEditor(false); break;
+      case 'edSet': ed[t.dataset.f] = t.dataset.v; if (t.dataset.f === 'gender' && !hairList(ed.gender).some(x => x[0] === ed.hair)) ed.hair = hairList(ed.gender)[0][0]; drawEditor(false); break;
       case 'edRandom': { const n = newHero('x', ed.gender); Object.assign(ed, { hair: n.hair, hairColor: n.hairColor, eye: n.eye, skin: n.skin }); drawEditor(false); break; }
       case 'edSave': saveEditor(); break;
       case 'pickClass': openClassPicker(id); break;

@@ -1,3 +1,23 @@
+# HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
+
+Working title is now exactly "Habit Nine Kingdoms" (was Starfall Homeroom). Home city: The Ninth Kingdom. Save key stays `h9rpg.v1`.
+James's go-ahead 2026-12-22 03:36 UTC: Imperial Indigo (#20254C frames, #F6F3FF light panels, #5A4098 active, #FFD16A gold), build the design brief in stages on the preview, starting with opening screen, town UI and character editor. No merge, no live change, no Tower changes. Credits: all Starfall / Habit Nine Kingdoms spend together, hard ceiling 40,000.
+
+Done in stage 1 (preview version 1797912433-9fc6, all 337 checksums equal to this folder; live RPG still 1797758220-578a):
+- Opening screen (crest, title, Continue · last class, Classes), title in the top bar, town place renamed The Ninth Kingdom.
+- Imperial Indigo theme: block at the end of app.css. Light dialogs are `.modal:not(.arena)`; battle, dungeon, board and question board (`.modal.arena`) are still the old dark look.
+- Day badge with a weather picture (weatherOf: fixed per class, day and season).
+- Height: paint-data.js has landmarks per figure (fx, fy face centre, f0 hairline, f1 chin, ft feet, hk = factor that makes feet-to-face length equal). CSS sizes the town figure by --hk and the student's --hp (hero.height 95 / 100 / 105, default 100, old saves become 100). Dungeon and battle figures do not use this yet.
+- Round portraits are placed from the face landmarks (dock, shop selector, roster, editor preview).
+- Editor: Height row, face preview, hairstyle list comes from the pictures that exist for the chosen body (Paint.styles).
+- Masks: artbuild/fixmasks.py rebuilt all 216 hair and skin masks and wrote the landmarks (free). Pink crown on pale hair is gone. Still there: small pink triangles of forehead between fringe strands (knight_f, priest_f), thin red slivers at some hair edges, rogue hands stay light, small remnants on mage_f_long cape.
+- Tests: t14.js is new (opening screen, old save, heights at 1/8/12/14 with guests, portraits; plants --plant-height, --plant-face, --plant-save). t10's "one figure height" check became feet line + feet-to-face length, because picture boxes now differ on purpose. Tests that reopen a class click the Continue button.
+- Paid proofs, NOT in the game, waiting for James: ten male hairstyles and eight expressions (project files h9-rpg-town-preview/proofs-hnk-1/, sheet-14). 328 credits. Ledger 7,900 of 40,000.
+
+Not started (later stages of his brief): White / Dark / Red Mage split with free one-time choice for old mages, ten hairstyles per body and eight expressions in the game, level looks, town life remarks and guard at the gate, maps and Wheel of Destiny, shop filters and locked curios, dragon gallery, 17 x 17 board with castle choice, dungeon staging, music and effects toggles, Special Training level rule (he wants to confirm battle XP first).
+
+Next three things: 1. James's verdict on stage 1 and on the two proofs. 2. Mage split with save migration. 3. Town life remarks and guard at the gate.
+
 # Starfall Homeroom (H9 anime RPG) handoff
 
 ## FIVE TASKS (2026-12-21 11:00 UTC, preview only, NOT live, NOT merged)
