@@ -59,8 +59,14 @@
     if (!low) { let i = 0; const a = el.querySelector('.rshown'), b = el.querySelector('.rhid');
       typing = setInterval(() => { i = Math.min(text.length, i + 2); a.textContent = text.slice(0, i); b.textContent = text.slice(i); if (i >= text.length) clearInterval(typing); }, 28); }
   }
-  /* the guard stands by the gate tower; clicking him is the same as Walk Around Town, and he speaks first */
-  function guard() { const st = $('#stage'); if (!st || $('#gateGuard')) return; const b = document.createElement('button'); b.id = 'gateGuard'; b.dataset.act = 'guard'; b.title = 'Talk to the guard'; b.innerHTML = '<img src="art/npc-guard.webp" alt="The guard at the gate">'; st.appendChild(b); }
+  /* The guard keeps watch from the wall walk beside the gate tower, behind the smithy roof. He is pinned to a spot in the town PICTURE
+     (not the screen), so he stays behind the roof line at every screen size; the roof hides his legs. Clicking him = Walk Around Town, and he speaks first. */
+  const POST = { x: 1722, y: 180, h: 214, w: 103, roofL: 0.61, roofR: 0.88 };       // in pixels of the 1920 x 1084 town picture
+  function place() { const st = $('#stage'), g = $('#gateGuard'); if (!st || !g) return; const W = st.clientWidth, H = st.clientHeight, s = Math.max(W / 1920, H / 1084), ox = (W - 1920 * s) * 0.5, oy = (H - 1084 * s) * 0.3;
+    g.style.left = (ox + POST.x * s) + 'px'; g.style.top = (oy + POST.y * s) + 'px'; g.style.height = (POST.h * s) + 'px'; g.style.width = (POST.w * s) + 'px'; }
+  function guard() { const st = $('#stage'); if (!st || $('#gateGuard')) return; const b = document.createElement('button'); b.id = 'gateGuard'; b.dataset.act = 'guard'; b.title = 'Talk to the guard';
+    b.style.clipPath = `polygon(0 0, 100% 0, 100% ${POST.roofR * 100}%, 0 ${POST.roofL * 100}%)`; b.innerHTML = '<img src="art/npc-guard.webp" alt="The guard at the gate">'; st.insertBefore(b, st.children[1] || null); place();
+    window.addEventListener('resize', place); if (window.ResizeObserver) new ResizeObserver(place).observe(st); }
   guard();
   function act(a) { if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
   /* leaving the town view (a menu, another class, ending the lesson) puts the remark away */

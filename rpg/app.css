@@ -516,19 +516,23 @@ body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
 
 /* Wheel of Destiny: a scene in the town square, gold and indigo */
 .modal.wheelm { width: min(1240px, 97vw); max-width: none; padding: 0; overflow: hidden; border: 3px solid #20254c; box-shadow: 0 0 0 3px #ffd16a, 0 20px 50px rgba(0, 0, 0, .5); background: #20254c; }
-.wscene { background-size: cover; background-position: center; padding: 10px 18px 14px; color: #f6f3ff; }
-.wtitle { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0 0 4px; } .wtitle h2 { margin: 0; font-size: 34px; color: #ffd16a; text-shadow: 0 2px 0 #20254c, 0 0 14px rgba(255, 209, 106, .5); letter-spacing: .5px; }
+.wscene { position: relative; background-size: cover; background-position: center; padding: 10px 18px 14px; color: #f6f3ff; overflow: hidden; } .wscene > * { position: relative; }
+.wscene > .wstars { position: absolute; inset: 0; pointer-events: none; opacity: .9; animation: wtwinkle 5s ease-in-out infinite; background-image: radial-gradient(1.6px 1.6px at 6% 12%, #fff, transparent), radial-gradient(1.2px 1.2px at 14% 62%, #cfe9ff, transparent), radial-gradient(2px 2px at 23% 30%, #fff, transparent), radial-gradient(1.3px 1.3px at 37% 84%, #e9dcff, transparent), radial-gradient(1.5px 1.5px at 44% 8%, #fff, transparent), radial-gradient(1.2px 1.2px at 52% 52%, #cfe9ff, transparent), radial-gradient(2px 2px at 58% 92%, #fff, transparent), radial-gradient(1.4px 1.4px at 3% 88%, #fff, transparent), radial-gradient(1.2px 1.2px at 31% 55%, #fff, transparent), radial-gradient(1.6px 1.6px at 49% 30%, #e9dcff, transparent), radial-gradient(1.3px 1.3px at 18% 94%, #fff, transparent), radial-gradient(1.5px 1.5px at 96% 6%, #fff, transparent), radial-gradient(1.3px 1.3px at 98% 70%, #cfe9ff, transparent); }
+@keyframes wtwinkle { 50% { opacity: .45; } } .lowfx .wstars, .lowfx .waura { animation: none; }
+.waura { position: absolute; left: 50%; top: calc(50% + 8px); width: 121%; height: auto; transform: translate(-50%, -50%); animation: wturn 160s linear infinite; pointer-events: none; }
+@keyframes wturn { to { transform: translate(-50%, -50%) rotate(-360deg); } }
+.wtitle { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0 0 4px; } .wtitle h2 { margin: 0; font-size: 34px; color: #ffe9b0; text-shadow: 0 2px 0 #20254c, 0 0 12px rgba(180, 150, 255, .95), 0 0 26px rgba(120, 220, 255, .6); letter-spacing: 1.5px; }
 .wtitle i { font-style: normal; color: #ffd16a; font-size: 22px; } .wtitle small { font-size: 15px; color: #e4defb; margin-left: 8px; }
 .wheelcols { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(330px, 1fr); gap: 18px; align-items: start; }
-.wheelbox { position: relative; width: min(58vh, 100%); margin: 0 auto; padding-top: 16px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .5)); } .wheelbox canvas { display: block; width: 100%; height: auto; }
-.wpointer { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 0; height: 0; border-left: 17px solid transparent; border-right: 17px solid transparent; border-top: 40px solid #ffd16a; z-index: 2; filter: drop-shadow(0 0 0 #20254c) drop-shadow(0 2px 0 #20254c) drop-shadow(2px 0 0 #20254c) drop-shadow(-2px 0 0 #20254c); }
+.wheelbox { position: relative; width: min(52vh, 86%); margin: 4.5vh auto 3.5vh; padding-top: 16px; } .wheelbox #wheelCv { position: relative; display: block; width: 100%; height: auto; filter: drop-shadow(0 0 16px rgba(150, 120, 255, .75)); }
+.wpointer { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 0; height: 0; border-left: 17px solid transparent; border-right: 17px solid transparent; border-top: 40px solid #bff3ff; z-index: 2; filter: drop-shadow(0 0 0 #20254c) drop-shadow(0 2px 0 #20254c) drop-shadow(2px 0 0 #20254c) drop-shadow(-2px 0 0 #20254c); }
 .wcount { text-align: center; font-size: 18px; margin: 4px 0; color: #f6f3ff; text-shadow: 0 1px 0 #20254c; } .wcount b { font-size: 24px; color: #ffd16a; }
 .modal.wheelm .wheelleft > #wheelTop .btn { color: #20254c; background: #f6f3ff; border-color: #8f86c9; } .modal.wheelm .wheelleft > #wheelTop .btn.primary { background: linear-gradient(#ffe08a, #ffd16a); border-color: #b9770e; }
-.modal.wheelm .wspin { font-size: 26px; padding: 6px 34px; box-shadow: 0 0 0 3px #20254c, 0 0 18px rgba(255, 209, 106, .7); } .modal.wheelm .btn:disabled { opacity: .5; }
-.wwin { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 auto 8px; width: max-content; max-width: 100%; background: linear-gradient(#fff6dc, #ffe6a3); border: 3px solid #20254c; border-radius: 14px; box-shadow: 0 0 0 3px #ffd16a; padding: 4px 26px 4px 10px; color: #20254c; }
+.modal.wheelm .wspin { font-size: 26px; padding: 6px 34px; box-shadow: 0 0 0 3px #20254c, 0 0 20px rgba(170, 140, 255, .95), 0 0 36px rgba(120, 220, 255, .5); } .modal.wheelm .btn:disabled { opacity: .5; }
+.wwin { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 auto 8px; position: relative; filter: drop-shadow(0 0 14px rgba(170, 140, 255, .9)); width: max-content; max-width: 100%; background: linear-gradient(#fff6dc, #ffe6a3); border: 3px solid #20254c; border-radius: 14px; box-shadow: 0 0 0 3px #ffd16a; padding: 4px 26px 4px 10px; color: #20254c; }
 .wwin span { display: block; font-size: 16px; } .wwin b { display: block; font-size: 34px; line-height: 1.1; } .wwfig { width: 74px; height: 74px; flex: none; border-radius: 50%; overflow: hidden; border: 3px solid #20254c; background: #8f86c9; }
 .wwfig .figure, .wwfig canvas, .wface canvas { display: block; }
-.wpanel { background: rgba(246, 243, 255, .96); color: #20254c; border: 3px solid #20254c; border-radius: 14px; box-shadow: 0 0 0 2px #ffd16a; padding: 8px 10px; }
+.wpanel { background: rgba(246, 243, 255, .95); color: #20254c; border: 3px solid #20254c; border-radius: 14px; box-shadow: 0 0 0 2px #ffd16a, 0 0 22px rgba(150, 120, 255, .6); padding: 8px 10px; }
 .wph { font-size: 20px; } .wallm { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; padding: 4px 8px; background: #20254c; color: #ffd16a; border-radius: 10px; font-weight: 600; font-size: 17px; }
 .wallm .wmult b { color: #fff; min-width: 58px; } .wallm .btn { background: #f6f3ff; color: #20254c; }
 .wlist { display: flex; flex-direction: column; gap: 3px; max-height: 56vh; overflow: auto; }
@@ -542,24 +546,22 @@ body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
 @media (max-height: 800px) { .wname { font-size: 16px; padding: 1px; } .wlist { max-height: 50vh; } .wface { width: 28px; height: 28px; } .wtitle h2 { font-size: 28px; } }
 /* town remarks: an RPG message window */
 #remark { position: absolute; left: 0; right: 0; top: 7%; padding-left: 10%; box-sizing: border-box; display: flex; justify-content: center; z-index: 6; pointer-events: none; }
-.rpgbox { pointer-events: auto; position: relative; width: min(860px, 78%); min-height: 132px; box-sizing: border-box; padding: 26px 22px 46px 168px; color: #fff;
+.rpgbox { pointer-events: auto; position: relative; width: min(860px, 78%); min-height: 150px; box-sizing: border-box; padding: 28px 22px 48px 150px; color: #fff;
   background: linear-gradient(180deg, rgba(46, 54, 128, .96), rgba(24, 28, 74, .97)); border: 3px solid #f6f3ff; border-radius: 12px; box-shadow: 0 0 0 3px #20254c, 0 0 0 5px #ffd16a, 0 12px 30px rgba(0, 0, 0, .45); }
 .rpgbox::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(255, 209, 106, .55); border-radius: 7px; pointer-events: none; }
-.rface { position: absolute; left: 16px; bottom: 12px; width: 132px; height: 150px; overflow: hidden; border-radius: 10px; border: 3px solid #ffd16a; background: linear-gradient(#8f86c9, #5a4098); box-shadow: 0 0 0 2px #20254c; }
-.rface img { position: absolute; left: 50%; top: 4px; height: 290px; transform: translateX(-50%); }
-.rpgbox .rwho { position: absolute; left: 160px; top: -19px; background: linear-gradient(#ffe08a, #ffd16a); color: #20254c; border: 3px solid #20254c; border-radius: 9px; padding: 1px 16px; font-size: 20px; letter-spacing: .3px; }
+.rface { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 118px; overflow: hidden; border-radius: 10px; border: 3px solid #ffd16a; background: linear-gradient(#8f86c9, #5a4098); box-shadow: 0 0 0 2px #20254c; }
+.rface img { position: absolute; left: 50%; top: 3px; height: 250px; transform: translateX(-50%); }
+.rpgbox .rwho { position: absolute; left: 146px; top: -19px; background: linear-gradient(#ffe08a, #ffd16a); color: #20254c; border: 3px solid #20254c; border-radius: 9px; padding: 1px 16px; font-size: 20px; letter-spacing: .3px; }
 .rpgbox .rtext { margin: 0; font-size: 26px; line-height: 1.32; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); } .rhid { visibility: hidden; }
 .rbtns { position: absolute; right: 14px; bottom: 9px; display: flex; gap: 8px; }
 .rpgbox .btn { min-height: 0; padding: 3px 14px; font-size: 17px; color: #fff; background: rgba(255, 255, 255, .12); border: 2px solid rgba(246, 243, 255, .7); border-radius: 9px; } .rpgbox .btn:hover { background: rgba(255, 255, 255, .25); }
 .rpgbox .rnext { color: #20254c; background: linear-gradient(#ffe08a, #ffd16a); border-color: #b9770e; } .rnext i { display: inline-block; font-style: normal; animation: rbob 1s ease-in-out infinite; } .lowfx .rnext i { animation: none; }
 @keyframes rbob { 50% { transform: translateY(3px); } }
-#gateGuard { position: absolute; right: 2.2%; top: 15%; height: 25%; padding: 0; border: 0; background: none; cursor: pointer; z-index: 2; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .35)); } #gateGuard img { height: 100%; display: block; }
-#gateGuard:hover { filter: drop-shadow(0 0 6px #ffd16a); } #stage:has(.welcome) #gateGuard { display: none; }
+#gateGuard { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; z-index: 3; }
+#stage[data-time=evening] #gateGuard img { filter: brightness(.86) sepia(.2); } #stage[data-time=night] #gateGuard img { filter: brightness(.55) saturate(.8); } #gateGuard img { height: 100%; width: 100%; object-fit: contain; object-position: top; display: block; }
+#gateGuard:hover img { filter: brightness(1.15) drop-shadow(0 0 5px #ffd16a); } #stage:has(.welcome) #gateGuard { display: none; }
 /* shop: the merchant */
 .shophead { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 6px; } .shophead .merchant { height: 96px; flex: none; } .shophead h2 { margin: 0; }
 .msay { margin: 4px 0 0; display: inline-block; background: #fff; border: 2px solid #20254c; border-radius: 12px 12px 12px 2px; padding: 3px 12px; font-size: 17px; color: #20254c; }
 .lvnote { margin: 0 0 8px; font-size: 16px; color: #45486e; }
 .rpgbox .rnext:hover { background: linear-gradient(#fff1c2, #ffe08a); }
-/* the guard's post: a small stone ledge on the gate tower, so he does not float */
-#gateGuard::after { content: ''; position: absolute; left: -14%; right: -14%; bottom: -9%; height: 15%; z-index: -1; border-radius: 4px; border: 2px solid #4a4a5e;
-  background: repeating-linear-gradient(90deg, #b9b4a6 0 22%, #8f8a7e 22% 24%), #b9b4a6; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .45), 0 4px 5px rgba(0, 0, 0, .4); }

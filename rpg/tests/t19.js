@@ -75,6 +75,12 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
   assert.ok(faces.every(f => f[1]) && faces.length >= 7, 'every speaker has a picture: ' + JSON.stringify(faces));
   const rb = await p.locator('#remark .rpgbox').boundingBox(), day = await p.locator('#daypill').boundingBox(), card = await p.locator('#party .card >> nth=0').boundingBox();
   assert.ok(rb.x >= day.x + day.width || rb.y >= day.y + day.height, 'the window does not cover the day badge'); assert.ok(rb.y + rb.height < card.y + card.height - 90, 'the window stays above the name plates and score buttons');
+  if (process.argv.includes('--plant-face')) await p.evaluate(() => { const f = document.querySelector('#remark .rface'); f.style.top = '-30px'; });
+  const fb = await p.locator('#remark .rface').boundingBox(); assert.ok(fb.x >= rb.x && fb.y >= rb.y && fb.x + fb.width <= rb.x + rb.width && fb.y + fb.height <= rb.y + rb.height, "the speaker's picture is fully inside the window: " + JSON.stringify([fb, rb]));
+  // the guard is pinned to the town picture: same place in the picture at another screen size
+  const spot = async () => p.evaluate(() => { const st = document.querySelector('#stage'), g = document.querySelector('#gateGuard').getBoundingClientRect(), r = st.getBoundingClientRect(), s = Math.max(r.width / 1920, r.height / 1084); return [(g.left - r.left - (r.width - 1920 * s) / 2) / s, (g.top - r.top - (r.height - 1084 * s) * 0.3) / s, g.height / s].map(Math.round); });
+  const s1 = await spot(); await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(300); const s2 = await spot(); await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(200);
+  assert.deepStrictEqual(s2, s1, 'the guard keeps his place in the picture at 1920 x 1080');
   if (SHOTS) await p.screenshot({ path: SHOTS + 'remark.png' });
   await reset(); assert.strictEqual(await p.evaluate(() => { window.Game && document.querySelector('[data-act=home]'); return 1; }), 1);
   assert.deepStrictEqual(errs, [], 'no page errors'); console.log('ALL STAGE 6 CHECKS PASSED'); await b.close(); process.exit(0);

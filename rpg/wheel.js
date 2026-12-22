@@ -26,7 +26,7 @@
   function shuffle() { if (W.spin) return; const a = W.entries, was = a.join(','), mixed = new Set(a).size > 1;      // always a new order when one is possible
     for (let tries = 0; tries < 20; tries++) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } if (!mixed || a.join(',') !== was) break; }
     W.win = null; draw(); }
-  const PAL = ['#5a4098', '#2b6cb0', '#1f8a70', '#b7791f', '#b83280', '#c05621', '#2c7a7b', '#7b4bc4', '#9b2c2c', '#2f855a', '#3c4a9a', '#975a16', '#8a3ea8', '#2a5d8f'];
+  const PAL = ['#4b2f9e', '#1f5aa0', '#12776f', '#8a2f96', '#2c44ad', '#a0336f', '#1b6d8c', '#6a37b8', '#255a86', '#7b2f66', '#3a3a9a', '#0f6a62', '#5a2fa8', '#99507a'];       // midnight jewel tones
   const colOf = id => PAL[Math.max(0, cls().heroes.findIndex(h => h.id === id)) % PAL.length];
   const season = () => { try { return window.__game.lessonInfo(cls()).season.toLowerCase(); } catch (e) { return 'spring'; } };
   /* The wheel is painted once per change into its own picture; turning it is then one cheap draw per frame. */
@@ -40,7 +40,9 @@
     W.entries.forEach((id, i) => { const a0 = i * step - Math.PI / 2 - step / 2;
       x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, ri, a0, a0 + step); x.closePath(); x.fillStyle = colOf(id); x.fill();
       const g = x.createRadialGradient(0, 0, ri * 0.15, 0, 0, ri); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.6, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); x.fillStyle = g; x.fill();   // painted shading
-      x.strokeStyle = 'rgba(255,209,106,.9)'; x.lineWidth = n > 60 ? 0.7 : 2; x.stroke();
+      x.strokeStyle = 'rgba(255,221,150,.85)'; x.lineWidth = n > 60 ? 0.7 : 1.6; x.stroke();
+      if (n <= 60) { x.save(); x.clip(); let seed = i * 7919 + 13; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };       // a few fixed stars in each wedge
+        for (let k = 0; k < 7; k++) { const a = a0 + rnd() * step, q = ri * (0.2 + rnd() * 0.75), z = 0.6 + rnd() * 1.5; x.beginPath(); x.arc(Math.cos(a) * q, Math.sin(a) * q, z, 0, Math.PI * 2); x.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.45).toFixed(2) + ')'; x.fill(); } x.restore(); }
       x.save(); x.rotate(a0 + step / 2); x.font = '600 ' + fs.toFixed(1) + 'px Fredoka, sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle';
       let name = hero(id).name; const maxW = ri * 0.66; while (name.length > 3 && x.measureText(name).width > maxW) name = name.replace(/…$/, '').slice(0, -1) + '…';
       if (fs >= 13) { x.lineWidth = Math.max(2, fs / 6); x.strokeStyle = 'rgba(20,22,56,.85)'; x.lineJoin = 'round'; x.strokeText(name, ri - 14, 0); }
@@ -49,12 +51,24 @@
     const rim = x.createRadialGradient(0, 0, ri, 0, 0, r - 3); rim.addColorStop(0, '#8a5a0a'); rim.addColorStop(0.25, '#ffd16a'); rim.addColorStop(0.55, '#fff1c2'); rim.addColorStop(0.8, '#e0a93a'); rim.addColorStop(1, '#7a4c06');
     x.beginPath(); x.arc(0, 0, r - 3, 0, Math.PI * 2); x.moveTo(ri, 0); x.arc(0, 0, ri, 0, Math.PI * 2, true); x.fillStyle = rim; x.fill('evenodd');
     x.beginPath(); x.arc(0, 0, r - 3, 0, 7); x.strokeStyle = '#20254c'; x.lineWidth = 4; x.stroke(); x.beginPath(); x.arc(0, 0, ri, 0, 7); x.lineWidth = 3; x.stroke();
-    const studs = 24; for (let i = 0; i < studs; i++) { const a = i * Math.PI * 2 / studs, q = (r - 3 + ri) / 2; x.beginPath(); x.arc(Math.cos(a) * q, Math.sin(a) * q, i % 2 ? 4.5 : 6.5, 0, 7); x.fillStyle = i % 2 ? '#5a4098' : '#f6f3ff'; x.fill(); x.strokeStyle = '#20254c'; x.lineWidth = 1.5; x.stroke(); }
-    const hub = x.createRadialGradient(-6, -8, 4, 0, 0, r * 0.17); hub.addColorStop(0, '#fff1c2'); hub.addColorStop(0.6, '#ffd16a'); hub.addColorStop(1, '#a8720f');
-    x.beginPath(); x.arc(0, 0, r * 0.17, 0, 7); x.fillStyle = hub; x.fill(); x.strokeStyle = '#20254c'; x.lineWidth = 3; x.stroke();
-    x.beginPath(); x.arc(0, 0, r * 0.125, 0, 7); x.fillStyle = '#20254c'; x.fill(); star(x, 0, 0, r * 0.085, '#ffd16a');
+    const studs = 24; for (let i = 0; i < studs; i++) { const a = i * Math.PI * 2 / studs, q = (r - 3 + ri) / 2; x.beginPath(); x.arc(Math.cos(a) * q, Math.sin(a) * q, i % 2 ? 4.5 : 6.5, 0, 7); const gx = Math.cos(a) * q, gy = Math.sin(a) * q, gg = x.createRadialGradient(gx - 1.5, gy - 1.5, 0.5, gx, gy, 7); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.45, i % 2 ? '#b79cff' : '#7fe7ff'); gg.addColorStop(1, i % 2 ? '#4b2f9e' : '#1b6d8c'); x.fillStyle = gg; x.fill(); x.strokeStyle = '#20254c'; x.lineWidth = 1.5; x.stroke(); }
+    /* the hub: a crystal orb in a gold ring */
+    x.beginPath(); x.arc(0, 0, r * 0.185, 0, Math.PI * 2); x.fillStyle = rim; x.fill(); x.strokeStyle = '#20254c'; x.lineWidth = 3; x.stroke();
+    const orb = x.createRadialGradient(-r * 0.04, -r * 0.05, 2, 0, 0, r * 0.15); orb.addColorStop(0, '#ffffff'); orb.addColorStop(0.25, '#bff3ff'); orb.addColorStop(0.6, '#7b5cf0'); orb.addColorStop(1, '#1a1450');
+    x.beginPath(); x.arc(0, 0, r * 0.15, 0, Math.PI * 2); x.fillStyle = orb; x.fill(); x.strokeStyle = '#20254c'; x.lineWidth = 2; x.stroke(); star(x, 0, 0, r * 0.075, 'rgba(255,241,194,.92)');
     return (wheelImg = c);
   }
+  /* the magic circle behind the wheel: thin gold rings, tick marks and twelve signs (stars, moons, diamonds). Painted once. */
+  function paintAura(cv) { const x = cv.getContext('2d'), S = cv.width, r = S / 2; x.clearRect(0, 0, S, S); x.save(); x.translate(r, r);
+    const glow = x.createRadialGradient(0, 0, r * 0.55, 0, 0, r); glow.addColorStop(0, 'rgba(140,110,255,.55)'); glow.addColorStop(0.55, 'rgba(90,200,255,.22)'); glow.addColorStop(1, 'rgba(90,200,255,0)'); x.fillStyle = glow; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(255,221,150,.85)'; x.lineWidth = 2; [0.985, 0.9].forEach(q => { x.beginPath(); x.arc(0, 0, r * q, 0, Math.PI * 2); x.stroke(); });
+    x.lineWidth = 1; for (let i = 0; i < 72; i++) { const a = i * Math.PI / 36; x.beginPath(); x.moveTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9); x.lineTo(Math.cos(a) * r * (i % 6 ? 0.915 : 0.94), Math.sin(a) * r * (i % 6 ? 0.915 : 0.94)); x.stroke(); }
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + Math.PI / 12, cx = Math.cos(a) * r * 0.943, cy = Math.sin(a) * r * 0.943, z = r * 0.03; x.save(); x.translate(cx, cy); x.rotate(a + Math.PI / 2);
+      if (i % 3 === 0) star(x, 0, 0, z * 1.25, '#ffe9b0');
+      else if (i % 3 === 1) { x.beginPath(); x.arc(0, 0, z, 0, Math.PI * 2); x.fillStyle = '#d9d0ff'; x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(z * 0.5, -z * 0.2, z * 0.85, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }
+      else { x.beginPath(); x.moveTo(0, -z * 1.2); x.lineTo(z * 0.8, 0); x.lineTo(0, z * 1.2); x.lineTo(-z * 0.8, 0); x.closePath(); x.fillStyle = '#9fefff'; x.fill(); }
+      x.restore(); }
+    x.restore(); }
   /* which wedge is under the pointer at the top for a given turn of the wheel */
   const indexAt = angle => { const n = W.entries.length; if (!n) return -1; const step = Math.PI * 2 / n; return ((Math.round(-angle / step) % n) + n) % n; };
   function frame(t) {
@@ -94,15 +108,16 @@
       : win ? `<div class="wwin"><span class="wwfig">${G.figureHTML(win)}</span><div><span>The wheel has chosen</span><b id="wheelWinner">${esc(win.name)}</b></div></div><div class="row center wrap"><button class="btn primary" data-act="wheelKeep">Keep on the wheel</button><button class="btn" data-act="wheelRemoveOne">Remove this copy</button><button class="btn" data-act="wheelRemoveAll">Remove all copies of ${esc(win.name)}</button></div>`
       : `<div class="row center wrap"><button class="btn big primary wspin" data-act="wheelSpin" ${busy || !n ? 'disabled' : ''}>${busy ? 'Spinning…' : '✦ Spin ✦'}</button><button class="btn" data-act="wheelShuffle" ${busy || new Set(W.entries).size < 2 ? 'disabled' : ''}>Shuffle</button><button class="btn" data-act="wheelReset" ${busy || !Object.values(W.gone).some(v => v > 0) ? 'disabled' : ''} title="Removed copies go back on the wheel">Put removed names back</button></div>`;
     const had = $('#wheelCv');
-    const html = `<div class="wscene" style="background-image:linear-gradient(rgba(32,37,76,.55),rgba(32,37,76,.86)),url(art/town-${season()}.jpg)">
-      <div class="wtitle"><i>✦</i><h2>Wheel of Destiny</h2><i>✦</i><small>picks names only · points and teams never change</small></div>
-      <div class="wheelcols"><div class="wheelleft"><div class="wheelbox"><div class="wpointer"></div><canvas id="wheelCv" width="620" height="620"></canvas></div>
+    const html = `<div class="wscene" style="background-image:radial-gradient(ellipse at 30% 45%,rgba(96,60,190,.35),rgba(16,12,52,.9) 70%),linear-gradient(rgba(22,16,70,.7),rgba(10,8,38,.92)),url(art/town-${season()}.jpg)">
+      <div class="wstars"></div><div class="wtitle"><i>✦</i><h2>Wheel of Destiny</h2><i>✦</i><small>The stars choose a name · points and teams never change</small></div>
+      <div class="wheelcols"><div class="wheelleft"><div class="wheelbox"><canvas id="wheelAura" class="waura" width="760" height="760"></canvas><div class="wpointer"></div><canvas id="wheelCv" width="620" height="620"></canvas></div>
         <div class="wcount" id="wheelCount"><b>${ok ? n : total}</b> ${ok ? (n === 1 ? 'name' : 'names') + ' on the wheel' : 'asked for'}</div><div id="wheelTop">${top}</div></div>
       <div class="wheelright"><div class="wpanel"><div class="row tight"><b class="wph">Warriors</b><span class="grow"></span><button class="btn sm" data-act="wheelAll" ${busy || on.length === c.heroes.length ? 'disabled' : ''}>Select all</button><button class="btn sm" data-act="wheelNone" ${busy || !on.length ? 'disabled' : ''}>Select none</button></div>
         <div class="wallm" title="Sets the same multiplier for every ticked name"><span>Multiply all ticked names</span><span class="wmult"><button class="btn sm" data-act="wheelMultAll" data-v="-1" ${busy || !on.length || allM === 1 ? 'disabled' : ''}>−</button><b id="wheelAllM">${on.length ? (allM ? '×' + allM : 'mixed') : '×1'}</b><button class="btn sm" data-act="wheelMultAll" data-v="1" ${busy || !on.length || allM === 10 ? 'disabled' : ''}>+</button></span></div>
         <div class="wlist">${rows}</div><p class="wfoot">×2 to ×10 puts that many copies of a name on the wheel. Copies never give points.</p>
         <div class="row end"><button class="btn" data-act="close">Close</button></div></div></div></div></div>`;
     if (had && $('#modalRoot .modal.wheelm')) $('#modalRoot .modal.wheelm').innerHTML = html; else G.modal(html, 'wide wheelm');
+    const au = $('#wheelAura'); if (au) paintAura(au);
     if (raf) cancelAnimationFrame(raf); raf = 0; frame(performance.now());
   }
   function act(a, t) {
