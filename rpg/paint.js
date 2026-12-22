@@ -1,4 +1,4 @@
-/* Painted heroes. One picture per job and body, plus a hair mask and a skin mask.
+/* Painted heroes. One picture per job, body and hairstyle, plus one mask file (hair shape left, skin shape right).
    The student's hair colour and skin tone are laid over the picture once, on a small canvas,
    and that canvas is reused. Nothing here reads pixels, so it also works from a local file. */
 (function () {
@@ -17,6 +17,8 @@
     rec.img.onerror = () => { rec.ok = true; rec.img = null; rec.q.splice(0).forEach(f => f(null)); };
     rec.img.src = src;
   }
+  /* one mask file per hero: left half is the hair shape, right half the skin shape */
+  function half(img, i) { const w = img.naturalWidth / 2, h = img.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, i * w, 0, w, h, 0, 0, w, h); return c; }
   function layer(w, h, mask, fill) {             // the mask shape filled with one colour
     const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
     x.fillStyle = fill; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0, w, h); return c;
@@ -64,12 +66,12 @@
     if (d) { cv.getContext('2d').drawImage(d, 0, 0); cv.setAttribute('data-done', '1'); return; }
     if (waiting[key]) return; waiting[key] = true;
     const [name, hair, skin, tint] = key.split('|');
-    let left = 3; const got = {};
+    let left = 2; const got = {};
     const part = k => img => { got[k] = img; if (--left) return;
       delete waiting[key]; if (!got.base) return;
-      done[key] = compose(name, hair, skin, got.base, got.hair, got.skin, tint);
+      const m = got.mask; done[key] = compose(name, hair, skin, got.base, m && half(m, 0), m && half(m, 1), tint);
       document.querySelectorAll('canvas[data-pk="' + key + '"]:not([data-done])').forEach(fill); };
-    load(DIR + name + '.webp', part('base')); load(DIR + name + '.hair.webp', part('hair')); load(DIR + name + '.skin.webp', part('skin'));
+    load(DIR + name + '.webp', part('base')); load(DIR + name + '.mask.webp', part('mask'));
   }
   function scan() { document.querySelectorAll('canvas[data-pk]:not([data-done])').forEach(fill); }
   let t = 0; const later = () => { if (!t) t = requestAnimationFrame(() => { t = 0; scan(); }); };
