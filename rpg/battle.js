@@ -6,7 +6,7 @@
   const G = window.Game, A = window.Art;
   const { $, esc, rnd, pick, clamp, TEAMS, RARITY, SLOTS } = G;
   const diff = () => (G.cur() ? G.cur().settings.difficulty : 1);
-  const mini = h => `<span class="mini">${A.heroSVG(h)}</span>`;
+  const mini = h => `<span class="mini">${G.figureHTML(h)}</span>`;
   /* True random from the browser's secure source, 0 <= x < 1. */
   const trueRandom = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
 
@@ -133,7 +133,7 @@
     const teams = [];
     for (let i = 0; i < c.teams; i++) {
       const members = c.heroes.filter(h => G.teamOf(c, h) === i); if (!members.length) continue;
-      const max = members.reduce((a, h) => a + G.maxHp(h), 0);
+      const max = Math.round(members.reduce((a, h) => a + G.maxHp(h), 0) * (1 + 0.06 * Math.min(3, members.filter(h => h.cls === 'wmage').length)));   // GUESS: White Mage barrier = 6% more team health each, up to three
       teams.push({ i, name: c.teams > 1 ? TEAMS[i].name + ' team' : 'The class', color: c.teams > 1 ? TEAMS[i].color : '#ffc53d', members, max, hp: max,
         power: members.reduce((a, h) => a + G.power(h, cfg.physResist), 0), dmg: 0, streak: 0, mark: null,
         shield: 1, shielded: false, time: 1, heal: members.some(h => h.cls === 'priest') ? 1 : 0 });
@@ -246,12 +246,14 @@
         if (e.k === 'flare') cls += ' flare';
       }
       k.remain -= dt * speed;
-      q.className = 'qtext' + cls; trick.textContent = label;
+      if (q.className !== 'qtext' + cls) q.className = 'qtext' + cls;   // write only what changed: the clock runs on every frame
+      if (trick.textContent !== label) trick.textContent = label;
       clockEl.classList.toggle('fast', speed > 1); clockEl.classList.toggle('flare', cls.includes('flare'));
     }
     if (k.remain <= 0) { toJudge(); return; }
     const s = k.remain / 1000;
-    clockEl.textContent = s >= 60 ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : s < 10 ? s.toFixed(1) : String(Math.ceil(s));
+    const shown = s >= 60 ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : s < 10 ? s.toFixed(1) : String(Math.ceil(s));
+    if (clockEl.textContent !== shown) clockEl.textContent = shown;
     clockEl.classList.toggle('low', s < 5.5);
     raf = requestAnimationFrame(tick);
   }
@@ -326,7 +328,7 @@
       if (c) { c.trophies[B.key] = (c.trophies[B.key] || 0) + 1; G.save(); G.render(); }
       html = `<div class="vic big">🏆 VICTORY!</div><p>The ${B.name} is defeated in ${B.round} round${B.round === 1 ? '' : 's'}.</p>
         ${B.teams.length > 1 ? `<div class="rank">${rank.map((t, i) => `<div style="color:${t.color}">${i === 0 ? '👑 ' : ''}${t.name}: <b>${Math.round(t.dmg)}</b> damage</div>`).join('')}</div>` : ''}
-        <p>Every hero gains <b>${WIN_XP[grp]} XP</b>. ${items} hero${items === 1 ? '' : 'es'} found better gear${versus ? ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ' for the ' + top.name + ', ' + RARITY[grp].name + ' for the rest)' : ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ')'}.</p>${G.sparkles(G.lowFx() ? 8 : 20)}`;
+        <p>Every hero gains <b>${WIN_XP[grp] * 10} gold</b>. ${items} hero${items === 1 ? '' : 'es'} found better gear${versus ? ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ' for the ' + top.name + ', ' + RARITY[grp].name + ' for the rest)' : ' (' + RARITY[clamp(grp + 1, 0, 4)].name + ')'}.</p>${G.sparkles(G.lowFx() ? 8 : 20)}`;
     } else {
       html = `<div class="def big">Defeat…</div><p>Every team was knocked out. The ${B.name} flies off with ${Math.round(B.hp)} health left.</p><p class="dim">Nothing is lost. Earn more points, then battle again.</p>`;
     }
@@ -348,7 +350,7 @@
         <p>An end-of-class run of about two minutes. The whole class fights through five rooms, and the last one holds the boss.</p>
         <p>Each turn the class shouts a command and you click it: <b>Attack</b>, <b>Magic</b> (big damage, 3 charges), <b>Guard</b> (take less damage) or <b>Potion</b> (heal everyone, 2 potions).
           If nobody chooses within 6 seconds, the party attacks. When a monster drops gear, the class picks who equips it.</p>
-        <p class="dim">Clearing the floor opens floor ${c.dungeon + 1}, which is harder. Heroes keep the XP and gear they find.</p></div>
+        <p class="dim">Clearing the floor opens floor ${c.dungeon + 1}, which is harder. Heroes keep the gold and gear they find.</p></div>
         <div class="wheel">${A.monsterSVG('golem')}</div></div>
       <div class="row end"><button class="btn" data-act="close">Not now</button><button class="btn primary big" data-act="dunStart">Enter the dungeon</button></div>`, 'wide');
   }
@@ -380,7 +382,7 @@
     } else bar = `<div class="loot over">${R.overHtml}</div>`;
     G.modal(`<div class="dun">
       <div class="dunh"><b>Dungeon floor ${R.floor} · room ${R.room + 1} of 5</b><span class="rooms">${ROOMS.map((r, i) => `<i class="${i < R.room ? 'done' : i === R.room ? 'now' : ''}">${i === 4 ? '👑' : i + 1}</i>`).join('')}</span><span class="grow"></span><span id="dunlog">${R.log}</span></div>
-      <div class="bt-party">${R.heroes.map(s => `<div class="bh ${s.hp <= 0 ? 'ko' : ''}" data-bh="${s.id}">${A.heroSVG(s.h)}<div class="hpbar"><i style="width:${s.hp / s.max * 100}%"></i></div><div class="bn">${esc(s.h.name)}</div></div>`).join('')}</div>
+      <div class="bt-party" style="--bhh:${R.heroes.length > 10 ? 'min(21vh, 11.5vw)' : R.heroes.length > 5 ? 'min(26vh, 14vw)' : 'min(34vh, 16vw)'}">${R.heroes.map(s => `<div class="bh ${s.hp <= 0 ? 'ko' : ''}" data-bh="${s.id}">${G.figureHTML(s.h)}<div class="hpbar"><i style="width:${s.hp / s.max * 100}%"></i></div><div class="bn">${esc(s.h.name)}</div></div>`).join('')}</div>
       <div class="bt-dragon"><h2>${m.name}${m.boss ? ' <span class="rtag" style="--rc:#ffc53d">Boss</span>' : ''}</h2><div class="hpbar big"><i id="dhp" style="width:${m.hp / m.max * 100}%"></i></div><div class="tphp">${Math.round(m.hp)} / ${m.max} HP</div>
         <div class="dwrap mon ${m.hp <= 0 ? 'dead' : ''}" id="dwrap">${A.monsterSVG(m.key)}<div id="dfloat"></div></div></div>
       <div class="dunbar">${bar}</div>
@@ -389,7 +391,7 @@
   }
   function armCmd() {
     clearTimeout(dunTimer);
-    const b = $('#cmdbar'); if (b) { b.style.transition = 'none'; b.style.width = '100%'; void b.offsetWidth; b.style.transition = 'width ' + CMD_MS + 'ms linear'; b.style.width = '0%'; }
+    const b = $('#cmdbar'); if (b) { b.style.transition = 'none'; b.style.transform = 'scaleX(1)'; void b.offsetWidth; b.style.transition = 'transform ' + CMD_MS + 'ms linear'; b.style.transform = 'scaleX(0)'; }   // a transform, not a width: the page is not laid out again on every frame
     dunTimer = setTimeout(() => dunTurn('attack'), CMD_MS);
   }
   function dunTurn(cmd) {
@@ -405,7 +407,7 @@
     if (cmd === 'magic') R.mana--;
     for (const s of alive()) {
       const cl = G.clsOf(s.h); let dmg;
-      if (cmd === 'magic') dmg = (s.h.arc * cl.mag * 2.5 + s.h.str * cl.phys * 0.5 + (s.h.items.weapon ? G.WPN[s.h.items.weapon.r] : 0)) * (1 + 0.1 * s.h.compliments);
+      if (cmd === 'magic') dmg = (s.h.arc * cl.mag * 2.5 + s.h.str * cl.phys * 0.5 + (s.h.items.weapon ? G.WPN[s.h.items.weapon.r] : 0)) * G.effect(s.h);
       else dmg = G.power(s.h);
       dmg *= inspire * rnd(0.85, 1.15) * (cmd === 'guard' ? 0.5 : 1);
       if (s.h.cls === 'rogue' && Math.random() < 0.2) { dmg *= 2; crit = true; }
@@ -415,7 +417,8 @@
     note += (cmd === 'magic' ? 'Magic blast for ' : cmd === 'guard' ? 'Guarding. A careful hit for ' : 'The party hits for ') + total + (crit ? ' (critical!)' : '') + '.';
     const hits = [];
     if (m.hp > 0) {
-      const liv = alive(), k = Math.min(liv.length, Math.max(1, Math.round(R.heroes.length / 4))), per = m.atk / k * (cmd === 'guard' ? 0.35 : 1);
+      const barrier = 1 - 0.08 * Math.min(3, alive().filter(s => s.h.cls === 'wmage').length);          // GUESS: each White Mage standing takes 8% off every hit, up to three
+      const liv = alive(), k = Math.min(liv.length, Math.max(1, Math.round(R.heroes.length / 4))), per = m.atk / k * (cmd === 'guard' ? 0.35 : 1) * barrier;
       for (let i = 0; i < k; i++) { const t = liv.splice(Math.floor(Math.random() * liv.length), 1)[0]; t.hp = Math.max(0, t.hp - Math.max(1, Math.round(per * rnd(0.8, 1.2)))); hits.push(t.id); }
       for (const s of alive()) {
         if (s.h.cls !== 'priest') continue;
@@ -466,7 +469,7 @@
     if (c) { c.heroes.forEach(h => G.addXp(h, xp)); if (win) c.dungeon++; G.save(); G.render(); }
     R.overHtml = (win ? `<div class="vic big">🏆 Floor cleared!</div><p>The Stone Warden falls after ${R.turn} turns. Floor ${c.dungeon} is now open.</p>${G.sparkles(G.lowFx() ? 8 : 18)}`
       : `<div class="def big">The party retreats…</div><p>Everyone was knocked out in room ${R.room + 1}. Train, study and quest, then come back.</p>`)
-      + `<p>Every hero gains <b>${xp} XP</b>.${R.found.length ? ' Gear found: ' + R.found.join(', ') + '.' : ''}</p>`;
+      + `<p>Every hero gains <b>${xp * 10} gold</b>.${R.found.length ? ' Gear found: ' + R.found.join(', ') + '.' : ''}</p>`;
     R.phase = 'over'; drawDungeon();
   }
 
@@ -521,6 +524,10 @@
       default: if (a === 'board' || a === 'quiz') { stopLoops(); B = null; }
         if (window.BoardExt) window.BoardExt.act(a, t);
         if (window.QuizExt) window.QuizExt.act(a, t);
+        if (window.WheelExt) window.WheelExt.act(a, t);
+        if (window.TownExt) window.TownExt.act(a, t);
+        if (window.TimerExt) window.TimerExt.act(a, t);
+        if (window.SkyExt) window.SkyExt.act(a, t);
     }
   }
   window.GameExt = { act, onClose: () => { if (!$('#modalRoot .modal')) { stopLoops(); } } };

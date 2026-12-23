@@ -79,7 +79,7 @@
           <button class="btn sm" data-act="bdGive" data-t="${t}" data-n="-1" ${b.pieces[t] < 1 ? 'disabled' : ''} title="Take one castle back">−1</button></div>
       </div>`;
     }
-    const tip = over ? `<div class="bwin" style="--tc:${TEAMS[b.winner].color}">🏆 ${TEAMS[b.winner].name} team wins!<small>Five in a row. Every hero on the team gains ${WIN_XP} XP.</small>${G.sparkles(G.lowFx() ? 6 : 14)}</div>`
+    const tip = over ? `<div class="bwin" style="--tc:${TEAMS[b.winner].color}">🏆 ${TEAMS[b.winner].name} team wins!<small>Five in a row. Every hero on the team gains ${WIN_XP * 10} gold.</small>${G.sparkles(G.lowFx() ? 6 : 14)}</div>`
       : full ? '<div class="bwin" style="--tc:#b3acd8">The board is full. It is a draw.</div>'
       : sel >= 0 ? `<p class="btip"><b style="color:${TEAMS[sel].color}">${TEAMS[sel].name} team</b>: click an empty square to build a castle.</p>`
       : '<p class="btip">Give a castle for each right answer. Then click a team and click a square. Five in a row wins.</p>';

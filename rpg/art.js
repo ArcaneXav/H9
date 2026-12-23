@@ -312,5 +312,7 @@
     return `<svg class="monster-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="100" cy="182" rx="70" ry="9" fill="#000" opacity=".25"/>${body}</svg>`;
   }
 
+  /* drawn (older) art for the three mage paths: the mage outfit in another cloth colour */
+  OUTFITS.wmage = Object.assign({}, OUTFITS.mage, { top: '#eef0f7' }); OUTFITS.dmage = Object.assign({}, OUTFITS.mage, { top: '#2b2340' }); OUTFITS.rmage = Object.assign({}, OUTFITS.mage, { top: '#b3312f' });
   window.Art = { HAIR_COLORS, EYE_COLORS, SKINS, HAIR_STYLES, heroSVG, dragonSVG, monsterSVG, CLASS_KEYS: Object.keys(OUTFITS) };
 })();
