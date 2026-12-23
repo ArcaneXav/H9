@@ -1,5 +1,11 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## POINTS TO TRAIN FOLLOW THE SCORE (2026-12-23 13:52 UTC)
+James: "make sure that the point follows exactly with how many times they're able to train ... until they use it, that's still flexible. And once they use it, then it's settled."
+- game.js toSpend = max(0, min(peak, score) - spent). Before: peak - spent, so points taken back could still be spent (that was my earlier design, now replaced by his rule).
+- A used point stays used: lowering the score later never takes training back, and giving the same points again does not pay twice.
+- Test t25.js (new); plant = the old formula, caught.
+
 ## SOUND EFFECTS (2026-12-23 13:21 UTC)
 James: "Now put sound effects for the RPG game". Nobody has HEARD these sounds: the workspace has no ears. He must listen and judge.
 - sfx.js (new, loaded last). 19 small mp3 files in art/sfx/ (about 190 KB together), ElevenLabs sound effects v3, one take each, trimmed and levelled with ffmpeg (peak about -3 dB, mono, 64k).

@@ -179,7 +179,7 @@
   /* ================= rules ================= */
   const clsOf = h => CLASSES[h.cls] || NOCLASS;
   const needXp = lv => 4 + lv * 2;                                  // GUESS: XP curve
-  const toSpend = h => Math.max(0, h.peak - h.spent);               // spending never lowers the score
+  const toSpend = h => Math.max(0, Math.min(h.peak, h.score) - h.spent);   // points to spend follow the score: take a point back before it is used and it is gone; a used point stays used. Spending never lowers the score
   const condition = h => (h.hurt ? 'injured' : h.score < 0 ? 'tired' : 'ok');
   const effect = h => (h.hurt ? 0.6 : h.score < 0 ? 0.85 : 1);      // GUESS: how much a tired or injured hero can do
   const fmtScore = n => (n < 0 ? '−' + Math.abs(n) : String(n));
