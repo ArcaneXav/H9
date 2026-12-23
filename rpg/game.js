@@ -193,6 +193,10 @@
   }
   const dustK = h => (!dusty() ? 1 : MASKS[h.mask] ? MASKS[h.mask].k : NO_MASK);
   const health = h => Math.round(effect(h) * dustK(h) * 100);     // the number on the health bar, out of 100
+  /* Small item pictures (art/icons/<key>.webp). Key = the item's kind: the last word of a gear name (blade, cloak, ring ...) or mask_reg / mask_kf. */
+  const ICONS = {}; ['blade', 'wand', 'bow', 'gauntlets', 'spear', 'tome', 'jacket', 'cloak', 'mail', 'robe', 'vest', 'ring', 'pendant', 'charm', 'badge', 'ribbon', 'mask_reg', 'mask_kf'].forEach(k => { ICONS[k] = 1; });
+  const iconKey = it => String(it.name || '').trim().split(' ').pop().toLowerCase();
+  const itemIcon = key => (ICONS[key] ? `<img class="iicon" src="art/icons/${key}.webp" alt="">` : '');
   function buyMask(h, k) {
     const c = cur(), m = MASKS[k]; if (!c || !m || !c.settings.shop || !dusty()) return false;
     if (h.mask === k || (h.mask === 'kf' && k === 'reg') || h.gold < m.price) return false;      // never swap the better mask away
@@ -395,7 +399,7 @@
     const k = (opt && opt.cls) || h.cls;
     if (store.paint && window.Paint && Paint.has(k, h.gender)) {
       const hx = (list, key) => (list.find(x => x[0] === key) || list[0])[1];
-      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin), h.hair, MASKS[h.mask] && dusty() ? h.mask : '');
+      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin), h.hair);
     }
     return A.heroSVG(h, opt);
   }
@@ -611,7 +615,9 @@
 
   /* ================= dialogs ================= */
   function modal(html, cls) {
-    $('#modalRoot').innerHTML = `<div class="veil" data-act="veil"><div class="modal ${cls || ''}" role="dialog">${html}</div></div>`;
+    const locked = /\blocked\b/.test(cls || '');      // 2026-12-23 James: every window has an X in the corner. In a fight it presses that window's own Leave button
+    $('#modalRoot').innerHTML = `<div class="veil" data-act="veil"><div class="modal ${cls || ''}" role="dialog"><button class="mx" data-act="${locked ? 'xleave' : 'close'}" title="${locked ? 'Leave' : 'Close'}" aria-label="Close">✕</button>${html}</div></div>`;
+    if (locked && !$('#modalRoot .modal [data-act=raidLeave], #modalRoot .modal [data-act=dunLeave]')) $('#modalRoot .mx').remove();
     return $('#modalRoot .modal');
   }
   function closeModal() { $('#modalRoot').innerHTML = ''; if (window.GameExt && window.GameExt.onClose) window.GameExt.onClose(); }
@@ -871,7 +877,7 @@
     const row = (it, k) => {
       const old = h.items[it.slot], cost = priceOf(it, c) - (old ? sellValue(old, c) : 0), worse = old && old.r > it.r, same = old && old.r === it.r && old.name === it.name;
       const why = same ? 'Has it' : worse ? 'Has better' : h.gold < cost ? 'Needs ' + cost + ' gold' : '';
-      return `<div class="lrow shoprow ${it.deal ? 'deal' : ''}"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[it.slot].icon} ${esc(it.name)}</span>
+      return `<div class="lrow shoprow ${it.deal ? 'deal' : ''}">${itemIcon(iconKey(it))}<span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[it.slot].icon} ${esc(it.name)}</span>
         <span class="dim grow">${SLOTS[it.slot].eff(it.r)}${it.deal ? ' · this lesson only' : ''}</span>
         <button class="btn sm ${why ? '' : 'primary'}" data-act="buy" data-id="${h.id}" data-k="${k}" ${why ? 'disabled' : ''} title="${old && !why ? 'Trades in ' + esc(old.name) : ''}">${why || 'Buy · ' + cost + ' gold'}</button></div>`;
     };
@@ -882,12 +888,13 @@
     const list = cat === 'misc' ? CURIOS.map(([n, p]) => `<div class="lrow shoprow curio"><span class="grow"><b>${esc(n)}</b></span><span class="cprice">${p.toLocaleString('en-US')} gold</span><span class="locked" title="Locked">🔒 Locked</span></div>`).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Curios from across the Nine Kingdoms. For looking only: nothing here can be bought.</p>'
       : cat === 'clothes' ? '<p class="dim">Outfits are not on sale yet. They arrive with the level looks in a later stage.</p>'
       : cat === 'items' ? (dusty() ? Object.keys(MASKS).map(k => { const m = MASKS[k], why = h.mask === k ? 'Wearing it' : h.mask === 'kf' ? 'Has better' : h.gold < m.price ? 'Needs ' + m.price + ' gold' : '';
-          return `<div class="lrow shoprow deal"><span class="rtag" style="--rc:#7fb6e6">😷 ${m.name}</span><span class="dim grow">Air dust day: health ${Math.round(m.k * 100)} / 100 instead of ${Math.round(NO_MASK * 100)}</span><button class="btn sm ${why ? '' : 'primary'}" data-act="buyMask" data-id="${h.id}" data-v="${k}" ${why ? 'disabled' : ''}>${why || 'Buy · ' + m.price + ' gold'}</button></div>`; }).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Masks are sold on air dust days. A mask is kept and is worn whenever the air is dusty.</p>'
+          return `<div class="lrow shoprow deal">${itemIcon('mask_' + k)}<span class="rtag" style="--rc:#7fb6e6">😷 ${m.name}</span><span class="dim grow">Air dust day: health ${Math.round(m.k * 100)} / 100 instead of ${Math.round(NO_MASK * 100)}</span><button class="btn sm ${why ? '' : 'primary'}" data-act="buyMask" data-id="${h.id}" data-v="${k}" ${why ? 'disabled' : ''}>${why || 'Buy · ' + m.price + ' gold'}</button></div>`; }).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Masks are sold on air dust days. A mask is kept and is worn whenever the air is dusty.</p>'
           : '<p class="dim">Masks are sold here on air dust days. The air is clean today.' + (MASKS[h.mask] ? ' ' + esc(h.name) + ' owns a ' + MASKS[h.mask].name + '.' : '') + '</p>')
       : shown.length ? shown.map(([it, k]) => row(it, k)).join('') : `<p class="dim">Nothing in this group is made for a ${esc(CLASSES[shopView.job] ? CLASSES[shopView.job].name : 'student')}. "All jobs" shows everything; anyone can wear anything.</p>`;
     const mine = Object.keys(SLOTS).map(sl => { const it = h.items[sl];
-      return it ? `<div class="lrow shoprow"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
-        : `<div class="lrow shoprow"><span class="dim grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('');
+      return it ? `<div class="lrow shoprow">${itemIcon(iconKey(it))}<span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
+        : `<div class="lrow shoprow"><span class="dim grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('')
+      + (MASKS[h.mask] ? `<div class="lrow shoprow">${itemIcon('mask_' + h.mask)}<span class="rtag" style="--rc:#7fb6e6">😷 ${MASKS[h.mask].name}</span><span class="dim grow">Misc · for air dust days</span></div>` : '');
     modal(`<div class="shophead"><img class="merchant" src="art/npc-merchant.webp" alt="The merchant"><div><h2>Shop <span class="dim">${lessonInfo(c).season} prices</span></h2><p class="msay">“Welcome, ${esc(h.name)}. Take your time. Good gear is never in a hurry.”</p></div></div>
       <div class="shopwhos">${who}</div>
       <div class="row"><b style="font-size:22px">${esc(h.name)}</b><span class="s-chip coin"><b>${h.gold}</b> gold</span>
@@ -896,21 +903,23 @@
       <div class="shopcols"><div><div class="list shoplist" id="shopList">${list}</div></div>
       <div><h3>${esc(h.name)} is wearing</h3><div class="list">${mine}</div>
       <p class="shopnote">The job buttons only shorten the list. Anyone can buy and wear anything.</p><p class="dim" style="font-size:14px">Buying puts the item on and trades the old one in. Rare and better items come from monsters, not the shop. Undo takes back the last change.</p></div></div>
-      <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`, 'wide');
+      <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`, 'wide shop');
   }
   /* ----- the selected student: equipment, and the "more" menu ----- */
   function openEquip(id) {
     const h = heroById(id); if (!h) return;
     const slots = Object.keys(SLOTS).map(s => {
       const it = h.items[s];
-      return it ? `<div class="slot big" style="--rc:${RARITY[it.r].color}">${SLOTS[s].icon} ${esc(it.name)} <small>${RARITY[it.r].name} · ${SLOTS[s].eff(it.r)}</small></div>`
+      return it ? `<div class="slot big" style="--rc:${RARITY[it.r].color}">${itemIcon(iconKey(it))}${SLOTS[s].icon} ${esc(it.name)} <small>${RARITY[it.r].name} · ${SLOTS[s].eff(it.r)}</small></div>`
         : `<div class="slot big none">${SLOTS[s].icon} no ${SLOTS[s].label.toLowerCase()}</div>`;
     }).join('');
+    const mk = MASKS[h.mask];      // 2026-12-23 James: the mask is not drawn on the face; it shows here, in a fourth section
+    const misc = mk ? `<div class="slot big misc" style="--rc:#7fb6e6">${itemIcon('mask_' + h.mask)}😷 ${mk.name} <small>Misc · air dust days: health ${Math.round(mk.k * 100)} / 100${dusty() ? ' · in use today' : ''}</small></div>` : `<div class="slot big none misc">😷 no misc item</div>`;
     const need = needXp(h.level);
     modal(`<h2>${esc(h.name)} <span class="dim">Lv. ${h.level} ${esc(clsOf(h).name)}</span></h2>
       <p class="lvnote">Next level: finish one Special Training (5 points).</p>
       <div class="row tight wrap">${STATS.map(s => statChip(s[1], h[s[0]], s[2])).join('')}${statChip('Health', maxHp(h), 'Health in fights')}${statChip('Power', Math.round(power(h)), 'Damage each round')}</div>
-      <h3>Equipment</h3><div class="eslots">${slots}</div>
+      <h3>Equipment</h3><div class="eslots">${slots}${misc}</div>
       <div class="row end"><button class="btn" data-act="findItem" data-id="${h.id}" ${toSpend(h) >= 1 ? '' : 'disabled'} title="Spend 1 point to look for an item. Better items are equipped by themselves.">Look for an item · 1 point</button>
         <button class="btn" data-act="shop" data-id="${h.id}">Shop</button><span class="grow"></span><button class="btn primary" data-act="close">Close</button></div>`, 'narrow');
   }
@@ -1033,6 +1042,7 @@
     switch (act) {
       case 'veil': if (e.target === t && !$('.modal.locked')) closeModal(); break;
       case 'close': closeModal(); break;
+      case 'xleave': { const b = $('#modalRoot .modal [data-act=raidLeave], #modalRoot .modal [data-act=dunLeave]'); if (b) b.click(); break; }
       case 'confirmOk': { const cb = confirmCb; confirmCb = null; if (cb) cb(); break; }
       case 'select': selId = selId === id ? null : id; dockMode = null; render(); break;
       case 'deselect': selId = null; dockMode = null; render(); break;
