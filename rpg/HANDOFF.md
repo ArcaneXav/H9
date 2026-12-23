@@ -1,5 +1,14 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## HEALTH NUMBERS AND AIR DUST MASKS (2026-12-23 14:57 UTC, PREVIEW ONLY, not on the public link)
+James: show the health number on the bar ("from 100 ... if it's hurt ... like a 50 out of 100"); on air dust days the shop sells a regular mask (about 50 gold) and a KF94 mask (about 75), both white but different, drawn on the face; no mask about 85, regular mask about 90, KF94 100; "it won't keep decreasing"; fights start from the lower health too. Clothes by season: not built, he asked how it could work (answered in the thread). This replaces his earlier answer that weather is looks and remarks only.
+- game.js: MASKS {reg 50 gold 0.9, kf 75 gold 1}, NO_MASK 0.85, dusty() (asks sky.js, remembered for one click), dustK(h), health(h) = effect(h) x dustK(h) x 100 (effect: injured 0.6, tired 0.85 as before, so injured without a mask in dust shows 51), maxHp(h) x dustK(h) (dragon fight and dungeon). buyMask(h, kind), act buyMask. h.mask = 'reg' | 'kf' is saved only when owned; older saves get no new field.
+- The mask is kept for good and is worn (and counts) only while the weather is Air dust. The better mask is never swapped away. Prices are fixed, not season prices. Masks are on the shelf "Potions & Items" and only on dust days.
+- paint.js faceMask(): drawn by code over the painted figure (0 credits), placed from the picture's landmarks fx, f1, ft (chin and feet), a little smaller for girls. 'reg' = three pleats, 'kf' = folded shape with a ridge. Key data-pk gets "|<robe>|<mask>" only when a mask is worn. Drawn (older SVG) art shows no mask.
+- Health bar .s-hp now 22 px high with the number (.hpnum).
+- Test t27.js (new); plants caught: no dust loss, mask not drawn, wrong price. t16 changed by design (items shelf text).
+- Sheet 38. Stills only, no checker. On some faces the mask sits a little high or low.
+
 ## TOWN AND WORLD MAP OPEN A MAP PICTURE (2026-12-23 14:13 UTC, PREVIEW ONLY, not on the public link)
 James expected Town to show the town map at once and World Map to show a world map; on the card he chose "Both open a map".
 - game.js openPlace: 'town' calls TownExt.openMap(), 'map' calls TownExt.openWorld(). The Arena button still opens its small menu. The old Town and World Map menus are gone (PLACES entries stay as data).

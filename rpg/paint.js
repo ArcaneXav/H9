@@ -60,15 +60,34 @@
     x.globalCompositeOperation = 'destination-in'; x.drawImage(base, 0, 0, s.w, s.h);
     return c;
   }
+  /* A dust mask drawn over the lower face (air dust days). The face spot comes from the picture's own landmarks (fx, f0, f1), so no pixels are read.
+     Two kinds, both white: 'reg' = a flat pleated mask, 'kf' = the folded KF94 shape with a ridge. Girls' faces get a slightly smaller, rounder one. */
+  function faceMask(c, name, kind) {
+    const s = SPR[name]; if (!s || s.f1 == null) return; const x = c.getContext('2d'), girl = /_f(_|$)/.test(name);
+    const L = ((s.ft || 0.99) - s.f1) * s.h, fh = L * 0.46, cx = s.fx * s.w, bot = s.f1 * s.h - L * 0.03, mh = L * (girl ? 0.175 : 0.185), top = bot - mh, hw = L * (girl ? 0.158 : 0.172);     // sized from chin-to-feet, which is the same for every hairstyle (the visible face is not)
+    x.save(); x.globalCompositeOperation = 'source-over'; x.lineJoin = 'round'; x.lineCap = 'round';
+    x.strokeStyle = 'rgba(235,238,245,.95)'; x.lineWidth = Math.max(1.5, fh * 0.022);                       // ear loops
+    for (const d of [-1, 1]) { x.beginPath(); x.moveTo(cx + d * hw * 0.92, top + mh * 0.18); x.quadraticCurveTo(cx + d * hw * 1.42, top + mh * 0.42, cx + d * hw * 0.9, top + mh * 0.74); x.stroke(); }
+    x.beginPath();
+    if (kind === 'kf') { x.moveTo(cx - hw, top + mh * 0.2); x.quadraticCurveTo(cx - hw * 0.45, top - mh * 0.02, cx, top - mh * 0.1); x.quadraticCurveTo(cx + hw * 0.45, top - mh * 0.02, cx + hw, top + mh * 0.2);
+      x.lineTo(cx + hw * 0.96, top + mh * 0.66); x.quadraticCurveTo(cx + hw * 0.5, bot + mh * 0.02, cx, bot + mh * 0.08); x.quadraticCurveTo(cx - hw * 0.5, bot + mh * 0.02, cx - hw * 0.96, top + mh * 0.66); }
+    else { const r = mh * 0.22; x.moveTo(cx - hw + r, top); x.lineTo(cx + hw - r, top); x.quadraticCurveTo(cx + hw, top, cx + hw, top + r); x.lineTo(cx + hw * 0.94, bot - r * 1.4); x.quadraticCurveTo(cx + hw * 0.7, bot, cx, bot + mh * 0.03); x.quadraticCurveTo(cx - hw * 0.7, bot, cx - hw * 0.94, bot - r * 1.4); x.lineTo(cx - hw, top + r); x.quadraticCurveTo(cx - hw, top, cx - hw + r, top); }
+    x.closePath(); const g = x.createLinearGradient(0, top, 0, bot); g.addColorStop(0, '#ffffff'); g.addColorStop(1, kind === 'kf' ? '#e4e8f0' : '#dfeaf5'); x.fillStyle = g; x.fill();
+    x.strokeStyle = 'rgba(120,130,155,.85)'; x.lineWidth = Math.max(1.2, fh * 0.016); x.stroke();
+    x.strokeStyle = 'rgba(150,160,185,.8)'; x.lineWidth = Math.max(1, fh * 0.012); x.beginPath();
+    if (kind === 'kf') { x.moveTo(cx - hw * 0.98, top + mh * 0.36); x.quadraticCurveTo(cx, top + mh * 0.2, cx + hw * 0.98, top + mh * 0.36); x.moveTo(cx - hw * 0.96, top + mh * 0.62); x.quadraticCurveTo(cx, top + mh * 0.8, cx + hw * 0.96, top + mh * 0.62); x.moveTo(cx, top - mh * 0.08); x.lineTo(cx, top + mh * 0.27); }   // the two folds and the nose ridge
+    else for (const k of [0.3, 0.52, 0.74]) { x.moveTo(cx - hw * 0.95, top + mh * k); x.lineTo(cx + hw * 0.95, top + mh * k); }                                                                                     // three pleats
+    x.stroke(); x.restore();
+  }
   function fill(cv) {
     const key = cv.getAttribute('data-pk'); if (!key) return;
     const d = done[key];
     if (d) { cv.getContext('2d').drawImage(d, 0, 0); cv.setAttribute('data-done', '1'); return; }
     if (waiting[key]) return; waiting[key] = true;
-    const [name, hair, skin, tint] = key.split('|');
+    const [name, hair, skin, tint, mask] = key.split('|');
     load(DIR + name + '.webp', img => {
       delete waiting[key]; if (!img) return;
-      done[key] = compose(name, hair, skin, third(img, 0), third(img, 1), third(img, 2), tint);
+      done[key] = compose(name, hair, skin, third(img, 0), third(img, 1), third(img, 2), tint); if (mask) faceMask(done[key], name, mask);
       document.querySelectorAll('canvas[data-pk="' + key + '"]:not([data-done])').forEach(fill); });
   }
   function scan() { document.querySelectorAll('canvas[data-pk]:not([data-done])').forEach(fill); }
@@ -84,9 +103,9 @@
     /* size facts of one picture (w, h, bc = where the body's middle is, bw = how wide the body is), for the row layout */
     meta(name) { return SPR[name] || null; },
     /* html for one hero; hairHex and skinHex come from the look the teacher picked, style is the hairstyle key */
-    html(job, body, hairHex, skinHex, style) {
+    html(job, body, hairHex, skinHex, style, mask) {
       const name = pick(job, body, style), s = SPR[name]; if (!s) return '';
-      return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" style="--ar:${(s.w / s.h).toFixed(3)};--bc:${s.bc == null ? 0.5 : s.bc};--hk:${s.hk || 1};--ft:${s.ft || 1};--fx:${s.fx == null ? 0.5 : s.fx};--fy:${s.fy == null ? 0.28 : s.fy};--fs:${s.f1 ? Math.max(0.1, s.f1 - s.f0).toFixed(3) : 0.2}" data-pk="${name}|${hairHex}|${skinHex}${ROBE[job] ? '|' + ROBE[job] : ''}"></canvas>`;
+      return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" style="--ar:${(s.w / s.h).toFixed(3)};--bc:${s.bc == null ? 0.5 : s.bc};--hk:${s.hk || 1};--ft:${s.ft || 1};--fx:${s.fx == null ? 0.5 : s.fx};--fy:${s.fy == null ? 0.28 : s.fy};--fs:${s.f1 ? Math.max(0.1, s.f1 - s.f0).toFixed(3) : 0.2}" data-pk="${name}|${hairHex}|${skinHex}${mask ? '|' + (ROBE[job] || '') + '|' + mask : ROBE[job] ? '|' + ROBE[job] : ''}"></canvas>`;
     },
     /* true when this job and body has its own picture of this hairstyle */
     hasStyle(job0, body, style) { const job = ROBE[job0] ? 'mage' : job0; return !!SPR[(job || 'novice') + '_' + (body === 'f' ? 'f' : 'm') + '_' + style]; },

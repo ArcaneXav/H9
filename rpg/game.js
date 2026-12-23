@@ -141,7 +141,7 @@
       n.points = int(h.points, 0, 0, 9999); n.day = int(h.day, 0, 0, 9999); n.lifetime = int(h.lifetime, 0, 0, 99999); n.tokens = int(h.tokens, 0, 0, 9999);
       n.claimed = int(h.claimed, 0, 0, 9999); n.compliments = int(h.compliments, 0, 0, 999);
       n.def = int(h.def, 3, 0, 99999); n.agi = int(h.agi, 3, 0, 99999); n.vit = int(h.vit, 3, 0, 99999); n.gold = int(h.gold, 0, 0, 9999999);
-      n.guest = !!h.guest; n.hurt = !!h.hurt;
+      n.guest = !!h.guest; n.hurt = !!h.hurt; if (h.mask === 'reg' || h.mask === 'kf') n.mask = h.mask;
       if (h.score === undefined) { n.score = n.day; n.peak = n.day; n.spent = Math.max(0, n.day - n.tokens); }   // a save from before the Town update
       else { n.score = int(h.score, 0, -99, 99); n.peak = Math.max(int(h.peak, 0, 0, 99), n.score, 0); n.spent = Math.min(int(h.spent, 0, 0, 99), n.peak); }
       n.items = {};
@@ -182,8 +182,25 @@
   const toSpend = h => Math.max(0, Math.min(h.peak, h.score) - h.spent);   // points to spend follow the score: take a point back before it is used and it is gone; a used point stays used. Spending never lowers the score
   const condition = h => (h.hurt ? 'injured' : h.score < 0 ? 'tired' : 'ok');
   const effect = h => (h.hurt ? 0.6 : h.score < 0 ? 0.85 : 1);      // GUESS: how much a tired or injured hero can do
+  /* Air dust (James, 2026-12-23): on a dusty day a student without a mask is at 85 health, with a regular mask 90, with a KF94 mask 100.
+     It is a level, not a drain: it never keeps falling. Fights start from the same lower health. Masks are bought in the shop on dusty days. */
+  const MASKS = { reg: { name: 'Regular mask', price: 50, k: 0.9 }, kf: { name: 'KF94 mask', price: 75, k: 1 } }, NO_MASK = 0.85;
+  let dustMemo = null;
+  function dusty() {
+    const c = cur(); if (!c || !window.Sky) return false; if (dustMemo && dustMemo.code === c.code) return dustMemo.v;
+    const li = lessonInfo(c), v = window.Sky.of(c, li, weatherOf(c, li)).wx === 'dust';
+    dustMemo = { code: c.code, v }; Promise.resolve().then(() => { dustMemo = null; }); return v;      // remembered only until this click is finished
+  }
+  const dustK = h => (!dusty() ? 1 : MASKS[h.mask] ? MASKS[h.mask].k : NO_MASK);
+  const health = h => Math.round(effect(h) * dustK(h) * 100);     // the number on the health bar, out of 100
+  function buyMask(h, k) {
+    const c = cur(), m = MASKS[k]; if (!c || !m || !c.settings.shop || !dusty()) return false;
+    if (h.mask === k || (h.mask === 'kf' && k === 'reg') || h.gold < m.price) return false;      // never swap the better mask away
+    if (h.mask === undefined) h.mask = ''; pushUndo(h); h.gold -= m.price; h.mask = k;
+    save(); render(); floater(h.id, '😷 ' + m.name, 'gold'); return true;
+  }
   const fmtScore = n => (n < 0 ? '−' + Math.abs(n) : String(n));
-  function maxHp(h) { return Math.round((40 + h.level * 8 + (h.vit - 3) * 4 + (h.items.armor ? ARM[h.items.armor.r] : 0)) * clsOf(h).hp * (h.hurt ? 0.75 : 1)); }
+  function maxHp(h) { return Math.round((40 + h.level * 8 + (h.vit - 3) * 4 + (h.items.armor ? ARM[h.items.armor.r] : 0)) * clsOf(h).hp * (h.hurt ? 0.75 : 1) * dustK(h)); }
   function power(h, physResist) {
     const c = clsOf(h);
     let d = h.str * c.phys * (physResist == null ? 1 : physResist) + h.arc * c.mag + (h.items.weapon ? WPN[h.items.weapon.r] : 0);
@@ -378,7 +395,7 @@
     const k = (opt && opt.cls) || h.cls;
     if (store.paint && window.Paint && Paint.has(k, h.gender)) {
       const hx = (list, key) => (list.find(x => x[0] === key) || list[0])[1];
-      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin), h.hair);
+      return Paint.html(k, h.gender, hx(A.HAIR_COLORS, h.hairColor), hx(A.SKINS, h.skin), h.hair, MASKS[h.mask] && dusty() ? h.mask : '');
     }
     return A.heroSVG(h, opt);
   }
@@ -573,7 +590,7 @@
     const id = `<div class="s-id"><div class="d-face">${figureHTML(h)}</div>
         <div class="s-who"><div class="d-name">${esc(h.name)}${h.guest ? ' <small class="dim">guest</small>' : ''}</div>
           <div class="d-sub">Lv. ${h.level} ${esc(clsOf(h).name)}${cond === 'ok' ? '' : ' · <b class="' + cond + '">' + (cond === 'injured' ? 'Injured' : 'Tired') + '</b>'}</div>
-          <div class="s-hp ${cond}" title="${cond === 'ok' ? 'In good shape' : cond === 'tired' ? 'Tired: 85% strength while the score is below 0' : 'Injured: 60% strength until the score is back to 0 or the teacher heals'}"><i style="width:${Math.round(effect(h) * 100)}%"></i></div></div></div>`;
+          <div class="s-hp ${cond} ${health(h) < 100 && cond === 'ok' ? 'dusty' : ''}" title="${(cond === 'ok' ? 'In good shape' : cond === 'tired' ? 'Tired: 85% strength while the score is below 0' : 'Injured: 60% strength until the score is back to 0 or the teacher heals') + (dusty() ? (MASKS[h.mask] ? ' · Air dust: wearing a ' + MASKS[h.mask].name : ' · Air dust and no mask: health is lower. The shop sells masks today') : '')}"><i style="width:${health(h)}%"></i><b class="hpnum">${dusty() && MASKS[h.mask] ? '😷 ' : ''}${health(h)} / 100</b></div></div></div>`;
     if (dockMode) {
       const sp = dockMode === 'special';
       el.innerHTML = `${id}<span class="s-sep"></span><span class="s-ask">${sp ? 'Special training (5 points): which one?' : 'Train (1 point): which one?'}</span>
@@ -864,7 +881,9 @@
     const shown = stock.map((it, k) => [it, k]).filter(([it]) => it.slot === cat && suits(it, shopView.job)).sort((a, b) => (b[0].deal ? 1 : 0) - (a[0].deal ? 1 : 0) || a[0].r - b[0].r);
     const list = cat === 'misc' ? CURIOS.map(([n, p]) => `<div class="lrow shoprow curio"><span class="grow"><b>${esc(n)}</b></span><span class="cprice">${p.toLocaleString('en-US')} gold</span><span class="locked" title="Locked">🔒 Locked</span></div>`).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Curios from across the Nine Kingdoms. For looking only: nothing here can be bought.</p>'
       : cat === 'clothes' ? '<p class="dim">Outfits are not on sale yet. They arrive with the level looks in a later stage.</p>'
-      : cat === 'items' ? '<p class="dim">Potions and items for everyone are not on sale yet. They arrive in a later stage.</p>'
+      : cat === 'items' ? (dusty() ? Object.keys(MASKS).map(k => { const m = MASKS[k], why = h.mask === k ? 'Wearing it' : h.mask === 'kf' ? 'Has better' : h.gold < m.price ? 'Needs ' + m.price + ' gold' : '';
+          return `<div class="lrow shoprow deal"><span class="rtag" style="--rc:#7fb6e6">😷 ${m.name}</span><span class="dim grow">Air dust day: health ${Math.round(m.k * 100)} / 100 instead of ${Math.round(NO_MASK * 100)}</span><button class="btn sm ${why ? '' : 'primary'}" data-act="buyMask" data-id="${h.id}" data-v="${k}" ${why ? 'disabled' : ''}>${why || 'Buy · ' + m.price + ' gold'}</button></div>`; }).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Masks are sold on air dust days. A mask is kept and is worn whenever the air is dusty.</p>'
+          : '<p class="dim">Masks are sold here on air dust days. The air is clean today.' + (MASKS[h.mask] ? ' ' + esc(h.name) + ' owns a ' + MASKS[h.mask].name + '.' : '') + '</p>')
       : shown.length ? shown.map(([it, k]) => row(it, k)).join('') : `<p class="dim">Nothing in this group is made for a ${esc(CLASSES[shopView.job] ? CLASSES[shopView.job].name : 'student')}. "All jobs" shows everything; anyone can wear anything.</p>`;
     const mine = Object.keys(SLOTS).map(sl => { const it = h.items[sl];
       return it ? `<div class="lrow shoprow"><span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
@@ -1037,6 +1056,7 @@
       case 'shopJob': if (h && (t.dataset.v === 'all' || (CLASSES[t.dataset.v] && !CLASSES[t.dataset.v].legacy))) { shopView.job = t.dataset.v; openShop(id); } break;
       case 'shopCat': if (h && SHOP_CATS.some(x => x[0] === t.dataset.v)) { shopView.cat = t.dataset.v; openShop(id); } break;
       case 'sell': if (h && sellItem(h, t.dataset.slot)) openShop(id); break;
+      case 'buyMask': if (h && buyMask(h, t.dataset.v)) openShop(id); break;
       case 'shopGold': if (h && giftGold(h, Number(t.dataset.v))) openShop(id); break;
       case 'review': openReview(); break;
       case 'addGuest': openEditor(null, true); break;
@@ -1183,5 +1203,5 @@
 
   window.Game = { $, esc, rnd, pick, clamp, cur, heroById, save, render, modal, closeModal, toast, sparkles, power, maxHp, clsOf, addXp, rollRarity, effect, toSpend, figureHTML,
     RARITY, SLOTS, PREFIX, CLASSES, DRAGONS, TEAMS, teamOf, WPN, ARM, CHM, lowFx: () => !!store.lowFx };
-  window.__game = { shopStock, buyItem, sellItem, priceOf, sellValue, store: () => store, cur, endSession, doReset, changeScore, train, exchange, findItem, heal, undoLast, toSpend, lessonInfo, normalizeClass, heroById, LESSON_MS };   // for testing
+  window.__game = { health, dusty, buyMask, MASKS, maxHp, shopStock, buyItem, sellItem, priceOf, sellValue, store: () => store, cur, endSession, doReset, changeScore, train, exchange, findItem, heal, undoLast, toSpend, lessonInfo, normalizeClass, heroById, LESSON_MS };   // for testing
 })();

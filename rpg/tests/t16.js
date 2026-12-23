@@ -32,7 +32,7 @@ const CURIOS = [["His Majesty’s Spare Eyebrow", '25,000'], ["The Knight’s Se
   const s0 = await snap(); assert.strictEqual(await p.locator('.modal #shopList button, .modal #shopList [data-act]').count(), 0, 'no button or action inside the curio list');
   for (let i = 0; i < 10; i++) await p.locator('.modal .shoprow.curio').nth(i).click(); assert.strictEqual(await snap(), s0, 'clicking curios changes nothing'); assert.strictEqual(await p.locator('.modal .shoprow.curio').count(), 10, 'shop still open on Misc');
   if (SHOTS) await p.screenshot({ path: SHOTS + 'misc.png' });
-  for (const [k, word] of [['clothes', 'not on sale yet'], ['items', 'not on sale yet']]) { await p.click(`.modal [data-act=shopCat][data-v=${k}]`); assert.ok((await p.textContent('.modal #shopList')).includes(word), k + ' says it is not on sale yet'); assert.strictEqual(await p.locator('.modal #shopList [data-act=buy]').count(), 0); }
+  for (const [k, word] of [['clothes', 'not on sale yet'], ['items', 'air dust days']]) { await p.click(`.modal [data-act=shopCat][data-v=${k}]`); assert.ok((await p.textContent('.modal #shopList')).includes(word), k + ' says why nothing is on sale (2026-12-23: Potions & Items now sells masks, on air dust days only)'); assert.strictEqual(await p.locator('.modal #shopList [data-act=buy]').count(), 0); }
   await p.click('.modal [data-act=shopJob][data-v=knight]'); await p.click('.modal [data-act=shopCat][data-v=weapon]'); if (SHOTS) await p.screenshot({ path: SHOTS + 'weapons.png' });
   assert.deepStrictEqual(errs, [], 'no page errors'); console.log('ALL SHOP FILTER CHECKS PASSED'); await b.close(); process.exit(0);
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });
