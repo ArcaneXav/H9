@@ -2,11 +2,11 @@
 
 ## IMPERIAL TIMER (2026-12-23, after stage 10)
 James 05:47 UTC approved a classroom timer for both games (his design picture: uploads f6b129fa...png). This thread built the RPG one only.
-- Files: timer.js (new), app.css block "Imperial Timer", index.html (#timerBtn after Arena, script tag), game.js (World Map entry after Wheel of Destiny), battle.js (TimerExt.act dispatch), art/timer-bg.jpg (free: made from concept-art-v1/worldmap.png, no people).
+- Files: timer.js (new), app.css block "Imperial Timer", index.html (#timerBtn after Arena, script tag), game.js (World Map entry after Wheel of Destiny), battle.js (TimerExt.act dispatch), art/timer-bg.jpg (first free from the world map; James said yes at 06:31 UTC to one paid picture, so it is now a painted kingdom scene, 164 credits, source in h9-rpg-town-preview/proofs-hnk-6/timer-kingdom-scene.png, no people).
 - Behaviour: HH:MM:SS, click a pair and type (number row or keypad, Num Lock on or off), Tab / Shift+Tab / arrows / Backspace, mm and ss max 59, hours max 99; quick adds +10 sec, +30 sec, +1 min, +5 min with rollover; Start, Pause, Resume, Reset to the set time, close, bell toggle. Digits are locked while running; quick adds still work then.
 - Time comes from the clock (end time), not from ticks, so it stays right behind other windows. State lives in sessionStorage h9rpg.timer and bell choice in localStorage h9rpg.timerSound. The class save h9rpg.v1 is never touched; no score, day or game time changes.
 - Test: tests/t22.js (moves the clock with window.__off; clicks every timer button). Three planted faults were caught (seconds over 59, start changes a score, counting ticks instead of the clock).
-- Not done: the bell was never heard (tests only see that three notes are booked); background is the world-map picture, not a castle-and-bridge landscape like his reference (that needs one paid picture, 164, and his yes); classroom PC not tested.
+- Not done: the bell was never heard (tests only see that three notes are booked); classroom PC not tested.
 
 
 Working title is now exactly "Habit Nine Kingdoms" (was Starfall Homeroom). Home city: The Ninth Kingdom. Save key stays `h9rpg.v1`.
