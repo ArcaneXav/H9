@@ -74,7 +74,8 @@
   function frame(t) {
     raf = 0; const cv = $('#wheelCv'); if (!cv || !W) return;
     if (W.spin) { const s = W.spin, p = Math.min(1, (t - s.t0) / s.ms), e = p < 0.18 ? (p / 0.18) * (p / 0.18) * 0.12 : 0.12 + 0.88 * (1 - Math.pow(1 - (p - 0.18) / 0.82, 3));   // speed up, then a long slow-down
-      W.angle = s.from + (s.to - s.from) * e; if (p >= 1) { W.angle = s.to; W.win = s.index; W.spin = null; draw(); return; } }
+      W.angle = s.from + (s.to - s.from) * e; if (s.ms > 1) { const k = indexAt(W.angle); if (k !== s.k) { s.k = k; if (window.Sfx) window.Sfx.play('tick'); } }   // one soft tick per wedge passing the pointer
+      if (p >= 1) { W.angle = s.to; W.win = s.index; W.spin = null; draw(); return; } }
     else if (W.win == null && W.entries.length && !document.body.classList.contains('lowfx')) W.angle += 0.0025;                     // slow idle turn
     const x = cv.getContext('2d'), size = cv.width; x.clearRect(0, 0, size, size); x.save(); x.translate(size / 2, size / 2); x.rotate(W.angle); x.drawImage(paintWheel(size), -size / 2, -size / 2); x.restore();
     if (W.win != null && W.entries.length) { const n = W.entries.length, step = Math.PI * 2 / n, off = W.angle + W.win * step, r = size / 2 - 30;   // gold frame on the one winning wedge

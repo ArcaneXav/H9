@@ -528,6 +528,7 @@
         if (window.TownExt) window.TownExt.act(a, t);
         if (window.TimerExt) window.TimerExt.act(a, t);
         if (window.SkyExt) window.SkyExt.act(a, t);
+        if (window.SfxExt) window.SfxExt.act(a, t);
     }
   }
   window.GameExt = { act, onClose: () => { if (!$('#modalRoot .modal')) { stopLoops(); } } };

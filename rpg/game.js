@@ -920,6 +920,7 @@
       <div class="fl"><span>Dragon difficulty</span><div class="row tight wrap">${opt('difficulty', 0.75, 'Easy')}${opt('difficulty', 1, 'Normal')}${opt('difficulty', 1.3, 'Hard')}</div></div>
       <div class="fl"><span>Shop</span><div class="row tight wrap"><button class="btn sm ${s.shop ? 'on' : ''}" data-act="setOpt" data-f="shop" data-v="1">Open</button><button class="btn sm ${s.shop ? '' : 'on'}" data-act="setOpt" data-f="shop" data-v="0">Closed</button></div></div>
       ${window.Sky ? window.Sky.rows(c) : ''}
+      ${window.Sfx ? window.Sfx.rows() : ''}
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple, low motion (slow PC)</button></div></div>
       <div class="fl"><span>Character art</span><div class="row tight wrap"><button class="btn sm ${store.paint ? 'on' : ''}" data-act="setPaint" data-v="1">Painted</button><button class="btn sm ${store.paint ? '' : 'on'}" data-act="setPaint" data-v="0">Drawn (older)</button></div></div>
       <div class="row wrap"><button class="btn" data-act="roster">Roster and guests</button><button class="btn" data-act="review" title="Final scores of past lessons, for the teacher">Teacher review</button></div>
