@@ -1,43 +1,65 @@
-/* town.js: town life. "Walk Around Town" shows one short remark from someone in the Ninth Kingdom.
+/* town.js: town life. On the Town Map the guard at the gate says one short remark per click.
    A remark is only words on the screen: it never moves the clock, the scene or the season, and it saves nothing.
    Lines marked james:true are the teacher's own sample lines, kept word for word. The others are drafts for his review. */
 (function () {
   'use strict';
   const G = window.Game, $ = G.$, esc = G.esc;
+  /* 2026-12-23 James: only the guard speaks. Lines j1 to j5 are the teacher's own words, kept word for word. The others are drafts for his review. */
+  const G_ = 'Guard';
   const LINES = [
-    { id: 'j1', who: 'Guard', james: true, text: 'I once saw Emperor James stop a dragon with one raised eyebrow. I’ve been practising ever since.' },
-    { id: 'j2', who: 'Bard', james: true, text: 'The court says his personality type begins with C and U. He’s definitely a T. And an E. Wait… C-U-T-E?' },
-    { id: 'j3', who: 'Scholar', james: true, text: 'I had I, S and E for his type. The Emperor added a W at the front. W-I-S-E. Of course he did.' },
-    { id: 'j4', who: 'Gatekeeper', james: true, text: 'This is only the Ninth Kingdom. They say another one stretches straight up into the clouds.' },
-    { id: 'j5', who: 'Baker', james: true, text: 'They say he was a knight before he became a magician. That explains how he slices the bread from across the room.' },
-    { id: 'd1', who: 'Innkeeper', text: 'The Emperor stayed here once. He left before dawn, and the dishes were already washed. By magic, I assume.' },
-    { id: 'd2', who: 'Flower seller', text: 'The fountain changes with the seasons. The gossip around it never does.' },
-    { id: 'd3', who: 'Guard', text: 'Nine kingdoms, and I still get the gate with the draught.' },
-    { id: 'd4', who: 'Scholar', text: 'I asked the Emperor how to become wise. He said: come to class.' },
-    { id: 'd5', who: 'Baker', text: 'Warriors who train before breakfast get the warm rolls. That is not a rule. That is just timing.' },
-    { id: 'd6', who: 'Bard', text: 'I am writing a song about this class. It has many verses, and the dragon is nervous in all of them.' }
-  ];
-  /* Lines made from what really happened in this class. Only kind things are said in public: praise, get-well wishes, victories. */
+    { id: 'j1', james: true, text: 'I once saw Emperor James stop a dragon with one raised eyebrow. I’ve been practising ever since.' },
+    { id: 'j2', james: true, text: 'The court says his personality type begins with C and U. He’s definitely a T. And an E. Wait… C-U-T-E?' },
+    { id: 'j3', james: true, text: 'I had I, S and E for his type. The Emperor added a W at the front. W-I-S-E. Of course he did.' },
+    { id: 'j4', james: true, text: 'This is only the Ninth Kingdom. They say another one stretches straight up into the clouds.' },
+    { id: 'j5', james: true, text: 'They say he was a knight before he became a magician. That explains how he slices the bread from across the room.' },
+    // compliments about Emperor James
+    { id: 'c1', text: 'The Emperor stayed at the inn once. He left before dawn, and the dishes were already washed. By magic, I assume.' },
+    { id: 'c2', text: 'I asked the Emperor how to become wise. He said: come to class.' },
+    { id: 'c3', text: 'Emperor James remembers every guard’s name. All nine kingdoms of us. I checked.' },
+    { id: 'c4', text: 'The Emperor never raises his voice. He raises one eyebrow, and the whole court sits up straight.' },
+    { id: 'c5', text: 'They say the Emperor’s handwriting is so neat that the scribes frame his shopping lists.' },
+    { id: 'c6', text: 'Emperor James passed this gate at sunrise. He said good morning first. An emperor! To me!' },
+    { id: 'c7', text: 'When the Emperor explains something, even my helmet understands it.' },
+    // the fantasy world
+    { id: 'w1', text: 'Nine kingdoms, and I still get the gate with the draught.' },
+    { id: 'w2', text: 'The fountain changes with the seasons. The gossip around it never does.' },
+    { id: 'w3', text: 'Warriors who train before breakfast get the warm rolls at the bakery. That is not a rule. That is just timing.' },
+    { id: 'w4', text: 'The bard is writing a song about this class. It has many verses, and the dragon is nervous in all of them.' },
+    { id: 'w5', text: 'A slime tried to walk in yesterday. I asked for its papers. It had none. It is still thinking about it.' },
+    { id: 'w6', text: 'The smith says a sword is only as sharp as the one who trains with it. Then he charged me for the advice.' },
+    { id: 'w7', text: 'Dragons to the north, a dungeon to the east, and a castle board in the meadow. Quiet town, they told me.' },
+    { id: 'w8', text: 'The Wheel of Destiny chose me for night duty three times in a row. I do not trust that wheel.' }
+  ].map(l => Object.assign({ who: G_ }, l));
   /* DRAFT lines that follow the season and weather on screen (sky.js). One for each weather, one for each season. */
   const SKY_LINES = {
-    sunny: ['Baker', 'Not a cloud up there. Even the bread is rising faster today.'], normal: ['Flower seller', 'A few clouds, a little sun. The flowers call that perfect.'],
-    cloudy: ['Gatekeeper', 'Grey from wall to wall. Good weather for guarding, poor weather for naps.'], dust: ['Scholar', 'The air is thick with dust today. Read indoors, and keep the windows shut.'],
-    lrain: ['Innkeeper', 'Only a light rain. Come in anyway, the soup does not know the difference.'], hrain: ['Guard', 'Rain like this and the dragons stay home. So should we, but duty is duty.'],
-    lsnow: ['Bard', 'First flakes on my lute strings. I shall call the song “Cold Fingers”.'], hsnow: ['Gatekeeper', 'Snow up to the gate hinges. Nobody gets in, and frankly nobody is trying.'],
-    Spring: ['Flower seller', 'Spring in the Ninth Kingdom. I sell out before noon and smile until night.'], Summer: ['Innkeeper', 'Summer heat. I have moved every chair into the shade, including mine.'],
-    Autumn: ['Baker', 'Fall is here. Everything I bake now has chestnuts in it. Everything.'], Winter: ['Scholar', 'Winter is the best season for study. Nobody can prove otherwise until spring.']
+    sunny: 'Not a cloud up there. My helmet is hot enough to fry an egg, and I have considered it.', normal: 'A few clouds, a little sun. Perfect guarding weather. I may even enjoy it.',
+    cloudy: 'Grey from wall to wall. Good weather for guarding, poor weather for naps.', dust: 'The air is thick with dust today. Keep your visor down, and the windows shut.',
+    lrain: 'Only a light rain. The inn says the soup does not know the difference, and neither does my armour.', hrain: 'Rain like this and the dragons stay home. So should we, but duty is duty.',
+    lsnow: 'First flakes on my spear tip. I am told that is poetic. My fingers disagree.', hsnow: 'Snow up to the gate hinges. Nobody gets in, and frankly nobody is trying.',
+    Spring: 'Spring in the Ninth Kingdom. Blossom in my helmet again. Every single year.', Summer: 'Summer heat. I have moved my post into the shade of the gate. Purely for security reasons.',
+    Autumn: 'Fall is here. The baker puts chestnuts in everything now. Everything. I am not complaining.', Winter: 'Winter is the best season for training. Standing still at this gate is the hard part.'
   };
-  function skyLines() { const k = window.Sky && window.Sky.cur; return k ? [k.wx, k.season].filter(x => SKY_LINES[x]).map(x => ({ id: 'sky-' + x, who: SKY_LINES[x][0], text: SKY_LINES[x][1], sky: x })) : []; }
+  function skyLines() { const k = window.Sky && window.Sky.cur; return k ? [k.wx, k.season].filter(x => SKY_LINES[x]).map(x => ({ id: 'sky-' + x, who: G_, text: SKY_LINES[x], sky: x })) : []; }
+  /* Lines made from how this class really stands: scores, roles, levels, victories. Only kind things are said in public. */
+  const jobOf = h => { const k = G.clsOf && G.clsOf(h); return (k && k.name) || 'warrior'; };
+  const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   function eventLines(c) {
-    const out = [], hs = c.heroes;
-    const top = hs.filter(h => h.score >= 5).sort((a, b) => b.score - a.score)[0];
-    if (top) out.push({ id: 'e-top-' + top.id + '-' + top.score, who: 'Bard', text: `Have you heard? ${top.name} already has ${top.score} points today. I may need a longer song.` });
-    hs.filter(h => h.hurt).slice(0, 2).forEach(h => out.push({ id: 'e-hurt-' + h.id, who: 'Innkeeper', text: `Tell ${h.name} to rest well. The inn keeps a bed warm for our injured warriors.` }));
-    Object.keys(c.trophies || {}).filter(k => c.trophies[k] > 0).slice(0, 2).forEach(k => { const d = (G.DRAGONS || []).find(x => x.key === k); if (d) out.push({ id: 'e-dragon-' + k, who: 'Guard', text: `This class has beaten the ${d.name}. I saw the smoke from the gate.` }); });
+    const out = [], hs = c.heroes, add = (id, text) => out.push({ id, who: G_, text });
+    const ranked = hs.filter(h => h.score >= 1).sort((a, b) => b.score - a.score), top = ranked[0], second = ranked[1];
+    if (top && top.score >= 3) add('e-top-' + top.id + '-' + top.score, `Word at the gate: ${top.name} the ${jobOf(top)} leads today with ${top.score} points. I saluted. Twice.`);
+    if (top && second && second.score >= 3 && top.score - second.score <= 2 && second.id !== top.id) add('e-close-' + second.id + '-' + second.score, `${second.name} is right behind ${top.name}, ${second.score} to ${top.score}. I have put my lunch on a close finish.`);
+    const sum = hs.reduce((n, h) => n + Math.max(0, h.score), 0);
+    if (sum >= 10) add('e-sum-' + sum, `This class has earned ${sum} points today, all together. The Emperor will hear of it. From me, loudly.`);
+    const jobs = {}; hs.forEach(h => { const j = jobOf(h); jobs[j] = (jobs[j] || 0) + 1; });
+    const jl = Object.keys(jobs).sort((a, b) => jobs[b] - jobs[a]);
+    if (hs.length >= 2 && jl.length >= 2) add('e-jobs-' + jl.slice(0, 2).join('-') + jobs[jl[0]], `I counted your party from the wall: ${jobs[jl[0]]} ${jl[0]}${jobs[jl[0]] > 1 ? 's' : ''} and ${jobs[jl[1]]} ${jl[1]}${jobs[jl[1]] > 1 ? 's' : ''} among you. A dragon would think twice.`);
+    if (top) { const rare = jl.filter(j => jobs[j] === 1), h = rare.length && hs.find(x => jobOf(x) === rare[0]); if (h) add('e-only-' + h.id + '-' + rare[0], `${h.name} is the only ${rare[0]} in the party. Look after ${h.name}. Every party needs ${an(rare[0])}.`); }
+    hs.filter(h => h.hurt).slice(0, 2).forEach(h => add('e-hurt-' + h.id, `Tell ${h.name} to rest well. The inn keeps a bed warm for our injured warriors.`));
+    Object.keys(c.trophies || {}).filter(k => c.trophies[k] > 0).slice(0, 2).forEach(k => { const d = (G.DRAGONS || []).find(x => x.key === k); if (d) add('e-dragon-' + k, `This class has beaten the ${d.name}. I saw the smoke from the gate.`); });
     const high = hs.filter(h => h.level >= 3).sort((a, b) => b.level - a.level)[0];
-    if (high) out.push({ id: 'e-level-' + high.id + '-' + high.level, who: 'Scholar', text: `${high.name} has reached level ${high.level}. The library is updating its records.` });
+    if (high) add('e-level-' + high.id + '-' + high.level, `${high.name} has reached level ${high.level}. I remember when ${high.name} could not lift the gate bar.`);
     const comp = hs.filter(h => h.compliments > 0).sort((a, b) => b.compliments - a.compliments)[0];
-    if (comp) out.push({ id: 'e-comp-' + comp.id, who: 'Baker', text: `${comp.name} earned a compliment at court. I baked a roll shaped like a star.` });
+    if (comp) add('e-comp-' + comp.id, `${comp.name} earned a compliment at court. From the Emperor himself. I have never been so proud of someone else’s day.`);
     return out;
   }
   let used = {}, lastWho = '', lastCode = '', turn = 0;
@@ -53,7 +75,7 @@
     const other = pool.filter(l => l.who !== lastWho); if (other.length) pool = other;
     const l = pool[Math.floor(Math.random() * pool.length)]; used[l.id] = true; lastWho = l.who; return l;
   }
-  const FACE = { 'Guard': 'guard', 'Bard': 'bard', 'Scholar': 'scholar', 'Gatekeeper': 'gatekeeper', 'Baker': 'baker', 'Innkeeper': 'innkeeper', 'Flower seller': 'flower' };
+  const FACE = { 'Guard': 'guard' };
   let typing = 0;
   function close() { clearInterval(typing); const el = $('#remark'); if (el) el.remove(); }
   /* An RPG message window: the speaker's picture and name plate, the line typed out letter by letter, a "next" mark.

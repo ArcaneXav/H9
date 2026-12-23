@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const assert = require('assert'); co
 const DIR = process.env.TOWN_DIR || '/mnt/project-files/h9-rpg-town/', SHOTS = process.env.SHOTS || '', plant = process.argv.includes('--plant');
 const srv = spawn('python3', ['-m', 'http.server', '8796', '--bind', '127.0.0.1', '--directory', DIR], { stdio: 'ignore' }); process.on('exit', () => srv.kill());
 const JAMES = ['I once saw Emperor James stop a dragon with one raised eyebrow. I’ve been practising ever since.', 'The court says his personality type begins with C and U. He’s definitely a T. And an E. Wait… C-U-T-E?', 'I had I, S and E for his type. The Emperor added a W at the front. W-I-S-E. Of course he did.', 'This is only the Ninth Kingdom. They say another one stretches straight up into the clouds.', 'They say he was a knight before he became a magician. That explains how he slices the bread from across the room.'];
-const WHO = ['Guard', 'Bard', 'Scholar', 'Gatekeeper', 'Baker'];
+const WHO = ['Guard', 'Guard', 'Guard', 'Guard', 'Guard'];   // 2026-12-23 James: only the guard speaks now
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
@@ -25,8 +25,12 @@ const WHO = ['Guard', 'Bard', 'Scholar', 'Gatekeeper', 'Baker'];
   const seen = [], who = []; for (let i = 0; i < total; i++) { if (i) await p.click('#remark [data-act=walk]'); if (plant && i === 3) await p.evaluate(() => { window.__game.cur().session += 1; window.Game.save(); window.Game.render(); });
     seen.push(await p.getAttribute('#remark', 'data-line')); who.push(await p.getAttribute('#remark', 'data-who')); assert.strictEqual(await p.locator('#remark').count(), 1, 'one remark at a time'); }
   assert.strictEqual(new Set(seen).size, total, 'all ' + total + ' lines heard once before any repeat: ' + seen.join(' '));
-  const twice = who.filter((w, i) => i && w === who[i - 1]).length; assert.ok(twice <= 1, 'speakers rotate (same speaker back to back at most once, when only one is left): ' + who.join(', '));
-  assert.ok(new Set(who).size >= 6, 'several speakers: ' + [...new Set(who)].join(', '));
+  const twice = who.filter((w, i) => i && w === who[i - 1]).length; void twice;
+  assert.deepStrictEqual([...new Set(who)], ['Guard'], 'only the guard speaks');
+  { const L = await p.evaluate(() => window.__town.LINES.map(l => [l.id, l.who])); assert.ok(L.every(l => l[1] === 'Guard') && L.filter(l => /^c/.test(l[0])).length >= 5 && L.filter(l => /^w/.test(l[0])).length >= 5, 'several compliments about the Emperor and several world remarks, all by the guard');
+    const ev = await p.evaluate(() => { const c = window.__game.cur(), sc = c.heroes.map(h => h.score); c.heroes.forEach((h, i) => { h.score = [7, 6, 4, 2][i] || 0; }); const out = window.__town.eventLines(c).map(l => [l.id, l.who, l.text]); c.heroes.forEach((h, i) => { h.score = sc[i]; }); return [out, c.heroes[0].name, c.heroes[1].name, window.Game.clsOf(c.heroes[0]).name]; });
+    const txt = ev[0].map(l => l[2]).join(' | '); assert.ok(ev[0].every(l => l[1] === 'Guard'), 'class news is told by the guard');
+    assert.ok(txt.includes(ev[1] + ' the ' + ev[3] + ' leads today with 7 points'), 'he names the leader, the role and the score: ' + txt); assert.ok(txt.includes(ev[2] + ' is right behind ' + ev[1] + ', 6 to 7'), 'he names a close second'); assert.ok(/I counted your party from the wall: \d+ \w/.test(txt), 'he counts the roles'); assert.ok(!/-\d/.test(txt), 'no negative score is ever said'); }
   const ev = await p.evaluate(() => window.__town.eventLines(window.__game.cur()).map(l => l.text));
   assert.ok(ev.some(t => t.includes(names[0]) && t.includes('11 points')), 'praise uses the real top score: ' + ev.join(' | ')); assert.ok(ev.some(t => t.includes(names[1]) && /rest well/.test(t)), 'a get-well wish for the injured student');
   assert.ok(ev.some(t => /Earth Dragon/.test(t)), 'the dragon this class beat'); assert.ok(ev.some(t => t.includes(names[2]) && t.includes('level 4')), 'a level'); assert.ok(ev.some(t => t.includes(names[3]) && /compliment/.test(t)), 'a compliment');

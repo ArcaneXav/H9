@@ -192,3 +192,9 @@ James: "There should be different season versions of the map as well." and "The 
 - Sources: h9-rpg-town-preview/proofs-hnk-7/. Sheet 36.
 - Tests: t19 checks every portrait and the map picture per season (plants --plant-crop, --plant-season, --plant-spot). The "speaker picture loads" check now waits for the file, because it is fetched at the click.
 - James has NOT yet approved the new portraits or maps: they are in the preview as the sample.
+
+## ONLY THE GUARD SPEAKS (2026-12-23 12:05 UTC)
+James: "I think we can get rid of the other six and just change their lines to fit the guard's character. The guard should have several different compliments about the emperor James. And some weather comments and some other random comments about the fantasy world and also actual comments about the current standing of the students and their roles."
+- town.js: every line has who 'Guard'. LINES = his five (j1-j5, word for word) + c1-c7 compliments about the Emperor + w1-w8 world remarks. SKY_LINES are plain strings (12). eventLines: leader with role and score, close second, class total, role count, the only one of a role, plus injured, dragons, level, compliment. Negative scores are never said. All but j1-j5 are DRAFTS for his review.
+- Removed from the game: art/face- and art/npc- pictures of bard, scholar, gatekeeper, baker, innkeeper, flower (12 files). Sources stay in h9-rpg-town-preview/ (concept-art-v1, proofs-hnk-7). Kept: face-guard, npc-guard (map figure), npc-merchant (shop), face-merchant (unused).
+- Tests: t18 (only the guard speaks; leader, close second and role count lines), t19 (guard portrait only). Expectation changed by design: "several speakers" became "only the guard".

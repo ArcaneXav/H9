@@ -83,13 +83,13 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
   await p.click('#mapGuard'); assert.strictEqual(await p.getAttribute('#remark', 'data-who'), 'Guard', 'a click on the guard opens his message window');
   { const r = await p.locator('#remark .rpgbox').boundingBox(), g = await p.locator('#mapGuard').boundingBox(); assert.ok(r.y + r.height <= g.y || r.y >= g.y + g.height, 'the window does not cover the guard'); }
   assert.ok(await p.locator('#remark .rface img').evaluate(async i => { try { await i.decode(); } catch (e) { return false; } return i.complete && i.naturalWidth > 50; }), 'the speaker picture loads');   // waits for the file: it is fetched at the click
-  const faces = await p.evaluate(async () => { const out = []; for (const w of [...new Set(window.__town.LINES.map(l => l.who))]) { const f = { Guard: 'guard', Bard: 'bard', Scholar: 'scholar', Gatekeeper: 'gatekeeper', Baker: 'baker', Innkeeper: 'innkeeper', 'Flower seller': 'flower' }[w]; const r = f ? await fetch('art/npc-' + f + '.webp') : { ok: false }; out.push([w, r.ok]); } return out; });
-  assert.ok(faces.every(f => f[1]) && faces.length >= 7, 'every speaker has a picture: ' + JSON.stringify(faces));
+  const faces = await p.evaluate(async () => { const out = []; for (const w of [...new Set(window.__town.LINES.map(l => l.who))]) { const f = { Guard: 'guard' }[w]; const r = f ? await fetch('art/face-' + f + '.webp') : { ok: false }; out.push([w, r.ok]); } return out; });
+  assert.ok(faces.every(f => f[1]) && faces.length === 1, 'the one speaker, the guard, has a picture: ' + JSON.stringify(faces));
   const rb = await p.locator('#remark .rpgbox').boundingBox();
   // 2026-12-23 James: close-up portraits painted for the text box. Each speaker has one, it loads, it is square and fills the frame without being cut
   if (process.argv.includes('--plant-crop')) await p.evaluate(() => { document.querySelector('#remark .rface img').style.height = '160%'; });
   const heads = await p.evaluate(async () => { const out = [], fr = document.querySelector('#remark .rface'), im = fr.querySelector('img'), F = fr.getBoundingClientRect(), src0 = im.getAttribute('src');
-    for (const f of ['guard', 'bard', 'scholar', 'gatekeeper', 'baker', 'innkeeper', 'flower']) { im.src = 'art/face-' + f + '.webp'; let ok = true; try { await im.decode(); } catch (e) { ok = false; } const R = im.getBoundingClientRect();
+    for (const f of ['guard']) { im.src = 'art/face-' + f + '.webp'; let ok = true; try { await im.decode(); } catch (e) { ok = false; } const R = im.getBoundingClientRect();
       out.push([f, ok && im.naturalWidth === im.naturalHeight && im.naturalWidth >= 200, getComputedStyle(im).objectFit, R.top >= F.top - 1 && R.bottom <= F.bottom + 1 && R.left >= F.left - 1 && R.right <= F.right + 1, Math.round(F.width)]); }
     im.src = src0; return [src0, out]; });
   assert.ok(/art\/face-guard\.webp$/.test(heads[0]), 'the guard speaks with his close-up portrait: ' + heads[0]);
