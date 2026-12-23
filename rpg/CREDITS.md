@@ -21,3 +21,4 @@ James 07:35 UTC chose "Same view, 636 credits". Seedream 5.5 with the spring sce
 Prompts began "The same painted landscape, same composition, same castle, bridge, river, waterfall and trees in the same places, same hand-painted anime storybook style, but in ..." deep winter / high summer / autumn, and ended "Absolutely no people, no characters, no figures, no animals, no text."
 
 - 2026-12-23 Town Map season versions (summer, autumn, winter; spring map as reference): 3 x 212 = 636 credits; text box portrait sheet (eight busts, two villager sheets as reference): 261 credits (ElevenLabs, Seedream 5.5, 16:9, 2K, no retries). Ledger 12,877 of 40,000.
+- 2026-12-23 sound effects: 19 sounds, one take each (ElevenLabs sound effects v3, 0.5 to 4 seconds), 48 credits, no retries. Ledger 12,925 of 40,000. Account counter 33,677 after (33,629 before, +48 as expected). Files: rpg/art/sfx/.

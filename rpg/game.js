@@ -179,7 +179,7 @@
   /* ================= rules ================= */
   const clsOf = h => CLASSES[h.cls] || NOCLASS;
   const needXp = lv => 4 + lv * 2;                                  // GUESS: XP curve
-  const toSpend = h => Math.max(0, h.peak - h.spent);               // spending never lowers the score
+  const toSpend = h => Math.max(0, Math.min(h.peak, h.score) - h.spent);   // points to spend follow the score: take a point back before it is used and it is gone; a used point stays used. Spending never lowers the score
   const condition = h => (h.hurt ? 'injured' : h.score < 0 ? 'tired' : 'ok');
   const effect = h => (h.hurt ? 0.6 : h.score < 0 ? 0.85 : 1);      // GUESS: how much a tired or injured hero can do
   const fmtScore = n => (n < 0 ? '−' + Math.abs(n) : String(n));
@@ -920,6 +920,7 @@
       <div class="fl"><span>Dragon difficulty</span><div class="row tight wrap">${opt('difficulty', 0.75, 'Easy')}${opt('difficulty', 1, 'Normal')}${opt('difficulty', 1.3, 'Hard')}</div></div>
       <div class="fl"><span>Shop</span><div class="row tight wrap"><button class="btn sm ${s.shop ? 'on' : ''}" data-act="setOpt" data-f="shop" data-v="1">Open</button><button class="btn sm ${s.shop ? '' : 'on'}" data-act="setOpt" data-f="shop" data-v="0">Closed</button></div></div>
       ${window.Sky ? window.Sky.rows(c) : ''}
+      ${window.Sfx ? window.Sfx.rows() : ''}
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple, low motion (slow PC)</button></div></div>
       <div class="fl"><span>Character art</span><div class="row tight wrap"><button class="btn sm ${store.paint ? 'on' : ''}" data-act="setPaint" data-v="1">Painted</button><button class="btn sm ${store.paint ? '' : 'on'}" data-act="setPaint" data-v="0">Drawn (older)</button></div></div>
       <div class="row wrap"><button class="btn" data-act="roster">Roster and guests</button><button class="btn" data-act="review" title="Final scores of past lessons, for the teacher">Teacher review</button></div>

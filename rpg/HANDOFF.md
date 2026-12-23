@@ -1,5 +1,23 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## POINTS TO TRAIN FOLLOW THE SCORE (2026-12-23 13:52 UTC)
+James: "make sure that the point follows exactly with how many times they're able to train ... until they use it, that's still flexible. And once they use it, then it's settled."
+- game.js toSpend = max(0, min(peak, score) - spent). Before: peak - spent, so points taken back could still be spent (that was my earlier design, now replaced by his rule).
+- A used point stays used: lowering the score later never takes training back, and giving the same points again does not pay twice.
+- Test t25.js (new); plant = the old formula, caught.
+
+## SOUND EFFECTS (2026-12-23 13:21 UTC)
+James: "Now put sound effects for the RPG game". Nobody has HEARD these sounds: the workspace has no ears. He must listen and judge.
+- sfx.js (new, loaded last). 19 small mp3 files in art/sfx/ (about 190 KB together), ElevenLabs sound effects v3, one take each, trimmed and levelled with ffmpeg (peak about -3 dB, mono, 64k).
+- Switch: #sfxBtn in the top bar (act sfxToggle). Volume: Settings row "Sound effects" Off / Quiet / Normal / Loud / Test (acts sfxVol, sfxTest). Kept in localStorage h9rpg.sfx on this PC, never in a class save. Starts ON at Normal (my guess).
+- Which sound when (all in sfx.js): a capture click listener compares the class before and after a click: + point, − minus, training train, new level levelup, gold or gear change coin, heal heal, board piece place, guard talk, quiz "who was right" correct, any other button a very quiet tap. A MutationObserver plays big moments when they appear: compliment fanfare, item chest, victory, defeat, board win, wheel result wheelwin, dungeon loot chest, dragon chosen roar, blow lands hit, hero hurt (0.18 s later). wheel.js gives one tick per wedge passing the pointer.
+- Loudness and shortest gap per sound: SOUNDS table at the top of sfx.js. Small repeated sounds are short and quiet on purpose.
+- Opened from a folder (file://) the browser forbids fetch, so sfx.js then plays the same files with plain audio elements.
+- The Imperial Timer bell is separate (timer.js, its own switch).
+- Test t24.js (new): files load, not silent, short; right sound per action; switch, volume, Test button all clicked; save untouched; plants caught: missing file, switch ignored, silent file.
+- A sound is asked for only when sound is on. window.__sfx.log lists the sounds asked for (testing).
+- Cost: 48 credits (19 sounds). Ledger 12,925 of 40,000. Flow nodes are the "sfx" nodes in flow e7Z9gjQ9gjM6bFfP5wWN; raw takes kept in /mnt/project-files/h9-rpg-town-preview/sfx-1/.
+
 ## HEAVIER SNOW, GUARD REMOVED (2026-12-23 08:38 UTC)
 James: "for the heavy snow, there should be more snow in the background image as well" and "remove the guard from all of the images, he doesn't belong there."
 - Guard: the pinned figure #gateGuard is gone from town.js and app.css (all seasons). My reading: he stays as a speaker in Walk Around Town with his portrait (art/npc-guard.webp is still needed). t19 now checks that no guard figure is in the town.

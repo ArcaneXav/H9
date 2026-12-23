@@ -643,3 +643,7 @@ body.lowfx #mapGuard i { animation: none; }
 body[data-season=Summer] #townMap { background-image: url(art/town-map-summer.jpg); }
 body[data-season=Autumn] #townMap { background-image: url(art/town-map-autumn.jpg); }
 body[data-season=Winter] #townMap, body[data-wx=hsnow] #townMap { background-image: url(art/town-map-winter.jpg); }
+
+/* ----- sound effects switch in the top bar ----- */
+#top .sfxbtn { min-width: 44px; padding-left: 10px; padding-right: 10px; font-size: 18px; line-height: 1; }
+#top .sfxbtn.off { opacity: .6; }
