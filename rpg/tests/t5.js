@@ -15,7 +15,7 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   await p.click('.modal [data-act=teams]'); await p.click('[data-act=teamCount][data-n="3"]'); await p.waitForTimeout(100);
   await p.click('.modal [data-act=close]');
   await p.click('#top [data-k=arena]'); await p.click('.place[data-act=board]');
-  assert.strictEqual(await p.locator('button.bc').count(), 169, '169 empty squares');
+  assert.strictEqual(await p.locator('button.bc').count(), 289, '289 empty squares (17 x 17 since 2026-12-23, James: the meadow board; was 13 x 13)');
   assert.strictEqual(await p.locator('.bteam').count(), 3, '3 team panels');
   await shot('1_empty');
   // cannot place without a team or a castle
@@ -46,11 +46,11 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   // four in a row is not a win; five is (diagonal for green)
   const xpBefore = await p.evaluate(() => { const c = window.__game.cur(); return c.heroes.filter(h => h.team === 2).map(h => [h.gold, h.level]); });
   for (let k = 0; k < 5; k++) await p.click('.bteam[data-t="2"] [data-act=bdGive][data-n="1"]');
-  for (const i of [0, 14, 28, 42]) await p.click('button.bc[data-i="' + i + '"]');
+  for (const i of [0, 18, 36, 54]) await p.click('button.bc[data-i="' + i + '"]');
   assert.strictEqual(await p.evaluate(() => window.__board.board().winner), -1, 'four in a row does not win');
-  await p.click('button.bc[data-i="56"]');
+  await p.click('button.bc[data-i="72"]');
   st = await p.evaluate(() => { const b = window.__board.board(); return { w: b.winner, line: b.line, wins: b.wins[2] }; });
-  assert.deepStrictEqual(st, { w: 2, line: [0, 14, 28, 42, 56], wins: 1 }, 'five on the diagonal wins for green');
+  assert.deepStrictEqual(st, { w: 2, line: [0, 18, 36, 54, 72], wins: 1 }, 'five on the diagonal wins for green');
   assert.strictEqual(await p.locator('.bc.win').count(), 5, 'winning line highlighted');
   assert.ok((await p.textContent('.bwin')).includes('Green team wins'), 'winner banner');
   const xpAfter = await p.evaluate(() => { const c = window.__game.cur(); return c.heroes.filter(h => h.team === 2).map(h => [h.gold, h.level]); });
@@ -60,8 +60,8 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   await p.waitForTimeout(300); await shot('3_win');
   // win check: all directions, edges, no wrap-around
   const fw = await p.evaluate(() => {
-    const f = window.__board.findWin, mk = (...ix) => { const c = new Array(169).fill(-1); ix.forEach(i => { c[i] = 1; }); return c; };
-    return { row: !!f(mk(3, 4, 5, 6, 7)), col: !!f(mk(5, 18, 31, 44, 57)), anti: !!f(mk(12, 24, 36, 48, 60)), wrap: !!f(mk(11, 12, 13, 14, 15)), four: !!f(mk(0, 1, 2, 3)), mixed: (() => { const c = mk(0, 1, 2, 3); c[4] = 2; return !!f(c); })(), six: !!f(mk(0, 1, 2, 3, 4, 5)) };
+    const f = window.__board.findWin, mk = (...ix) => { const c = new Array(289).fill(-1); ix.forEach(i => { c[i] = 1; }); return c; };
+    return { row: !!f(mk(3, 4, 5, 6, 7)), col: !!f(mk(5, 22, 39, 56, 73)), anti: !!f(mk(16, 32, 48, 64, 80)), wrap: !!f(mk(15, 16, 17, 18, 19)), four: !!f(mk(0, 1, 2, 3)), mixed: (() => { const c = mk(0, 1, 2, 3); c[4] = 2; return !!f(c); })(), six: !!f(mk(0, 1, 2, 3, 4, 5)) };
   });
   assert.deepStrictEqual(fw, { row: true, col: true, anti: true, wrap: false, four: false, mixed: false, six: true }, 'win rules ' + JSON.stringify(fw));
   // new board keeps wins and unused castles
@@ -84,9 +84,9 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   const after = await p.evaluate(() => window.__board.board().pieces.slice());
   assert.deepStrictEqual(after, [before[0] + 1, before[1], before[2], before[3]], 'right team earned one castle, others none');
   // a broken saved board does not crash
-  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('h9rpg.v1')); s.classes.DEMO.board = { cells: new Array(169).fill('x'), pieces: 'no', moves: [999, -4], wins: null }; localStorage.setItem('h9rpg.v1', JSON.stringify(s)); });
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('h9rpg.v1')); s.classes.DEMO.board = { cells: new Array(289).fill('x'), pieces: 'no', moves: [999, -4], wins: null }; localStorage.setItem('h9rpg.v1', JSON.stringify(s)); });
   await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await p.click('#top [data-k=arena]'); await p.click('.place[data-act=board]');
-  assert.strictEqual(await p.locator('button.bc').count(), 169, 'bad board data becomes an empty board');
+  assert.strictEqual(await p.locator('button.bc').count(), 289, 'bad board data becomes an empty board');
   // 4 teams at 1600x900 for a picture
   await p.click('.modal [data-act=close]'); await p.setViewportSize({ width: 1600, height: 900 });
   await p.click('#top [data-act=teams]'); await p.click('[data-act=teamCount][data-n="4"]'); await p.waitForTimeout(100); await p.click('.modal [data-act=close]');

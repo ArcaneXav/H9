@@ -122,8 +122,8 @@
       out.settings.sky = { mode: s.sky.mode }; if (SS.includes(s.sky.season) && WW.includes(s.sky.wx)) { out.settings.sky.season = s.sky.season; out.settings.sky.wx = s.sky.wx; } else if (s.sky.mode === 'manual') { out.settings.sky.season = 'Spring'; out.settings.sky.wx = 'normal'; } }
     /* The castle board is checked in full by board.js the first time it is used. */
     const cb = c.board;
-    out.board = cb && typeof cb === 'object' && Array.isArray(cb.cells) && cb.cells.length === 169
-      ? { cells: cb.cells.slice(), pieces: Array.isArray(cb.pieces) ? cb.pieces.slice(0, 4) : [], moves: Array.isArray(cb.moves) ? cb.moves.slice(-169) : [], wins: Array.isArray(cb.wins) ? cb.wins.slice(0, 4) : [] } : null;
+    out.board = cb && typeof cb === 'object' && Array.isArray(cb.cells) && (cb.cells.length === 289 || cb.cells.length === 169)      /* 17 x 17, or an older 13 x 13 board that board.js moves to the middle */
+      ? { cells: cb.cells.slice(), pieces: Array.isArray(cb.pieces) ? cb.pieces.slice(0, 4) : [], moves: Array.isArray(cb.moves) ? cb.moves.slice(-289) : [], wins: Array.isArray(cb.wins) ? cb.wins.slice(0, 4) : [] } : null;
     out.qsets = Array.isArray(c.qsets) ? c.qsets.slice(0, 8) : [];          // question sets, checked in full by quiz.js
     for (const d of DRAGONS) if (c.trophies && c.trophies[d.key]) out.trophies[d.key] = int(c.trophies[d.key], 0, 0, 9999);
     const has = (list, k) => list.some(x => x[0] === k);
@@ -874,36 +874,39 @@
     if (selId !== h.id) { selId = h.id; dockMode = null; render(); }
     if (shopView.id !== h.id) shopView = { id: h.id, job: h.cls && !CLASSES[h.cls].legacy ? h.cls : 'all', cat: shopView.cat };   // a new student: start from gear that suits their job
     const who = c.heroes.map(x => `<button class="shopwho ${x.id === h.id ? 'on' : ''}" data-act="shop" data-id="${x.id}" title="${esc(x.name)}"><span class="mini">${figureHTML(x)}</span><small>${esc(x.name)}</small></button>`).join('');
+    // 2026-12-23 James: the shop is the big shop picture; items are large cards with a picture, easy to read at a glance
     const row = (it, k) => {
       const old = h.items[it.slot], cost = priceOf(it, c) - (old ? sellValue(old, c) : 0), worse = old && old.r > it.r, same = old && old.r === it.r && old.name === it.name;
       const why = same ? 'Has it' : worse ? 'Has better' : h.gold < cost ? 'Needs ' + cost + ' gold' : '';
-      return `<div class="lrow shoprow ${it.deal ? 'deal' : ''}">${itemIcon(iconKey(it))}<span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[it.slot].icon} ${esc(it.name)}</span>
-        <span class="dim grow">${SLOTS[it.slot].eff(it.r)}${it.deal ? ' · this lesson only' : ''}</span>
+      return `<div class="shoprow scard ${it.deal ? 'deal' : ''} ${why ? 'no' : ''}" style="--rc:${RARITY[it.r].color}">${itemIcon(iconKey(it))}<b class="sname">${esc(it.name)}</b>
+        <small>${SLOTS[it.slot].eff(it.r)}${it.deal ? ' · this lesson only' : ''}</small>
         <button class="btn sm ${why ? '' : 'primary'}" data-act="buy" data-id="${h.id}" data-k="${k}" ${why ? 'disabled' : ''} title="${old && !why ? 'Trades in ' + esc(old.name) : ''}">${why || 'Buy · ' + cost + ' gold'}</button></div>`;
     };
     const stock = shopStock(c), cat = shopView.cat;
     const jobs = `<div class="row tight wrap shopjobs"><span class="sj">Show gear for</span><button class="btn sm ${shopView.job === 'all' ? 'on' : ''}" data-act="shopJob" data-id="${h.id}" data-v="all">All jobs</button>${Object.keys(CLASSES).filter(k => !CLASSES[k].legacy).map(k => `<button class="btn sm ${shopView.job === k ? 'on' : ''}" data-act="shopJob" data-id="${h.id}" data-v="${k}">${CLASSES[k].name}</button>`).join('')}</div>`;
     const cats = `<div class="row tight wrap shopcats">${SHOP_CATS.map(([k, n]) => `<button class="btn ${cat === k ? 'on' : ''}" data-act="shopCat" data-id="${h.id}" data-v="${k}">${n}</button>`).join('')}</div>`;
     const shown = stock.map((it, k) => [it, k]).filter(([it]) => it.slot === cat && suits(it, shopView.job)).sort((a, b) => (b[0].deal ? 1 : 0) - (a[0].deal ? 1 : 0) || a[0].r - b[0].r);
-    const list = cat === 'misc' ? CURIOS.map(([n, p]) => `<div class="lrow shoprow curio"><span class="grow"><b>${esc(n)}</b></span><span class="cprice">${p.toLocaleString('en-US')} gold</span><span class="locked" title="Locked">🔒 Locked</span></div>`).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Curios from across the Nine Kingdoms. For looking only: nothing here can be bought.</p>'
-      : cat === 'clothes' ? '<p class="dim">Outfits are not on sale yet. They arrive with the level looks in a later stage.</p>'
+    const note = t => `<p class="shopsay">${t}</p>`;
+    const list = cat === 'misc' ? CURIOS.map(([n, p]) => `<div class="shoprow scard curio"><b class="sname">${esc(n)}</b><span class="cprice">${p.toLocaleString('en-US')} gold</span><span class="locked" title="Locked">🔒 Locked</span></div>`).join('') + note('Curios from across the Nine Kingdoms. For looking only: nothing here can be bought.')
+      : cat === 'clothes' ? note('Outfits are not on sale yet. They arrive with the level looks in a later stage.')
       : cat === 'items' ? (dusty() ? Object.keys(MASKS).map(k => { const m = MASKS[k], why = h.mask === k ? 'Wearing it' : h.mask === 'kf' ? 'Has better' : h.gold < m.price ? 'Needs ' + m.price + ' gold' : '';
-          return `<div class="lrow shoprow deal">${itemIcon('mask_' + k)}<span class="rtag" style="--rc:#7fb6e6">😷 ${m.name}</span><span class="dim grow">Air dust day: health ${Math.round(m.k * 100)} / 100 instead of ${Math.round(NO_MASK * 100)}</span><button class="btn sm ${why ? '' : 'primary'}" data-act="buyMask" data-id="${h.id}" data-v="${k}" ${why ? 'disabled' : ''}>${why || 'Buy · ' + m.price + ' gold'}</button></div>`; }).join('') + '<p class="dim" style="font-size:14px;margin:2px 0 0">Masks are sold on air dust days. A mask is kept and is worn whenever the air is dusty.</p>'
-          : '<p class="dim">Masks are sold here on air dust days. The air is clean today.' + (MASKS[h.mask] ? ' ' + esc(h.name) + ' owns a ' + MASKS[h.mask].name + '.' : '') + '</p>')
-      : shown.length ? shown.map(([it, k]) => row(it, k)).join('') : `<p class="dim">Nothing in this group is made for a ${esc(CLASSES[shopView.job] ? CLASSES[shopView.job].name : 'student')}. "All jobs" shows everything; anyone can wear anything.</p>`;
+          return `<div class="shoprow scard deal ${why ? 'no' : ''}" style="--rc:#7fb6e6">${itemIcon('mask_' + k)}<b class="sname">${m.name}</b><small>Dust days: health ${Math.round(m.k * 100)} / 100, not ${Math.round(NO_MASK * 100)}</small><button class="btn sm ${why ? '' : 'primary'}" data-act="buyMask" data-id="${h.id}" data-v="${k}" ${why ? 'disabled' : ''}>${why || 'Buy · ' + m.price + ' gold'}</button></div>`; }).join('') + note('Masks are sold on air dust days. A mask is kept and is worn whenever the air is dusty.')
+          : note('Masks are sold here on air dust days. The air is clean today.' + (MASKS[h.mask] ? ' ' + esc(h.name) + ' owns a ' + MASKS[h.mask].name + '.' : '')))
+      : shown.length ? shown.map(([it, k]) => row(it, k)).join('') : note(`Nothing in this group is made for a ${esc(CLASSES[shopView.job] ? CLASSES[shopView.job].name : 'student')}. "All jobs" shows everything; anyone can wear anything.`);
     const mine = Object.keys(SLOTS).map(sl => { const it = h.items[sl];
-      return it ? `<div class="lrow shoprow">${itemIcon(iconKey(it))}<span class="rtag" style="--rc:${RARITY[it.r].color}">${SLOTS[sl].icon} ${esc(it.name)}</span><span class="dim grow">${RARITY[it.r].name} · ${SLOTS[sl].eff(it.r)}</span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)} gold</button></div>`
-        : `<div class="lrow shoprow"><span class="dim grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('')
-      + (MASKS[h.mask] ? `<div class="lrow shoprow">${itemIcon('mask_' + h.mask)}<span class="rtag" style="--rc:#7fb6e6">😷 ${MASKS[h.mask].name}</span><span class="dim grow">Misc · for air dust days</span></div>` : '');
-    modal(`<div class="shophead"><img class="merchant" src="art/npc-merchant.webp" alt="The merchant"><div><h2>Shop <span class="dim">${lessonInfo(c).season} prices</span></h2><p class="msay">“Welcome, ${esc(h.name)}. Take your time. Good gear is never in a hurry.”</p></div></div>
-      <div class="shopwhos">${who}</div>
-      <div class="row"><b style="font-size:22px">${esc(h.name)}</b><span class="s-chip coin"><b>${h.gold}</b> gold</span>
-        <button class="btn" data-act="shopGold" data-id="${h.id}" data-v="50" title="Teacher: give 50 gold">+50 gold</button><button class="btn" data-act="shopGold" data-id="${h.id}" data-v="-50" title="Teacher: take 50 gold" ${h.gold > 0 ? '' : 'disabled'}>−50 gold</button><span class="grow"></span><span class="dim">Teacher gives or takes gold here</span></div>
-      ${jobs}${cats}
-      <div class="shopcols"><div><div class="list shoplist" id="shopList">${list}</div></div>
-      <div><h3>${esc(h.name)} is wearing</h3><div class="list">${mine}</div>
-      <p class="shopnote">The job buttons only shorten the list. Anyone can buy and wear anything.</p><p class="dim" style="font-size:14px">Buying puts the item on and trades the old one in. Rare and better items come from monsters, not the shop. Undo takes back the last change.</p></div></div>
-      <div class="row end"><button class="btn primary" data-act="close">Done</button></div>`, 'wide shop');
+      return it ? `<div class="shoprow wrow" style="--rc:${RARITY[it.r].color}">${itemIcon(iconKey(it))}<span class="grow"><b>${esc(it.name)}</b><small>${SLOTS[sl].eff(it.r)}</small></span><button class="btn sm" data-act="sell" data-id="${h.id}" data-slot="${sl}">Sell · +${sellValue(it, c)}</button></div>`
+        : `<div class="shoprow wrow none"><span class="grow">${SLOTS[sl].icon} no ${SLOTS[sl].label.toLowerCase()}</span></div>`; }).join('')
+      + (MASKS[h.mask] ? `<div class="shoprow wrow" style="--rc:#7fb6e6">${itemIcon('mask_' + h.mask)}<span class="grow"><b>${MASKS[h.mask].name}</b><small>Misc · for air dust days</small></span></div>` : '');
+    modal(`<div class="shopscene">
+      <h2 class="shoptitle">Shop <span>${lessonInfo(c).season} prices</span></h2>
+      <p class="msay">“Welcome, ${esc(h.name)}. Take your time. Good gear is never in a hurry.”</p>
+      <div class="shoppanel"><h3>Shopping for</h3><div class="shopwhos">${who}</div>
+        <div class="row tight shopgold"><b class="swho">${esc(h.name)}</b><span class="s-chip coin"><b>${h.gold}</b> gold</span>
+          <button class="btn sm" data-act="shopGold" data-id="${h.id}" data-v="50" title="Teacher: give 50 gold">+50</button><button class="btn sm" data-act="shopGold" data-id="${h.id}" data-v="-50" title="Teacher: take 50 gold" ${h.gold > 0 ? '' : 'disabled'}>−50</button></div>
+        <h3>${esc(h.name)} is wearing</h3><div class="shopmine">${mine}</div></div>
+      <div class="shopshelf">${jobs}${cats}<div class="shoplist" id="shopList">${list}</div>
+        <p class="shopnote">Anyone can buy and wear anything. Buying puts the item on and trades the old one in. Undo takes back the last change.</p></div>
+      <button class="btn primary shopdone" data-act="close">Done</button></div>`, 'shop scene');
   }
   /* ----- the selected student: equipment, and the "more" menu ----- */
   function openEquip(id) {

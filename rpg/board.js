@@ -1,4 +1,4 @@
-/* board.js: the Castle Board. Teams place castles on a 13 x 13 grid; five in a row wins.
+/* board.js: the Castle Board. Teams place castles on a 17 x 17 grid on a meadow (13 x 13 before 2026-12-23; older boards are kept, placed in the middle); five in a row wins.
    Castles are earned from right answers (Battle the Dragon gives one automatically; the teacher can also give or take one here).
    The board is saved with the class, so a game can run over several lessons.
    Values marked GUESS are first-pass numbers meant to be tuned. */
@@ -6,7 +6,8 @@
   'use strict';
   const G = window.Game;
   const { $, esc, clamp, TEAMS } = G;
-  const SIZE = 13, NEED = 5, COLS = 'ABCDEFGHIJKLM';
+  const SIZE = 17, NEED = 5, COLS = 'ABCDEFGHIJKLMNOPQ', OLD = 13, OFF = (SIZE - OLD) / 2;
+  const up = i => (Math.floor(i / OLD) + OFF) * SIZE + (i % OLD) + OFF;      // a square of the older 13 x 13 board, on the 17 x 17 board
   const WIN_XP = 5;                                   // GUESS: XP for every hero on the winning team
   let sel = -1, armed = false;
 
@@ -16,9 +17,11 @@
     const out = fresh();
     if (!b || typeof b !== 'object') return out;
     const n = (v, lo, hi) => { v = Math.round(Number(v)); return Number.isFinite(v) ? clamp(v, lo, hi) : lo; };
-    if (Array.isArray(b.cells) && b.cells.length === SIZE * SIZE) out.cells = b.cells.map(v => (v === 0 || v === 1 || v === 2 || v === 3 ? v : -1));
+    const ok = v => (v === 0 || v === 1 || v === 2 || v === 3 ? v : -1), old = Array.isArray(b.cells) && b.cells.length === OLD * OLD;
+    if (Array.isArray(b.cells) && b.cells.length === SIZE * SIZE) out.cells = b.cells.map(ok);
+    else if (old) b.cells.forEach((v, i) => { out.cells[up(i)] = ok(v); });          // a board saved before the meadow: same game, in the middle
     for (let i = 0; i < 4; i++) { out.pieces[i] = n(b.pieces && b.pieces[i], 0, 99); out.wins[i] = n(b.wins && b.wins[i], 0, 999); }
-    if (Array.isArray(b.moves)) out.moves = b.moves.map(v => n(v, 0, SIZE * SIZE - 1)).filter(i => out.cells[i] >= 0).slice(-SIZE * SIZE);
+    if (Array.isArray(b.moves)) out.moves = b.moves.map(v => (old ? up(n(v, 0, OLD * OLD - 1)) : n(v, 0, SIZE * SIZE - 1))).filter(i => out.cells[i] >= 0).slice(-SIZE * SIZE);
     const w = findWin(out.cells);
     if (w) { out.winner = w.team; out.line = w.line; }
     return out;
@@ -44,7 +47,8 @@
     return null;
   }
 
-  const castle = (color, letter) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${color}" stroke="#120f2b" stroke-width="1.4" stroke-linejoin="round" d="M3 22V8h3v2h2V5h2v2h4V5h2v5h2V8h3v14h-7v-5a2 2 0 0 0-4 0v5z"/><text x="12" y="14.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="#120f2b">${letter || ''}</text></svg>`;
+  const PIECE = ['red', 'blue', 'green', 'purple'];
+  const castle = (color, letter, t) => t >= 0 ? `<img class="cpiece" src="art/castle-${PIECE[t]}.webp" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${color}" stroke="#120f2b" stroke-width="1.4" stroke-linejoin="round" d="M3 22V8h3v2h2V5h2v2h4V5h2v5h2V8h3v14h-7v-5a2 2 0 0 0-4 0v5z"/><text x="12" y="14.2" text-anchor="middle" font-size="7.5" font-weight="700" fill="#120f2b">${letter || ''}</text></svg>`;
   const cellName = i => COLS[i % SIZE] + (Math.floor(i / SIZE) + 1);
 
   function open() {
@@ -65,7 +69,7 @@
       for (let x = 0; x < SIZE; x++) {
         const i = y * SIZE + x, t = b.cells[i];
         grid += t >= 0
-          ? `<span class="bc full ${b.line.includes(i) ? 'win' : ''} ${i === last ? 'last' : ''}" style="--tc:${TEAMS[t].color}" title="${cellName(i)} · ${TEAMS[t].name}">${castle(TEAMS[t].color)}</span>`
+          ? `<span class="bc full ${b.line.includes(i) ? 'win' : ''} ${i === last ? 'last' : ''}" style="--tc:${TEAMS[t].color}" title="${cellName(i)} · ${TEAMS[t].name}">${castle(TEAMS[t].color, '', t)}</span>`
           : `<button class="bc" data-act="bdCell" data-i="${i}" title="${cellName(i)}" ${over ? 'disabled' : ''}></button>`;
       }
     }
@@ -74,7 +78,7 @@
       const placed = b.cells.reduce((a, v) => a + (v === t ? 1 : 0), 0);
       side += `<div class="bteam ${sel === t ? 'on' : ''} ${b.winner === t ? 'won' : ''}" data-act="bdTeam" data-t="${t}" style="--tc:${TEAMS[t].color}">
         <div class="bt-name">${TEAMS[t].name} team ${b.wins[t] ? `<small>🏆 ${b.wins[t]}</small>` : ''}</div>
-        <div class="bt-hand">${castle(TEAMS[t].color)}<b data-hand="${t}">× ${b.pieces[t]}</b><small>to place · ${placed} on the board</small></div>
+        <div class="bt-hand">${castle(TEAMS[t].color, '', t)}<b data-hand="${t}">× ${b.pieces[t]}</b><small>to place · ${placed} on the board</small></div>
         <div class="row tight"><button class="btn sm" data-act="bdGive" data-t="${t}" data-n="1" title="Right answer: give one castle">+1 castle</button>
           <button class="btn sm" data-act="bdGive" data-t="${t}" data-n="-1" ${b.pieces[t] < 1 ? 'disabled' : ''} title="Take one castle back">−1</button></div>
       </div>`;

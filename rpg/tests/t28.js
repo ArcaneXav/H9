@@ -39,15 +39,28 @@ const srv = spawn('python3', ['-m', 'http.server', '8805', '--bind', '127.0.0.1'
   for (const cat of ['weapon', 'armor', 'charm']) { await p.click(`.modal [data-act=shopCat][data-v=${cat}]`); await p.waitForTimeout(250);
     const rows = await p.evaluate(async () => Promise.all([...document.querySelectorAll('#shopList .shoprow')].map(async r => { const i = r.querySelector('img.iicon'); if (!i) return [r.textContent.slice(0, 30), false]; try { await i.decode(); } catch (e) { return [i.src, false]; } return [i.src, i.naturalWidth > 50 && i.getBoundingClientRect().width >= 32]; })));
     assert.ok(rows.length >= 4, cat + ': rows on sale'); assert.deepStrictEqual(rows.filter(r => !r[1]), [], cat + ': every row has a picture that loaded'); }
-  const worn = await p.evaluate(() => [...document.querySelectorAll('.modal .shopcols > div:last-child .shoprow img.iicon')].map(i => i.src.split('/').pop()));
+  const worn = await p.evaluate(() => [...document.querySelectorAll('.modal .shopmine .shoprow img.iicon')].map(i => i.src.split('/').pop()));
   assert.deepStrictEqual(worn, ['blade.webp', 'cloak.webp', 'ring.webp', 'mask_reg.webp'], 'the worn list shows the right picture for each item and the mask: ' + worn);
 
-  // 3. the shop shows the shop: the room picture across the top and behind the window, the merchant in it
-  const shop = await p.evaluate(() => { const m = document.querySelector('#modalRoot .modal'), h = m.querySelector('.shophead'), v = document.querySelector('.veil'); return { cls: m.classList.contains('shop'), head: getComputedStyle(h).backgroundImage, veil: getComputedStyle(v).backgroundImage, hh: h.getBoundingClientRect().height, merchant: m.querySelector('.merchant').getBoundingClientRect().height }; });
-  assert.ok(shop.cls && /shop-room\.jpg/.test(shop.head), 'the shop room picture is across the top of the shop'); assert.ok(/shop-room\.jpg/.test(shop.veil), 'and behind the window'); assert.ok(shop.hh >= 150 && shop.merchant >= 120, 'large enough to see: ' + shop.hh + ' / ' + shop.merchant);
-  assert.ok(await p.evaluate(() => new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth >= 1000); i.onerror = () => r(false); i.src = 'art/shop-room.jpg'; })), 'the room picture loads');
-  assert.ok(await p.locator('#shopList').isVisible() && await p.locator('.modal [data-act=shopGold]').first().isVisible(), 'buying and gold are still there');
-  await home(); await p.click('#top [data-act=standings]'); assert.ok(!/shop-room/.test(await p.evaluate(() => getComputedStyle(document.querySelector('.veil')).backgroundImage)), 'other windows do not show the shop room');
+  // 3. the shop shows the shop: the big shop picture fills the window (2026-12-23 second round: no strip, the whole picture), cards and panel on it
+  const shop = await p.evaluate(() => { const m = document.querySelector('#modalRoot .modal'), r = m.getBoundingClientRect(), box = q => { const e = m.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+    return { cls: m.classList.contains('shop') && m.classList.contains('scene'), bg: getComputedStyle(m).backgroundImage, w: r.width, h: r.height, vw: innerWidth, m: { l: r.left, t: r.top, r: r.right, b: r.bottom }, panel: box('.shoppanel'), shelf: box('.shopshelf'), say: box('.msay'), title: box('.shoptitle'), done: box('.shopdone'), card: box('#shopList .scard'), cards: m.querySelectorAll('#shopList .scard').length }; });
+  assert.ok(shop.cls && /art\/shop\.jpg/.test(shop.bg), 'the shop window is the shop picture: ' + shop.bg); assert.ok(shop.w > shop.vw * .9 && shop.h > 600, 'it is big: ' + shop.w + ' x ' + shop.h);
+  for (const k of ['panel', 'shelf', 'say', 'title', 'done']) { const b = shop[k]; assert.ok(b && b.l >= shop.m.l - 1 && b.r <= shop.m.r + 1 && b.t >= shop.m.t - 1 && b.b <= shop.m.b + 1, k + ' is inside the picture ' + JSON.stringify(b)); }
+  assert.ok(shop.shelf.h < shop.h * .62, 'the cards leave the upper part of the picture free: ' + shop.shelf.h + ' of ' + shop.h); assert.ok(shop.panel.b <= shop.shelf.t + 40, 'the panel does not sit on the cards');
+  assert.ok(shop.cards >= 4 && shop.card.w >= 130 && shop.card.h >= 100, 'items are large cards: ' + JSON.stringify(shop.card));
+  const picOK = n => p.evaluate(n => new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth >= 1000); i.onerror = () => r(false); i.src = n; }), n); assert.ok(await picOK('art/shop.jpg'), 'the shop picture loads');
+  // the selected group and job are readable (dark on light or light on dark, never white on white)
+  await p.click('.modal [data-act=shopJob][data-v=all]'); await p.click('.modal [data-act=shopCat][data-v=armor]'); await p.waitForTimeout(250);      // the longest list; the mouse stays on the button just clicked
+  const many = await p.evaluate(() => { const m = document.querySelector('#modalRoot .modal').getBoundingClientRect(), sh = document.querySelector('.shopshelf').getBoundingClientRect(), pn = document.querySelector('.shoppanel').getBoundingClientRect(); return { n: document.querySelectorAll('#shopList .scard').length, part: sh.height / m.height, clear: sh.top - pn.bottom }; });
+  assert.ok(many.n >= 9 && many.part < .62 && many.clear > -40, 'with the longest list the cards still leave the picture free: ' + JSON.stringify(many));
+  const tab = await p.evaluate(() => { const b = document.querySelector('.modal .shopcats .btn.on'), cs = getComputedStyle(b); return [cs.color, cs.backgroundColor]; }); assert.notStrictEqual(tab[0], tab[1]); assert.ok(/90, 64, 152/.test(tab[1]) && /255, 255, 255/.test(tab[0]), 'selected group button: white on violet ' + tab);
+  // every button in the shop still works: student, gold, group, job, buy, sell, done
+  const g0 = await p.evaluate(() => window.Game.cur().heroes[0].gold); await p.click('.modal [data-act=shopGold][data-v="50"]'); assert.strictEqual(await p.evaluate(() => window.Game.cur().heroes[0].gold), g0 + 50, '+50 gold');
+  await p.click('.modal [data-act=shopCat][data-v=charm]'); await p.click('.modal [data-act=shopJob][data-v=all]'); const before = await p.evaluate(() => JSON.stringify(window.Game.cur().heroes[0].items)); await p.locator('#shopList .scard [data-act=buy]:not([disabled])').first().click(); await p.waitForTimeout(200); assert.notStrictEqual(await p.evaluate(() => JSON.stringify(window.Game.cur().heroes[0].items)), before, 'Buy on a card buys');
+  await p.locator('.modal .shopmine [data-act=sell]').first().click(); await p.waitForTimeout(200); await p.locator('.modal .shopwho').nth(1).click(); await p.waitForTimeout(200); assert.ok(/is wearing/.test(await p.textContent('.shoppanel')), 'another student can be picked');
+  for (const cat of ['clothes', 'items', 'misc']) { await p.click(`.modal [data-act=shopCat][data-v=${cat}]`); await p.waitForTimeout(150); const o = await p.evaluate(() => { const l = document.querySelector('#shopList'), m = document.querySelector('#modalRoot .modal').getBoundingClientRect(), b = l.getBoundingClientRect(); return b.bottom <= m.bottom + 1 && l.textContent.trim().length > 10; }); assert.ok(o, cat + ': shown inside the window'); }
+  await p.click('.modal .shopdone'); await p.waitForTimeout(150); assert.strictEqual(await p.locator('#modalRoot .modal').count(), 0, 'Done closes the shop');
 
   // 4. the World Map shows the weather
   const wx = async w => { await p.evaluate(w => { const c = window.Game.cur(); c.settings.sky = { mode: 'manual', season: 'Winter', wx: w }; window.Game.save(); window.Game.render(); }, w); await p.waitForTimeout(700); };
@@ -57,6 +70,14 @@ const srv = spawn('python3', ['-m', 'http.server', '8805', '--bind', '127.0.0.1'
   const under = await p.evaluate(() => { const b = document.querySelector('#worldMap .mpin').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).closest('.mpin') !== null; }); assert.ok(under, 'the weather is behind the name plates, they can still be clicked');
   await wx('sunny'); await p.waitForTimeout(600); const clear = await layer(); assert.ok(clear.wx === 'sunny' && clear.n < snow.n / 3 && clear.white < snow.white / 3, 'sunny weather: no snow left: ' + JSON.stringify(clear) + ' vs ' + JSON.stringify(snow));
   await wx('hrain'); await p.waitForTimeout(600); const rain = await layer(); assert.ok(rain.wx === 'hrain' && rain.n > 60, 'heavy rain is drawn: ' + JSON.stringify(rain));
+  // painted pictures: rain and heavy snow have their own World Map picture, other weather keeps the usual one
+  const bg = () => p.evaluate(() => getComputedStyle(document.querySelector('#worldMap')).backgroundImage.split('/').pop().replace(/["')]/g, ''));
+  assert.strictEqual(await bg(), 'world-map-rain.jpg', 'heavy rain: the rainy map'); await wx('lrain'); assert.strictEqual(await bg(), 'world-map-rain.jpg', 'light rain: the rainy map');
+  await wx('hsnow'); assert.strictEqual(await bg(), 'world-map-snow.jpg', 'heavy snow: the snowy map'); const fl = await layer(); assert.ok(fl.n > 60, 'flakes still fall over it');
+  const veil = await p.evaluate(() => { const cv = document.querySelector('#worldMap > #wxfx'), d = cv.getContext('2d').getImageData(Math.round(cv.width / 2) - 40, cv.height - 30, 80, 20).data; let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i]; return a / (d.length / 4); }); assert.ok(veil < 60, 'no white sheet over the painted snow map: ' + veil);
+  for (const w of ['sunny', 'normal', 'cloudy', 'dust', 'lsnow']) { await wx(w); assert.strictEqual(await bg(), 'world-map.jpg', w + ': the usual map'); }
+  for (const n of ['art/world-map-rain.jpg', 'art/world-map-snow.jpg']) assert.ok(await picOK(n), n + ' loads');
+
 
   assert.deepStrictEqual(errs, [], 'no page errors: ' + errs.join(' | '));
   console.log('  X button: ' + xs + ' clicks on ' + WINDOWS.length + ' windows; 18 item pictures\nALL X, ICON, SHOP AND WORLD WEATHER CHECKS PASSED'); await b.close(); process.exit(0);
