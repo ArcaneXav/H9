@@ -526,6 +526,7 @@
         if (window.QuizExt) window.QuizExt.act(a, t);
         if (window.WheelExt) window.WheelExt.act(a, t);
         if (window.TownExt) window.TownExt.act(a, t);
+        if (window.TimerExt) window.TimerExt.act(a, t);
     }
   }
   window.GameExt = { act, onClose: () => { if (!$('#modalRoot .modal')) { stopLoops(); } } };
