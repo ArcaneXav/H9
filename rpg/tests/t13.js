@@ -6,7 +6,7 @@ const JOBS = ['knight', 'mage', 'ranger', 'priest', 'monk', 'rogue', 'bard', 'cr
 const HAIR = ['twintails', 'ponytail', 'long', 'twintails', 'short', 'spiky', 'bob', 'long', 'ponytail', 'ponytail', 'twintails', 'bob', 'long', 'twintails'];
 (async () => { await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  for (const n of [14, 8, 3]) { const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  for (const n of [14, 8, 3]) { const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p);
     await p.goto('http://127.0.0.1:8776/index.html'); await p.click('[data-act=demo]');
     await p.evaluate(({ n, NAMES, JOBS, HAIR }) => { const c = window.__game.cur(), base = JSON.stringify(c.heroes[0]); c.heroes = NAMES.slice(0, n).map((nm, i) => Object.assign(JSON.parse(base), { id: 'h' + i, name: nm, cls: JOBS[i], gender: i % 2 ? 'm' : 'f', hair: HAIR[i], hairColor: window.Art.HAIR_COLORS[(i * 3) % window.Art.HAIR_COLORS.length][0], skin: window.Art.SKINS[i % window.Art.SKINS.length][0], team: i % 3 })); c.teams = n > 3 ? 3 : 1; window.Game.save(); window.Game.render(); }, { n, NAMES, JOBS, HAIR });
     await p.click('#top [data-k=map]'); await p.click('.place[data-act=dungeon]'); await p.click('[data-act=dunStart]');

@@ -317,7 +317,8 @@ button.bc:disabled { cursor: default; }
 #top .nav { font-weight: 600; } #top { gap: 8px; }
 #stage { background: #7fb6e6; }
 #scene { position: absolute; inset: 0; background: linear-gradient(#8ec5f0 0%, #cfe6f5 45%, #b9a98f 46%, #a39680 100%); }
-#scene::after { content: ''; position: absolute; inset: 0; background: url(art/town-spring.jpg) center 30% / cover no-repeat; }
+#scene::after { content: ''; position: absolute; inset: 0; background: center 30% / cover no-repeat; }
+#stage[data-season=Spring] #scene::after { background-image: url(art/town-spring.jpg); }   /* no picture until the script names the season, so only one is fetched */
 #stage[data-season=Summer] #scene::after { background-image: url(art/town-summer.jpg); }
 #stage[data-season=Autumn] #scene::after { background-image: url(art/town-autumn.jpg); }
 #stage[data-season=Winter] #scene::after { background-image: url(art/town-winter.jpg); }
@@ -611,3 +612,17 @@ body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
 .tmreset:disabled { opacity: .45; cursor: default; }
 .tmico:focus-visible, .tmq:focus-visible, .tmgo:focus-visible, .tmreset:focus-visible, .tmpair:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .tmcaret, #timerView[data-st="done"] .tmpair, #timerView[data-st="done"] .tmcolon, #top #timerBtn.done, #timerView[data-st="run"] .tmfall { animation: none; } }
+
+/* ----- season and weather (sky.js) ----- */
+#wxfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#timerView > #wxfx { z-index: 0; } #timerView .tmframe { z-index: 1; }
+.raid, .dun, .cboard { position: relative; } .raid > #wxfx, .dun > #wxfx, .cboard > #wxfx { z-index: 6; border-radius: inherit; }
+#daypill[data-act] { cursor: pointer; } #daypill[data-act]:hover { filter: brightness(1.12); }
+body[data-season=Summer] #timerView { background-image: url(art/timer-summer.jpg); }
+body[data-season=Autumn] #timerView { background-image: url(art/timer-autumn.jpg); }
+body[data-season=Winter] #timerView { background-image: url(art/timer-winter.jpg); }
+/* screens with no painted season picture get a light season tone */
+body[data-season=Autumn] .raid, body[data-season=Autumn] .dun, body[data-season=Autumn] .cboard { box-shadow: inset 0 0 0 9999px rgba(214, 120, 40, .07); }
+body[data-season=Winter] .raid, body[data-season=Winter] .dun, body[data-season=Winter] .cboard { box-shadow: inset 0 0 0 9999px rgba(150, 190, 240, .09); }
+body[data-season=Summer] .raid, body[data-season=Summer] .dun, body[data-season=Summer] .cboard { box-shadow: inset 0 0 0 9999px rgba(255, 226, 120, .05); }
+.skynote { margin: 2px 0 8px; }

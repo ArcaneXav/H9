@@ -6,7 +6,7 @@ const JAMES = ['I once saw Emperor James stop a dragon with one raised eyebrow. 
 const WHO = ['Guard', 'Bard', 'Scholar', 'Gatekeeper', 'Baker'];
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8796/index.html'); await p.click('[data-act=demo]');
   // real class events: a top score, an injured student, a beaten dragon, a high level, a compliment
   await p.evaluate(() => { const c = window.__game.cur(); c.heroes[0].score = 11; c.heroes[0].peak = 11; c.heroes[1].hurt = true; c.heroes[2].level = 4; c.heroes[3].compliments = 2; c.trophies = { earth: 1 }; window.Game.save(); window.Game.render(); });
@@ -19,7 +19,7 @@ const WHO = ['Guard', 'Bard', 'Scholar', 'Gatekeeper', 'Baker'];
   assert.ok((await p.textContent('#remark .rtext')).length > 20 && (await p.textContent('#remark .rwho')).length > 2, 'a speaker and a line');
   if (SHOTS) await p.screenshot({ path: SHOTS + 'remark.png' });
   // hear every line once: no repeats before all are heard, never the same speaker twice in a row, class news is mixed in
-  const total = await p.evaluate(() => window.__town.LINES.length + window.__town.eventLines(window.__game.cur()).length);
+  const total = await p.evaluate(() => window.__town.LINES.length + window.__town.eventLines(window.__game.cur()).length + window.__town.skyLines().length);
   const seen = [], who = []; for (let i = 0; i < total; i++) { if (i) await p.click('#remark [data-act=walk]'); if (plant && i === 3) await p.evaluate(() => { window.__game.cur().session += 1; window.Game.save(); window.Game.render(); });
     seen.push(await p.getAttribute('#remark', 'data-line')); who.push(await p.getAttribute('#remark', 'data-who')); assert.strictEqual(await p.locator('#remark').count(), 1, 'one remark at a time'); }
   assert.strictEqual(new Set(seen).size, total, 'all ' + total + ' lines heard once before any repeat: ' + seen.join(' '));

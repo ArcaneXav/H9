@@ -7,7 +7,7 @@ const plantDead = process.argv.includes('--plant-dead'), plantLevel = process.ar
 const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1', '--directory', DIR], { stdio: 'ignore' }); process.on('exit', () => srv.kill());
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8798/index.html'); await p.click('[data-act=demo]'); await p.waitForSelector('#party .card');
   await p.evaluate(() => document.body.classList.add('lowfx'));                    // no typing or idle turning: every click is judged on a still page
   const save0 = await p.evaluate(() => localStorage.getItem('h9rpg.v1'));

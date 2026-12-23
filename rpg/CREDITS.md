@@ -15,3 +15,7 @@
 ## 2026-12-23 Imperial Timer background
 James 06:31 UTC: yes to one paid kingdom scene. Seedream 5.5, 16:9, 2K, 1 picture = 164 credits, no retry. Ledger 11,344 of 40,000. Account counter 31,932 before it.
 Prompt: "Painted anime fantasy landscape background, soft hand-painted storybook style with warm light. A grand white stone castle with blue spires on a green hill in the distance on the right, an old arched stone bridge crossing a wide calm river in the middle distance, a waterfall on distant cliffs at the left, pink cherry blossom trees framing the left and right edges, rolling green hills, small village rooftops far away, bright blue sky with soft clouds, a few drifting petals. Wide scenic view, calm and majestic. The centre of the picture is open sky, hills and water with little detail. Absolutely no people, no characters, no figures, no animals, no creatures, no boats, no text, no letters, no logos, no borders, no user interface."
+
+## 2026-12-23 Imperial Timer season scenes
+James 07:35 UTC chose "Same view, 636 credits". Seedream 5.5 with the spring scene as reference, 16:9, 2K, 3 pictures x 212 = 636, no retries. Ledger 11,980 of 40,000.
+Prompts began "The same painted landscape, same composition, same castle, bridge, river, waterfall and trees in the same places, same hand-painted anime storybook style, but in ..." deep winter / high summer / autumn, and ended "Absolutely no people, no characters, no figures, no animals, no text."

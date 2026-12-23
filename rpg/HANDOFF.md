@@ -1,5 +1,19 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## SEASON AND WEATHER (2026-12-23, after the Imperial Timer)
+James 07:19 and 07:33 UTC: he chooses season and weather; default follows the real date; real Seoul weather with his OK; looks and town remarks only.
+- sky.js (new). Setting per class in settings.sky: {mode: auto | manual | game, season, wx}. No setting = auto, and old saves are not rewritten until he changes it.
+- auto: season from the Seoul date (Mar-May spring, Jun-Aug summer, Sep-Nov fall, Dec-Feb winter); weather from Open-Meteo for Seoul (free, no key; only the city position is sent), kept 20 minutes, used up to 3 hours; else "likely weather for the date" (table LIKELY in sky.js is my GUESS).
+- manual: Spring, Summer, Fall (key Autumn), Winter x Sunny, Normal, Cloudy, Air dust, Light rain, Heavy rain, Light snow, Heavy snow. game: the old two-seasons-per-lesson calendar.
+- Where: Settings, and a click on the day badge. Shown on town, timer (four painted scenes art/timer-bg|summer|autumn|winter.jpg), arena (.raid), dungeon (.dun, softer) and castle board (.cboard). Shop, settings and other windows are indoors: no weather.
+- One canvas #wxfx, about 30 pictures a second, stopped when the page is hidden; slow-PC mode shows a still picture. In town it sits BEHIND students and score cards.
+- NOT changed: gold per point, shop prices and seasonal stock still use the game calendar (lessonInfo). The shop title can therefore name another season than the screen.
+- The opening screen now shows the real-date season. index.html no longer names a season, so only one town picture is fetched.
+- Town remarks: 12 DRAFT lines in town.js SKY_LINES (one per weather, one per season), not yet approved by James.
+- Tests: t23.js (new). tests/nowx.js makes every older test answer the weather service itself. Expectations changed by design in t8, t12, t14, t18, t22 (season on the badge, timer picture name, weather canvas, remark count).
+- Not done: never tried against the real weather service (this workspace cannot reach it; only imitated answers). The preview page on claude.ai may block the service, then it uses likely weather. Arena, dungeon and board have no painted season pictures, only a light tone and the weather. Classroom PC not tested.
+- Art: three timer scenes repainted from the spring scene, 212 each = 636 (James chose "Same view, 636 credits"). Sources in h9-rpg-town-preview/proofs-hnk-6/.
+
 ## IMPERIAL TIMER (2026-12-23, after stage 10)
 James 05:47 UTC approved a classroom timer for both games (his design picture: uploads f6b129fa...png). This thread built the RPG one only.
 - Files: timer.js (new), app.css block "Imperial Timer", index.html (#timerBtn after Arena, script tag), game.js (World Map entry after Wheel of Destiny), battle.js (TimerExt.act dispatch), art/timer-bg.jpg (first free from the world map; James said yes at 06:31 UTC to one paid picture, so it is now a painted kingdom scene, 164 credits, source in h9-rpg-town-preview/proofs-hnk-6/timer-kingdom-scene.png, no people).

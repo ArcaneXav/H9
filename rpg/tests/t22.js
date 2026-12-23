@@ -6,7 +6,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8794', '--bind', '127.0.0.1'
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } });
   await ctx.addInitScript(() => { const real = Date.now.bind(Date); window.__off = Number(sessionStorage.getItem('__off') || 0); Date.now = () => real() + window.__off; });      // the test can move the computer's clock
-  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+  const p = await ctx.newPage(); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8794/index.html');
   assert.ok(!(await p.locator('#timerBtn').isVisible()), 'no Timer button on the opening screen');
   await p.click('[data-act=demo]'); await p.waitForSelector('#party .card'); await p.waitForTimeout(600);
@@ -24,8 +24,8 @@ const srv = spawn('python3', ['-m', 'http.server', '8794', '--bind', '127.0.0.1'
   const tb = await p.locator('#top').evaluate(e => e.scrollWidth <= e.clientWidth + 1); assert.ok(tb, 'the top bar still fits at 1366');
   await p.click('#timerBtn'); assert.ok(await p.locator('#timerView').isVisible(), 'the timer opens'); assert.strictEqual(await shown(), '00:05:00', 'starts at five minutes');
   assert.strictEqual(await p.textContent('.tmtitle'), 'Imperial Timer');
-  const cover = await p.evaluate(() => { const v = document.querySelector('#timerView'), out = []; document.querySelectorAll('#party .card, #dock, #party canvas').forEach(c => { const r = c.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!e || !v.contains(e)) out.push(c.className || c.id); }); return [out, v.querySelectorAll('canvas, img, .fig, .card').length, getComputedStyle(v).backgroundImage]; });
-  assert.deepStrictEqual(cover[0], [], 'no student figure shows through the timer view'); assert.strictEqual(cover[1], 0, 'no figures inside the timer view'); assert.ok(/timer-bg\.jpg/.test(cover[2]), 'the landscape picture is the background');
+  const cover = await p.evaluate(() => { const v = document.querySelector('#timerView'), out = []; document.querySelectorAll('#party .card, #dock, #party canvas').forEach(c => { const r = c.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!e || !v.contains(e)) out.push(c.className || c.id); }); return [out, v.querySelectorAll('canvas:not(#wxfx), img, .fig, .card').length, getComputedStyle(v).backgroundImage]; });
+  assert.deepStrictEqual(cover[0], [], 'no student figure shows through the timer view'); assert.strictEqual(cover[1], 0, 'no figures inside the timer view'); assert.ok(/timer-(bg|summer|autumn|winter)\.jpg/.test(cover[2]), 'the landscape picture is the background');
   assert.ok(await p.evaluate(() => fetch('art/timer-bg.jpg').then(r => r.ok)), 'the landscape picture exists');
   assert.strictEqual(await p.locator('#timerView input, #timerView select').count(), 0, 'no spinner inputs'); const labels = await p.locator('#timerView button').allTextContents();
   assert.ok(!labels.some(t => /^[\s−–\-▲▼◀▶+]+$/.test(t.trim()) || /^[−–\-]/.test(t.trim())), 'no minus or arrow steppers: ' + labels.join('|'));
@@ -71,7 +71,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8794', '--bind', '127.0.0.1'
   await jump(3600); assert.strictEqual(await shown(), '01:30:00', 'one hour later, exactly one hour less'); await jump(5399); assert.strictEqual(await shown(), '00:00:01'); assert.strictEqual((await st()).st, 'run'); await jump(1.1); assert.strictEqual((await st()).st, 'done', '2 h 30 finishes on time');
   await p.click('#tmGo');
   // really in the background: another tab in front for four seconds
-  await p.click('#tmP0'); for (const k of ['0', '0', '0', '0', '3', '0']) await p.keyboard.press(k); await p.click('#tmGo'); const p2 = await ctx.newPage(); await p2.goto('about:blank'); await p2.bringToFront(); await p2.waitForTimeout(4000); await p.bringToFront(); await p2.close(); await p.waitForTimeout(300);
+  await p.click('#tmP0'); for (const k of ['0', '0', '0', '0', '3', '0']) await p.keyboard.press(k); await p.click('#tmGo'); const p2 = await ctx.newPage(); await require('./nowx')(p2); await p2.goto('about:blank'); await p2.bringToFront(); await p2.waitForTimeout(4000); await p.bringToFront(); await p2.close(); await p.waitForTimeout(300);
   const l = (await st()).leftNow; assert.ok(l >= 24 && l <= 26, 'four real seconds behind another tab cost four seconds: ' + l);
   // closing keeps counting and gives back the same class view; the toolbar shows the time
   await p.click('[data-act=timerClose]'); assert.ok(!(await p.locator('#timerView').isVisible()), 'Close hides the timer'); assert.strictEqual(await view(), view0, 'the same class view is back, untouched');

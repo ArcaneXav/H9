@@ -3,7 +3,7 @@ const assert = require('assert');
 const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p);
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
   const shot = n => p.screenshot({ path: '/tmp/h9test/c' + n + '.png' });
   await p.goto(URL); await p.click('[data-act=demo]');

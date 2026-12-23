@@ -10,13 +10,13 @@ const JOBS = ['mage', 'knight', 'ranger', 'priest', 'monk', 'rogue', 'bard', 'cr
 const HT = [105, 95, 100, 105, 95, 100, 105, 95, 100, 105, 95, 105, 95, 105];
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   const drawn = async () => { await p.waitForFunction(() => [...document.querySelectorAll('canvas.paint')].every(x => x.getAttribute('data-done')), null, { timeout: 30000 }); await p.waitForTimeout(150); };
   // 1. first open, then the opening screen with Continue and Classes
   await p.goto(URL); assert.strictEqual(await p.title(), 'Habit Nine Kingdoms', 'page title');
   assert.ok((await p.textContent('.welcome')).includes('Habit Nine Kingdoms'), 'title on first open'); assert.strictEqual((await p.textContent('.brand')).trim(), 'Habit Nine Kingdoms', 'title in the top bar');
   await p.click('[data-act=demo]'); await drawn();
-  assert.ok(/Day 1 · Spring · \w+ · \w+/.test(await p.textContent('#daypill')), 'day, season, time and weather name: ' + await p.textContent('#daypill')); assert.strictEqual(await p.locator('#daypill svg.wx').count(), 1, 'a weather picture in the day badge');
+  assert.ok(/Day 1 · (Spring|Summer|Fall|Winter) · \w+ · \w+/.test(await p.textContent('#daypill')), 'day, season, time and weather name: ' + await p.textContent('#daypill')); assert.strictEqual(await p.locator('#daypill svg.wx').count(), 1, 'a weather picture in the day badge');
   const before = await p.evaluate(() => JSON.stringify(window.__game.cur().heroes.map(h => [h.id, h.name, h.cls, h.gender, h.hair, h.hairColor, h.skin, h.level, h.score])));
   // 2. an old save has no height: it must open at 100 with nothing else changed. A broken value also becomes 100.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('h9rpg.v1')); const c = s.classes.DEMO; c.heroes.forEach(h => { delete h.height; }); c.heroes[1].height = 300; localStorage.setItem('h9rpg.v1', JSON.stringify(s)); });

@@ -4,7 +4,7 @@ const DIR = process.env.TOWN_DIR || '/mnt/project-files/h9-rpg-town/', SHOTS = p
 const srv = spawn('python3', ['-m', 'http.server', '8794', '--bind', '127.0.0.1', '--directory', DIR], { stdio: 'ignore' }); process.on('exit', () => srv.kill());
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8794/index.html'); await p.click('[data-act=demo]');
   // two students share a name on purpose: the wheel must tell them apart by roster id
   await p.evaluate(() => { const c = window.__game.cur(); c.heroes[1].name = c.heroes[0].name; c.teams = 2; c.heroes.forEach((h, i) => { h.team = i % 2; h.score = i; }); window.Game.save(); window.Game.render(); });

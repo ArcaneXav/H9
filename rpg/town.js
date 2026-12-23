@@ -18,6 +18,16 @@
     { id: 'd6', who: 'Bard', text: 'I am writing a song about this class. It has many verses, and the dragon is nervous in all of them.' }
   ];
   /* Lines made from what really happened in this class. Only kind things are said in public: praise, get-well wishes, victories. */
+  /* DRAFT lines that follow the season and weather on screen (sky.js). One for each weather, one for each season. */
+  const SKY_LINES = {
+    sunny: ['Baker', 'Not a cloud up there. Even the bread is rising faster today.'], normal: ['Flower seller', 'A few clouds, a little sun. The flowers call that perfect.'],
+    cloudy: ['Gatekeeper', 'Grey from wall to wall. Good weather for guarding, poor weather for naps.'], dust: ['Scholar', 'The air is thick with dust today. Read indoors, and keep the windows shut.'],
+    lrain: ['Innkeeper', 'Only a light rain. Come in anyway, the soup does not know the difference.'], hrain: ['Guard', 'Rain like this and the dragons stay home. So should we, but duty is duty.'],
+    lsnow: ['Bard', 'First flakes on my lute strings. I shall call the song “Cold Fingers”.'], hsnow: ['Gatekeeper', 'Snow up to the gate hinges. Nobody gets in, and frankly nobody is trying.'],
+    Spring: ['Flower seller', 'Spring in the Ninth Kingdom. I sell out before noon and smile until night.'], Summer: ['Innkeeper', 'Summer heat. I have moved every chair into the shade, including mine.'],
+    Autumn: ['Baker', 'Fall is here. Everything I bake now has chestnuts in it. Everything.'], Winter: ['Scholar', 'Winter is the best season for study. Nobody can prove otherwise until spring.']
+  };
+  function skyLines() { const k = window.Sky && window.Sky.cur; return k ? [k.wx, k.season].filter(x => SKY_LINES[x]).map(x => ({ id: 'sky-' + x, who: SKY_LINES[x][0], text: SKY_LINES[x][1], sky: x })) : []; }
   function eventLines(c) {
     const out = [], hs = c.heroes;
     const top = hs.filter(h => h.score >= 5).sort((a, b) => b.score - a.score)[0];
@@ -35,7 +45,7 @@
      and when the class has news, every second remark is about the class. */
   function next(c, who) {
     if (lastCode !== c.code) { used = {}; lastWho = ''; lastCode = c.code; turn = 0; }
-    const ev = eventLines(c).filter(l => !used[l.id]), base = LINES.filter(l => !used[l.id]);
+    const ev = eventLines(c).concat(skyLines()).filter(l => !used[l.id]), base = LINES.filter(l => !used[l.id]);
     if (!ev.length && !base.length) { used = {}; return next(c, who); }
     turn++;
     if (who) { const mine = base.concat(ev).filter(l => l.who === who); if (mine.length) { const l = mine[Math.floor(Math.random() * mine.length)]; used[l.id] = true; lastWho = l.who; return l; } }
@@ -72,5 +82,5 @@
   /* leaving the town view (a menu, another class, ending the lesson) puts the remark away */
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-act]'); if (t && ['place', 'endSession', 'home', 'classBtn', 'switchClass', 'settings', 'teams', 'standings'].includes(t.dataset.act)) close(); }, true);
   window.TownExt = { act };
-  window.__town = { LINES, eventLines, next, reset: () => { used = {}; lastWho = ''; turn = 0; } };       // for testing
+  window.__town = { LINES, eventLines, skyLines, next, reset: () => { used = {}; lastWho = ''; turn = 0; } };       // for testing
 })();

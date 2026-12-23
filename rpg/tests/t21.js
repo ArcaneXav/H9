@@ -5,7 +5,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
 const TEN = ['longst', 'bobcut', 'twin', 'hipony', 'braids', 'pixie', 'wavy', 'buns', 'sidebraid', 'hime'], BOYS = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'shaggy', 'tail', 'bowl'], OLD = ['short', 'spiky', 'bob', 'long', 'twintails', 'ponytail'];
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8798/index.html'); await p.click('[data-act=demo]'); await p.waitForSelector('#party .card');
   await p.evaluate(() => { const c = window.__game.cur(), set = (i, o) => Object.assign(c.heroes[i], o); set(0, { gender: 'f', cls: 'knight', hair: 'long' }); set(1, { gender: 'f', cls: 'mage', hair: 'short' }); set(2, { gender: 'm', cls: 'knight', hair: 'curly' }); set(3, { gender: 'f', cls: 'knight', hair: 'wavy' }); window.Game.save(); window.Game.render(); });
   if (plant) await p.evaluate(() => { const o = window.Paint.hasStyle; window.Paint.hasStyle = (j, b2, s) => s === 'hime' ? false : o(j, b2, s); });

@@ -9,7 +9,7 @@ process.on('exit', () => srv.kill());
 (async () => {
   await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8773/index.html'); await p.click('[data-act=demo]');
   const H = (i = 0) => p.evaluate(i => { const h = window.__game.cur().heroes[i]; return { gold: h.gold, items: JSON.parse(JSON.stringify(h.items)), score: h.score, spent: h.spent, peak: h.peak }; }, i);

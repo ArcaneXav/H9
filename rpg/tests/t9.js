@@ -8,7 +8,7 @@ process.on('exit', () => srv.kill());
 const PLANT = process.argv.includes('--plant');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p);
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
   p.on('response', r => { if (r.status() >= 400 && !/favicon\.ico$/.test(r.url())) errs.push('HTTP ' + r.status() + ' ' + r.url()); });
   await new Promise(r => setTimeout(r, 1200));

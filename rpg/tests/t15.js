@@ -5,7 +5,7 @@ const DIR = process.env.TOWN_DIR || '/mnt/project-files/h9-rpg-town/', SHOTS = p
 const srv = spawn('python3', ['-m', 'http.server', '8792', '--bind', '127.0.0.1', '--directory', DIR], { stdio: 'ignore' }); process.on('exit', () => srv.kill());
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   const drawn = async () => { await p.waitForFunction(() => [...document.querySelectorAll('canvas.paint')].every(x => x.getAttribute('data-done')), null, { timeout: 30000 }); await p.waitForTimeout(150); };
   await p.goto('http://127.0.0.1:8792/index.html'); await p.click('[data-act=demo]'); await drawn();
   // an "old save": a levelled Mage with gold and gear, written the way the earlier build wrote it

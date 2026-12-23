@@ -10,11 +10,13 @@ process.on('exit', () => srv.forEach(s => s.kill()));
 (async () => {
   await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); const p = await ctx.newPage();
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); const p = await ctx.newPage(); await require('./nowx')(p);
   const errs = []; p.on('pageerror', e => errs.push(e.message)); const reqs = []; p.on('request', r => { if (/town-/.test(r.url())) reqs.push(r.url().split('/').pop()); });
   await p.goto('http://127.0.0.1:8777/index.html'); await p.click('[data-act=demo]'); await p.waitForTimeout(500);
   // seasons: each season has its own picture of the same square; only the current one is fetched
-  assert.deepStrictEqual([...new Set(reqs)], ['town-spring.jpg'], 'only the spring picture is loaded in spring');
+  const shownNow = await p.evaluate(() => window.Sky.cur.season.toLowerCase()); assert.deepStrictEqual([...new Set(reqs)], ['town-' + shownNow + '.jpg'], 'only the picture of the season on screen is loaded');
+  // the rest of this part is about the game's own calendar, so the class is put on "Game calendar"
+  await p.evaluate(() => { window.__game.cur().settings.sky = { mode: 'game' }; window.Game.save(); window.Game.render(); });
   const bg = () => p.evaluate(() => getComputedStyle(document.querySelector('#scene'), '::after').backgroundImage.split('/').pop().replace(/[")]/g, ''));
   const seen = {};
   for (const [s, day] of [['Spring', 1], ['Summer', 2], ['Autumn', 3], ['Winter', 4]]) {
@@ -60,13 +62,13 @@ process.on('exit', () => srv.forEach(s => s.kill()));
   // save compatibility: the save written by this build opens in the build before it, and its save opens here
   const saved = await p.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))));
   if (OLD) {
-    const ctx2 = await b.newContext({ viewport: { width: 1366, height: 768 } }); const o = await ctx2.newPage(); const e2 = []; o.on('pageerror', e => e2.push(e.message));
+    const ctx2 = await b.newContext({ viewport: { width: 1366, height: 768 } }); const o = await ctx2.newPage(); await require('./nowx')(o); const e2 = []; o.on('pageerror', e => e2.push(e.message));
     await o.goto('http://127.0.0.1:8778/index.html'); await o.evaluate(s => { const d = JSON.parse(s); Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); }, saved); await o.reload();
     await o.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await o.waitForTimeout(400);
     const os = await o.evaluate(() => { const c = window.__game.cur(); return { n: c.heroes.length, s2: c.heroes[2].score, s5: c.heroes[5].score, cards: document.querySelectorAll('#party .card').length }; });
     assert.deepStrictEqual(os, { n: 8, s2: 3, s5: -5, cards: 8 }, 'the previous build opens a save from this build'); assert.deepStrictEqual(e2, [], 'previous build: no errors');
     await o.click('#party .pmb.add1 >> nth=0'); const back = await o.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))));
-    const ctx3 = await b.newContext({ viewport: { width: 1366, height: 768 } }); const n = await ctx3.newPage(); const e3 = []; n.on('pageerror', e => e3.push(e.message));
+    const ctx3 = await b.newContext({ viewport: { width: 1366, height: 768 } }); const n = await ctx3.newPage(); await require('./nowx')(n); const e3 = []; n.on('pageerror', e => e3.push(e.message));
     await n.goto('http://127.0.0.1:8777/index.html'); await n.evaluate(s => { const d = JSON.parse(s); Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); }, back); await n.reload(); await n.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]'); await n.waitForTimeout(400);
     const ns = await n.evaluate(() => { const c = window.__game.cur(); return { n: c.heroes.length, s2: c.heroes[2].score, shop: c.settings.shop, hair: c.heroes[0].hair, cards: document.querySelectorAll('#party .card canvas.paint').length }; });
     assert.deepStrictEqual(ns, { n: 8, s2: 3, shop: true, hair: 'twintails', cards: 8 }, 'this build opens the save after the previous build touched it'); assert.deepStrictEqual(e3, [], 'no errors after the round trip');

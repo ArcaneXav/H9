@@ -115,8 +115,11 @@
         difficulty: [0.75, 1, 1.3].includes(Number(s.difficulty)) ? Number(s.difficulty) : 1,
         shop: s.shop !== false && s.shop !== 0
       },
+      // (the season and weather choice is added just below, only when the class has one: old saves stay exactly as they were)
       heroes: []
     };
+    if (s.sky && ['auto', 'manual', 'game'].includes(s.sky.mode)) { const SS = ['Spring', 'Summer', 'Autumn', 'Winter'], WW = ['sunny', 'normal', 'cloudy', 'dust', 'lrain', 'hrain', 'lsnow', 'hsnow'];
+      out.settings.sky = { mode: s.sky.mode }; if (SS.includes(s.sky.season) && WW.includes(s.sky.wx)) { out.settings.sky.season = s.sky.season; out.settings.sky.wx = s.sky.wx; } else if (s.sky.mode === 'manual') { out.settings.sky.season = 'Spring'; out.settings.sky.wx = 'normal'; } }
     /* The castle board is checked in full by board.js the first time it is used. */
     const cb = c.board;
     out.board = cb && typeof cb === 'object' && Array.isArray(cb.cells) && cb.cells.length === 169
@@ -409,6 +412,10 @@
     const drops = (col, d) => `<g stroke="${col}" stroke-width="1.8" stroke-linecap="round">${d}</g>`;
     const body = { sun: `<g transform="translate(3 3)">${sun}</g>`, moon: '<path d="M15.5 3.500a8 8 0 1 0 5 12.5A9 9 0 0 1 15.5 3.500z" fill="#ffd16a" stroke="#20254c" stroke-width="1.3"/><circle cx="6" cy="6" r="1" fill="#f6f3ff"/><circle cx="4.500" cy="13" r=".8" fill="#f6f3ff"/>',
       cloud: `<g transform="translate(6 0) scale(.75)">${sun}</g>${cl}`, rain: cl + drops('#7fc4ff', '<path d="M8 19l-1 3M12 19l-1 3M16 19l-1 3"/>'), storm: cl + '<path d="M12.500 16l-3 4h3l-1.500 3.500 4.500-5h-3l1.500-2.500z" fill="#ffd16a" stroke="#20254c" stroke-width=".9" stroke-linejoin="round"/>',
+      overcast: `<g transform="translate(-3 -3) scale(.8)" opacity=".75">${cl}</g><g transform="translate(2 2)">${cl}</g>`.replace(/#f6f3ff/g, '#c9cfe0'),
+      dust: '<g fill="none" stroke="#e2c98a" stroke-width="2" stroke-linecap="round"><path d="M3 7h12M7 11.5h14M3 16h13M9 20.500h10"/></g><g fill="#e2c98a"><circle cx="19" cy="7" r="1.200"/><circle cx="4" cy="11.500" r="1.200"/><circle cx="19.500" cy="16" r="1.200"/><circle cx="5.500" cy="20.500" r="1.200"/></g>',
+      hrain: cl + drops('#7fc4ff', '<path d="M6.500 18.500l-1.500 4M10 18.500l-1.500 4M13.500 18.500l-1.500 4M17 18.500l-1.500 4"/>'),
+      hsnow: cl + '<g fill="#f6f3ff" stroke="#20254c" stroke-width=".7"><circle cx="6.500" cy="19.500" r="1.500"/><circle cx="11" cy="20.500" r="1.500"/><circle cx="15.500" cy="19.500" r="1.500"/><circle cx="8.500" cy="23" r="1.300"/><circle cx="13.500" cy="23" r="1.300"/></g>',
       snow: cl + '<g fill="#f6f3ff" stroke="#20254c" stroke-width=".7"><circle cx="8" cy="20.500" r="1.400"/><circle cx="12.500" cy="21.500" r="1.400"/><circle cx="16.500" cy="20.200" r="1.400"/></g>',
       wind: '<g fill="none" stroke="#f6f3ff" stroke-width="2" stroke-linecap="round"><path d="M3 9h10a3 3 0 1 0-3-3M3 13.500h15a3 3 0 1 1-3 3M3 18h7"/></g>',
       petal: `<g transform="translate(2 2)">${sun}</g><g fill="#ffb7d5" stroke="#20254c" stroke-width=".7"><ellipse cx="17" cy="16" rx="2.600" ry="1.500" transform="rotate(-30 17 16)"/><ellipse cx="12" cy="20" rx="2.300" ry="1.300" transform="rotate(20 12 20)"/><ellipse cx="20" cy="21" rx="2" ry="1.200" transform="rotate(-50 20 21)"/></g>` }[w] || '';
@@ -433,12 +440,14 @@
   /* The day badge and the light over the town. Runs again every half minute. */
   function renderClock() {
     const c = cur(), pill = $('#daypill'), st = $('#stage'); if (!pill || !st) return;
-    if (!c) { pill.textContent = ''; st.dataset.time = 'morning'; st.dataset.season = 'Spring'; return; }
+    if (!c) { pill.textContent = ''; st.dataset.time = 'morning';      // the opening screen shows the season of the real date in Seoul, like a class on Automatic
+      st.dataset.season = (m => m >= 3 && m <= 5 ? 'Spring' : m >= 6 && m <= 8 ? 'Summer' : m >= 9 && m <= 11 ? 'Autumn' : 'Winter')(new Date(Date.now() + 9 * 3600000).getUTCMonth() + 1); return; }
     const li = lessonInfo(c), last = c.settings.cadence > 0 && c.session >= c.settings.cadence;
-    const wx = weatherOf(c, li); pill.dataset.wx = wx;
-    pill.innerHTML = `${weatherSVG(wx, li.key === 'night')} <b>Day ${li.day}</b> · ${li.season} · ${li.time} · <span class="wxn">${WNAME[wx]}</span>`;
-    pill.title = last ? 'Last lesson before a reset' : 'One lesson is one day in the Ninth Kingdom';
-    st.dataset.time = li.key; st.dataset.season = li.season;
+    // what the teacher SEES (season, weather) comes from sky.js: real date, own choice or the game calendar. The game's own calendar still sets gold and prices.
+    const gwx = weatherOf(c, li), sky = window.Sky ? window.Sky.of(c, li, gwx) : null, wx = sky ? sky.icon : gwx; pill.dataset.wx = sky ? sky.wx : gwx;
+    pill.innerHTML = `${weatherSVG(wx === 'sun' && li.key === 'night' ? 'moon' : wx, li.key === 'night')} <b>Day ${li.day}</b> · ${sky ? sky.seasonName : li.season} · ${li.time} · <span class="wxn">${sky ? sky.name : WNAME[gwx]}</span>`;
+    pill.title = (last ? 'Last lesson before a reset. ' : '') + 'Click to choose the season and weather'; pill.dataset.act = 'skyOpen';
+    st.dataset.time = li.key; st.dataset.season = sky ? sky.season : li.season;
     // the season changes half way through a lesson: fetch the next picture a little early so the change is not a blank moment
     if (li.p > 0.4 && li.p < 0.5 && !renderClock.pre) { renderClock.pre = new Image(); renderClock.pre.src = 'art/town-' + (li.season === 'Spring' ? 'summer' : 'winter') + '.jpg'; } else if (li.p < 0.4) renderClock.pre = null;
   }
@@ -910,6 +919,7 @@
       <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
       <div class="fl"><span>Dragon difficulty</span><div class="row tight wrap">${opt('difficulty', 0.75, 'Easy')}${opt('difficulty', 1, 'Normal')}${opt('difficulty', 1.3, 'Hard')}</div></div>
       <div class="fl"><span>Shop</span><div class="row tight wrap"><button class="btn sm ${s.shop ? 'on' : ''}" data-act="setOpt" data-f="shop" data-v="1">Open</button><button class="btn sm ${s.shop ? '' : 'on'}" data-act="setOpt" data-f="shop" data-v="0">Closed</button></div></div>
+      ${window.Sky ? window.Sky.rows(c) : ''}
       <div class="fl"><span>Effects</span><div class="row tight wrap"><button class="btn sm ${store.lowFx ? '' : 'on'}" data-act="setFx" data-v="0">Full</button><button class="btn sm ${store.lowFx ? 'on' : ''}" data-act="setFx" data-v="1">Simple, low motion (slow PC)</button></div></div>
       <div class="fl"><span>Character art</span><div class="row tight wrap"><button class="btn sm ${store.paint ? 'on' : ''}" data-act="setPaint" data-v="1">Painted</button><button class="btn sm ${store.paint ? '' : 'on'}" data-act="setPaint" data-v="0">Drawn (older)</button></div></div>
       <div class="row wrap"><button class="btn" data-act="roster">Roster and guests</button><button class="btn" data-act="review" title="Final scores of past lessons, for the teacher">Teacher review</button></div>

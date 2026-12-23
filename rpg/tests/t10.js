@@ -14,7 +14,7 @@ const NAMES = ['Mina', 'Jun-ho', 'Bartholomew', 'Seo-yeon', 'Li', 'Maximilian', 
 const JOBS = ['knight', 'mage', 'ranger', 'priest', 'monk', 'rogue', 'bard', 'crusader', null, 'priest', 'mage', 'knight', 'bard', 'monk'];
 const HAIR = ['twintails', 'ponytail', 'long', 'twintails', 'short', 'spiky', 'bob', 'long', 'ponytail', 'ponytail', 'twintails', 'bob', 'long', 'twintails'];
 async function open(b, port, n) {
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:' + port + '/index.html'); await p.click('[data-act=demo]');
   await p.evaluate(({ n, NAMES, JOBS, HAIR }) => { const c = window.__game.cur(), base = JSON.parse(JSON.stringify(c.heroes[0]));

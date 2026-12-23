@@ -7,7 +7,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); await require('./nowx')(p);
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
   const hero = i => p.evaluate(k => { const h = window.__game.cur().heroes[k]; return { score: h.score, peak: h.peak, spent: h.spent, ts: window.__game.toSpend(h), hurt: h.hurt, level: h.level, xp: h.xp, str: h.str, arc: h.arc, def: h.def, agi: h.agi, vit: h.vit, gold: h.gold, comp: h.compliments, name: h.name }; }, i);
   const plus = (i, n = 1) => (async () => { for (let k = 0; k < n; k++) await p.click(`.card >> nth=${i} >> [data-act=plus]`); })();
@@ -22,7 +22,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   // ---- the screen
   for (const a of ['teams', 'standings', 'endSession', 'settings', 'fullscreen', 'undoLast']) assert.strictEqual(await p.locator(`[data-act=${a}]:visible`).count(), 1, 'control shown: ' + a);
   for (const k of ['town', 'map', 'arena']) assert.strictEqual(await p.locator(`#top [data-k=${k}]:visible`).count(), 1, 'place shown: ' + k);
-  assert.ok(/Day 1 · Spring · (Dawn|Morning)/.test(await p.textContent('#daypill')), 'day badge: ' + await p.textContent('#daypill'));
+  assert.ok(/Day 1 · (Spring|Summer|Fall|Winter) · (Dawn|Morning)/.test(await p.textContent('#daypill')), 'day badge: ' + await p.textContent('#daypill'));
   assert.ok((await p.textContent('#cloud')).length > 0, 'save status shown');
   assert.strictEqual(await p.locator('.card').count(), 8, '8 demo students'); assert.strictEqual(await p.locator('.card .pm').count(), 8, 'each has − score +');
   assert.ok(await p.evaluate(() => { const i = new Image(); i.src = 'art/town-spring.jpg'; return i.decode().then(() => i.naturalWidth === 1920, () => false); }), 'town picture loads');
@@ -110,7 +110,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   await p.click('.modal [data-act=review]');
   const rv = await p.textContent('.modal'); assert.ok(rv.includes('Warning (−5 to −9)') && rv.includes('Strike (−10 or lower)') && rv.includes('3 compliments'), 'teacher review lists them');
   await p.click('.modal [data-act=close]');
-  assert.ok((await p.textContent('#daypill')).includes('Day 2 · Autumn'), 'day 2 badge: ' + await p.textContent('#daypill'));
+  assert.ok(/Day 2 · (Spring|Summer|Fall|Winter)/.test(await p.textContent('#daypill')), 'day 2 badge: ' + await p.textContent('#daypill'));
   // the town clock: one day per 150 minutes, two seasons per lesson
   const clock = await p.evaluate(() => { const g = window.__game, c = JSON.parse(JSON.stringify(g.cur())); const at = (sess, f) => { c.session = sess; c.lessonStart = 1e12; const i = g.lessonInfo(c, 1e12 + f * g.LESSON_MS); return i.season + ' ' + i.time; }; return [at(1, 0.01), at(1, 0.2), at(1, 0.6), at(1, 0.95), at(2, 0.2), at(2, 0.8)]; });
   assert.deepStrictEqual(clock, ['Spring Dawn', 'Spring Morning', 'Summer Afternoon', 'Summer Night', 'Autumn Morning', 'Winter Evening'], 'clock');
@@ -122,7 +122,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   assert.deepStrictEqual(errs, [], 'no page errors');
 
   // ---- save compatibility: a class made in the live (old) version opens in the new one, and the new save still opens in the old one
-  const q = await ctx.newPage(); const qerr = []; q.on('pageerror', e => qerr.push(e.message));
+  const q = await ctx.newPage(); await require('./nowx')(q); const qerr = []; q.on('pageerror', e => qerr.push(e.message));
   await q.goto(OLD); await q.evaluate(() => localStorage.clear()); await q.goto(OLD); await q.click('[data-act=demo]');
   await q.evaluate(() => { const g = window.__game, c = g.cur(); c.code = 'OLD1'; g.store().classes = { OLD1: c }; g.store().current = 'OLD1'; g.award(c.heroes[0], 7); g.award(c.heroes[1], 3); g.doAction(c.heroes[0], 'train'); c.heroes[0].cls = 'mage'; c.teams = 2; c.heroes.forEach((x, i) => { x.team = i % 2; }); c.trophies = { fire: 2 }; c.dungeon = 3; window.Game.save(); });
   const oldRaw = await q.evaluate(() => localStorage.getItem('h9rpg.v1'));

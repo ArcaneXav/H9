@@ -5,7 +5,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8793', '--bind', '127.0.0.1'
 const CURIOS = [["His Majesty’s Spare Eyebrow", '25,000'], ["The Knight’s Self-Polishing Boots", '40,000'], ["The Bard’s Last Encore", '60,000'], ["The Wizard’s Weather Vane", '90,000'], ['A Key to the Tenth Gate', '125,000'], ["The First Crusader’s Cape", '200,000'], ["The Dragon’s Written Apology", '350,000'], ['The Crown of Nine Bells', '500,000'], ['A Deed to the Sky Tower', '750,000'], ["Emperor James’s Gift", '999,999']];
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8793/index.html'); await p.click('[data-act=demo]');
   await p.evaluate(() => { const c = window.__game.cur(); c.heroes.forEach(h => { h.items = {}; h.gold = 0; }); c.heroes[0].cls = 'knight'; c.heroes[0].gold = 2000000; window.Game.save(); window.Game.render(); });
   await p.click('[data-act=place][data-k=town]'); await p.click('.modal [data-act=shop]'); await p.waitForSelector('.modal .shopcats');
