@@ -1,5 +1,14 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## TOWN AND WORLD MAP OPEN A MAP PICTURE (2026-12-23 14:13 UTC, PREVIEW ONLY, not on the public link)
+James expected Town to show the town map at once and World Map to show a world map; on the card he chose "Both open a map".
+- game.js openPlace: 'town' calls TownExt.openMap(), 'map' calls TownExt.openWorld(). The Arena button still opens its small menu. The old Town and World Map menus are gone (PLACES entries stay as data).
+- town.js: places are gold name plates (.mpin) pinned to picture coordinates like the guard. TOWN_PINS: Inn (innRest), Guild (roster), Shop, World Map. WORLD_PINS: The Ninth Kingdom (town map), Dragon's Lair, Old Dungeon, Wheel of Destiny, Imperial Timer, Arena. #worldMap is a second full view; picture art/world-map.jpg = the free concept picture (concept-art-v1/worldmap.png, 1920 x 1084). No season versions of the world map.
+- A window opened from a map closes back to the map. Escape closes the window first, the map on the next press (listener now in capture phase). Any top-bar button leaves the maps.
+- The map hides the student row while it is open (as the Town Map already did); Close or any top-bar button brings the class back.
+- Test t26.js (new): three screen sizes, every name plate clicked, nothing overlaps or leaves the view; plants caught: plate over the title, missing world picture. Tests changed by design: t4, t5, t6, t8, t11, t13, t14, t16, t17, t18, t19, t22, t24 now click the name plates instead of menu lines; t19's "Town menu" check retired.
+- Sheet 37 (before/after). Stills only. No checker.
+
 ## POINTS TO TRAIN FOLLOW THE SCORE (2026-12-23 13:52 UTC)
 James: "make sure that the point follows exactly with how many times they're able to train ... until they use it, that's still flexible. And once they use it, then it's settled."
 - game.js toSpend = max(0, min(peak, score) - spent). Before: peak - spent, so points taken back could still be spent (that was my earlier design, now replaced by his rule).

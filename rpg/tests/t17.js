@@ -11,7 +11,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8794', '--bind', '127.0.0.1'
   const saved = () => p.evaluate(() => localStorage.getItem('h9rpg.v1'));
   const before = await saved();
   assert.strictEqual(await p.locator('#top [data-act=wheel]').count(), 0, 'no new top button');
-  await p.click('#top [data-k=map]'); assert.ok((await p.textContent('.modal')).includes('Wheel of Destiny'), 'the World Map lists the Wheel of Destiny'); await p.click('.modal [data-act=wheel]');
+  await p.click('#top [data-k=map]'); assert.ok((await p.textContent('#worldMap')).includes('Wheel of Destiny'), 'the World Map shows the Wheel of Destiny'); await p.click('#worldMap [data-act=wheel]');
   await p.waitForSelector('.modal.wheelm #wheelCv');
   const st = () => p.evaluate(() => { const w = window.__wheel.state(); return { n: w.entries.length, entries: w.entries.slice(), win: w.win, angle: w.angle, spin: !!w.spin }; });
   const countText = async () => Number((await p.textContent('#wheelCount b')).trim());

@@ -647,3 +647,10 @@ body[data-season=Winter] #townMap, body[data-wx=hsnow] #townMap { background-ima
 /* ----- sound effects switch in the top bar ----- */
 #top .sfxbtn { min-width: 44px; padding-left: 10px; padding-right: 10px; font-size: 18px; line-height: 1; }
 #top .sfxbtn.off { opacity: .6; }
+
+/* ----- places on the maps: gold name plates pinned to the picture; the World Map view ----- */
+#worldMap { position: fixed; left: 0; right: 0; bottom: 0; top: 56px; z-index: 14; overflow: hidden; background: #3f86c8 url(art/world-map.jpg) center / cover no-repeat; }
+#worldMap[hidden] { display: none; }
+.mpin { position: absolute; z-index: 2; transform: translate(-50%, -100%); white-space: nowrap; cursor: pointer; font: 600 19px/1 'Fredoka', sans-serif; color: #20254c; background: #f6f3ff; border: 3px solid #ffd16a; border-radius: 999px; padding: 9px 16px; box-shadow: 0 0 0 2px #20254c, 0 4px 10px rgba(20, 20, 40, .5); }
+.mpin::after { content: ''; position: absolute; left: 50%; bottom: -13px; width: 14px; height: 14px; background: #ffd16a; border-right: 2px solid #20254c; border-bottom: 2px solid #20254c; transform: translateX(-50%) rotate(45deg); }
+.mpin:hover, .mpin:focus-visible { background: #5a4098; color: #fff; }

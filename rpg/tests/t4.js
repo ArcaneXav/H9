@@ -25,7 +25,7 @@ const assert = require('assert');
   const pct = k => freq[k] / 2000;
   assert.ok(Math.abs(pct('dragon') - 68) < 1 && Math.abs(pct('super') - 9) < 0.6 && Math.abs(pct('ultima') - 3) < 0.4 && Math.abs(pct('earth') + pct('fire') + pct('water') + pct('wind') - 15) < 0.7 && Math.abs(pct('ultimate') + pct('death') - 5) < 0.5, 'roulette odds ' + JSON.stringify(freq));
   // ---- stage 3: battle
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=raid]'); await p.waitForTimeout(200); await p.screenshot({ path: 'r3_battle_setup.png' });
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=raid]'); await p.waitForTimeout(200); await p.screenshot({ path: 'r3_battle_setup.png' });
   await p.click('[data-act=raidSpin]'); await p.waitForSelector('.raid', { timeout: 30000 }); await p.waitForTimeout(200);
   // force the earth dragon for a known trick
   await p.evaluate(() => { const B = window.__battle.state(); B.key = 'earth'; B.cfg = window.__battle.RAID.earth; B.name = 'Earth Dragon'; });
@@ -66,7 +66,7 @@ const assert = require('assert');
   assert.strictEqual(await p.evaluate(() => window.__game.cur().trophies.earth), 1, 'trophy saved');
   await p.click('[data-act=raidLeave]');
   // ---- stage 4: dungeon
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=dungeon]'); await p.waitForTimeout(150); await p.screenshot({ path: 'r11_dungeon_intro.png' });
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=dungeon]'); await p.waitForTimeout(150); await p.screenshot({ path: 'r11_dungeon_intro.png' });
   await p.click('[data-act=dunStart]'); await p.waitForTimeout(300); await p.screenshot({ path: 'r12_dungeon_turn.png' });
   await p.click('[data-act=dunCmd][data-k=magic]'); await p.waitForTimeout(400); await p.screenshot({ path: 'r13_dungeon_hit.png' });
   assert.strictEqual(await p.evaluate(() => window.__battle.dungeon().mana), 2, 'magic used a charge');
@@ -84,7 +84,7 @@ const assert = require('assert');
   await p.screenshot({ path: 'r15_dungeon_end.png' });
   await p.click('[data-act=dunLeave]');
   // auto-attack when nobody chooses
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=dungeon]'); await p.click('[data-act=dunStart]'); await p.waitForTimeout(7600);
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=dungeon]'); await p.click('[data-act=dunStart]'); await p.waitForTimeout(7600);
   assert.ok(await p.evaluate(() => window.__battle.dungeon().turn) >= 1, 'party attacks by itself after 6 seconds');
   await p.click('[data-act=dunLeave]'); await p.click('[data-act=dunLeave]');
   assert.strictEqual(await p.locator('.modal').count(), 0, 'left the dungeon');

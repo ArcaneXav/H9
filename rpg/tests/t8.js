@@ -115,7 +115,7 @@ const OLD = 'file:///mnt/project-files/h9-rpg/index.html';
   const clock = await p.evaluate(() => { const g = window.__game, c = JSON.parse(JSON.stringify(g.cur())); const at = (sess, f) => { c.session = sess; c.lessonStart = 1e12; const i = g.lessonInfo(c, 1e12 + f * g.LESSON_MS); return i.season + ' ' + i.time; }; return [at(1, 0.01), at(1, 0.2), at(1, 0.6), at(1, 0.95), at(2, 0.2), at(2, 0.8)]; });
   assert.deepStrictEqual(clock, ['Spring Dawn', 'Spring Morning', 'Summer Afternoon', 'Summer Night', 'Autumn Morning', 'Winter Evening'], 'clock');
   // older activities are still reachable
-  for (const [k, a, sel] of [['map', 'raid', '.rsetup'], ['map', 'dungeon', '.rsetup'], ['arena', 'board', '.modal'], ['arena', 'quiz', '.modal']]) { await p.click(`#top [data-k=${k}]`); await p.click(`.place[data-act=${a}]`); await p.waitForSelector(sel); await p.keyboard.press('Escape'); if (await p.locator('.modal').count()) await p.evaluate(() => window.Game.closeModal()); }
+  for (const [k, a, sel] of [['map', 'raid', '.rsetup'], ['map', 'dungeon', '.rsetup'], ['arena', 'board', '.modal'], ['arena', 'quiz', '.modal']]) { await p.click(`#top [data-k=${k}]`); await p.click(`.place[data-act=${a}], .mpin[data-act=${a}]`); await p.waitForSelector(sel); await p.keyboard.press('Escape'); if (await p.locator('.modal').count()) await p.evaluate(() => window.Game.closeModal()); }
   // reload keeps everything
   await plus(0, 3); await p.goto(URL); await p.click('.opening [data-act=switchClass][data-code=DEMO], .tile[data-code=DEMO]');
   h = await hero(0); assert.deepStrictEqual([h.score, h.ts, h.comp], [3, 3, 3], 'reload keeps score, points to spend and compliments');

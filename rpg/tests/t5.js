@@ -76,7 +76,7 @@ const URL = 'file:///mnt/project-files/h9-rpg-town/index.html';
   await p.click('.modal [data-act=close]');
   // Battle the Dragon: a right answer gives a castle
   const before = await p.evaluate(() => window.__board.board().pieces.slice());
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=raid]'); await p.click('[data-act=raidSpin]');
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=raid]'); await p.click('[data-act=raidSpin]');
   await p.waitForFunction(() => window.__battle.state() && window.__battle.state().phase === 'ask', null, { timeout: 30000 });
   await p.click('[data-act=raidJudgeNow]');
   await p.click('[data-tp="0"] [data-act=raidMark][data-v="1"]'); await p.click('[data-tp="1"] [data-act=raidMark][data-v="0"]'); await p.click('[data-tp="2"] [data-act=raidMark][data-v="0"]');

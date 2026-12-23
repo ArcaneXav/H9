@@ -793,6 +793,8 @@
   };
   function openPlace(k) {
     const p = PLACES[k]; if (!p || !cur()) return;
+    if (k === 'town' && window.TownExt && window.TownExt.openMap) return window.TownExt.openMap();      // 2026-12-23 James: Town and World Map open their map picture straight away; the places are name plates on it
+    if (k === 'map' && window.TownExt && window.TownExt.openWorld) return window.TownExt.openWorld();
     modal(`<h2>${p[0]}</h2><div class="places">${p[1].map(x => `<button class="place" ${x[0] ? `data-act="${x[0]}"` : 'disabled'}><b>${x[1]}</b><span>${x[2]}</span></button>`).join('')}</div>
       <div class="row end"><button class="btn" data-act="close">Close</button></div>`, 'narrow');
   }

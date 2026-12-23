@@ -78,7 +78,7 @@ function asHtml() {
   st = await p.evaluate(() => { const s = window.__quiz.sets()[0]; return [s.name, s.cats.length, s.cats[0].clues[3].used, s.cats[2].clues[2].used, s.cats[1].clues[0].used, s.score[2]]; });
   assert.deepStrictEqual(st, ['Weather', 5, true, true, false, 400], 'set saved across reload');
   // Battle the Dragon takes a question from the board
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=raid]'); await p.click('[data-act=raidSpin]');
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=raid]'); await p.click('[data-act=raidSpin]');
   await p.waitForFunction(() => window.__battle.state() && window.__battle.state().phase === 'ask', null, { timeout: 30000 });
   await p.click('[data-act=raidPick]'); await p.waitForTimeout(150); await shot('6_dragon_pick');
   await p.click('.qcell[data-c="4"][data-q="0"]');
