@@ -25,24 +25,24 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
     assert.deepStrictEqual(dead, [], name + ': buttons that did nothing when clicked');
     console.log('  ' + name + ': ' + n + ' buttons clicked, all did something'); return seen;
   }
-  const openWheel = async () => { await p.click('#top [data-k=map]'); await p.click('.modal [data-act=wheel], .modal [data-k=wheel]'); await p.waitForSelector('#wheelCv'); const id = await p.evaluate(() => window.__game.cur().heroes.map(h => h.id)); for (const i of [0, 1, 2]) await p.click(`.wrow[data-wid="${id[i]}"] [data-act=wheelToggle]`); await p.click('[data-act=wheelMult][data-v="1"]:not([disabled]) >> nth=0'); };
+  const openWheel = async () => { await p.click('#top [data-k=map]'); await p.click('#worldMap [data-act=wheel]'); await p.waitForSelector('#wheelCv'); const id = await p.evaluate(() => window.__game.cur().heroes.map(h => h.id)); for (const i of [0, 1, 2]) await p.click(`.wrow[data-wid="${id[i]}"] [data-act=wheelToggle]`); await p.click('[data-act=wheelMult][data-v="1"]:not([disabled]) >> nth=0'); };
   const openRemoved = async () => { await openWon(); await p.click('[data-act=wheelRemoveOne]'); await p.waitForSelector('[data-act=wheelReset]:not([disabled])'); };
   const openWon = async () => { await openWheel(); await p.evaluate(() => window.__wheel.spin(true)); await p.waitForSelector('#wheelWinner'); };
-  const openMap = async () => { await p.click('#top [data-k=town]'); await p.click('.modal [data-act=townmap]'); await p.waitForSelector('#townMap:not([hidden]) #mapGuard'); };
+  const openMap = async () => { await p.click('#top [data-k=town]'); await p.waitForSelector('#townMap:not([hidden]) #mapGuard'); };
   const openRemark = async () => { await openMap(); await p.click('#mapGuard'); await p.waitForSelector('#remark .rpgbox'); };
-  const openTown = async () => { await p.click('#top [data-k=town]'); await p.waitForSelector('.modal'); };
-  const openShop = async () => { await openTown(); await p.click('.modal [data-k=shop], .modal [data-act=shop]'); await p.waitForSelector('#shopList'); await p.click('.modal [data-act=shopGold][data-v="50"]'); };
+  const openTown = async () => { await p.click('#top [data-k=town]'); await p.waitForSelector('#townMap:not([hidden])'); };
+  const openShop = async () => { await openTown(); await p.click('#townMap [data-act=shop]'); await p.waitForSelector('#shopList'); await p.click('.modal [data-act=shopGold][data-v="50"]'); };
   const openDock = async () => { await p.evaluate(() => { const h = window.__game.cur().heroes[0]; h.score = 6; h.peak = 6; h.lifetime = 6; window.Game.save(); window.Game.render(); }); await p.click('#party .card >> nth=0 >> .figure', { force: true }); await p.waitForSelector('[data-act=trainOpen]'); };
   const w = await clickAll('Wheel of Destiny', openWheel, '.modal.wheelm'); assert.ok(w.some(l => /wheelMultAll:1/.test(l)) && w.some(l => /wheelAll/.test(l)) && w.some(l => /wheelNone/.test(l)) && w.some(l => /wheelSpin/.test(l)) && w.some(l => /wheelShuffle|noSuchAction/.test(l)), 'the wheel list has the expected buttons: ' + w.join(', '));
   await clickAll('Wheel after a spin', openWon, '.modal.wheelm #wheelTop');
   const w2 = await clickAll('Wheel after removing a name', openRemoved, '.modal.wheelm .wheelleft'); assert.ok(w2.some(l => /wheelReset/.test(l)), 'Put removed names back is clicked');
   await clickAll('Town Map', openMap, '#townMap');
   await clickAll('Town remark window', openRemark, '#remark');
-  await clickAll('Town menu', openTown, '.modal');
+  // 2026-12-23 James: Town opens the Town Map straight away, so there is no Town menu any more. Its places are name plates on the map: clicked in 'Town Map' below and in t26.
   await clickAll('Shop', openShop, '.modal');
   await clickAll('Student strip (train, special, exchange)', openDock, '#dock');
   // ---- multiply all ticked names
-  await reset(); const saveW = await p.evaluate(() => localStorage.getItem('h9rpg.v1')); await p.click('#top [data-k=map]'); await p.click('.modal [data-act=wheel], .modal [data-k=wheel]'); await p.waitForSelector('#wheelCv');
+  await reset(); const saveW = await p.evaluate(() => localStorage.getItem('h9rpg.v1')); await p.click('#top [data-k=map]'); await p.click('#worldMap [data-act=wheel]'); await p.waitForSelector('#wheelCv');
   const ids = await p.evaluate(() => window.__game.cur().heroes.map(h => h.id));
   for (const i of [0, 1, 2]) await p.click(`.wrow[data-wid="${ids[i]}"] [data-act=wheelToggle]`);
   for (let k = 0; k < 3; k++) await p.click('[data-act=wheelMultAll][data-v="1"]');

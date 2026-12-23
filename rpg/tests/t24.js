@@ -58,7 +58,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8796', '--bind', '127.0.0.1'
   assert.strictEqual(await saveNow(), save0, 'none of the sound buttons changed the class save');
 
   // the guard
-  await p.click('#top [data-act=place][data-k=town]'); await p.click('[data-act=townmap]'); await p.waitForSelector('#mapGuard');
+  await p.click('#top [data-act=place][data-k=town]'); await p.waitForSelector('#mapGuard');
   l = await since(() => p.click('#mapGuard')); assert.ok(l.includes('talk'), 'the guard speaks with a sound: ' + l);
   l = await since(() => p.click('[data-act=walk]')); assert.ok(l.includes('talk'), 'Next gives the sound again: ' + l);
   await p.click('[data-act=townmapClose]');
@@ -71,6 +71,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8796', '--bind', '127.0.0.1'
   assert.strictEqual(await saveNow(), save0, 'the wheel and its sounds saved nothing');
   await p.click('[data-act=close]');
 
+  await p.evaluate(() => { window.__town.closeMap(); window.__town.closeWorld(); });
   // ten points, then End class: the compliment plays the fanfare, once
   const first = p.locator('#party .card [data-act=plus]').first(); await clear();
   for (let i = 0; i < 10; i++) { await first.click(); await p.waitForTimeout(140); }
@@ -80,14 +81,16 @@ const srv = spawn('python3', ['-m', 'http.server', '8796', '--bind', '127.0.0.1'
   await p.click('[data-act=trainOpen]:not([data-k=special])'); l = await since(() => p.click('[data-act=trainGo] >> nth=0')); assert.ok(l.includes('train') && !l.includes('levelup'), 'training gives the training sound: ' + l);
   await p.click('[data-act=trainOpen][data-k=special]'); l = await since(() => p.click('[data-act=trainGo] >> nth=0')); assert.ok(l.includes('levelup'), 'a new level gives the level-up sound: ' + l);
   // the dungeon: a blow lands
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=dungeon]'); await p.click('[data-act=dunStart]'); await p.waitForTimeout(400);
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=dungeon]'); await p.click('[data-act=dunStart]'); await p.waitForTimeout(400);
   l = await since(async () => { await p.click('[data-act=dunCmd][data-k=attack]'); await p.waitForTimeout(900); }); assert.ok(l.includes('hit'), 'a blow in the dungeon gives the hit sound: ' + l);
   await p.click('[data-act=dunLeave]'); if (await p.locator('[data-act=dunLeave]').count()) await p.click('[data-act=dunLeave]'); await p.waitForTimeout(300);
+  await p.evaluate(() => window.Game.closeModal()); await p.waitForTimeout(200);
   // the dragon roulette: a roar when it lands
-  await p.click('#top [data-k=map]'); await p.click('.place[data-act=raid]'); await p.waitForTimeout(200); await clear();
+  await p.click('#top [data-k=map]'); await p.click('.mpin[data-act=raid]'); await p.waitForTimeout(200); await clear();
   await p.click('[data-act=raidSpin]'); await p.waitForSelector('#wheel.landed, .raid', { timeout: 30000 }); await p.waitForTimeout(300); l = await log(); assert.strictEqual(l.filter(x => x === 'roar').length, 1, 'the dragon roars once when it is chosen: ' + l);
   await p.waitForSelector('.raid', { timeout: 30000 }); await p.evaluate(() => window.Game.closeModal()); await p.waitForTimeout(300);
 
+  await p.evaluate(() => { window.__town.closeMap(); window.__town.closeWorld(); });
   await clear(); await p.click('#top [data-act=endSession]');
   for (let i = 0; i < 4 && !(await p.locator('.compl').count()); i++) { const go = p.locator('.modal [data-act=confirmOk], .modal [data-act=endGo], .modal .btn.primary').first(); if (await go.count()) await go.click(); await p.waitForTimeout(700); }
   await p.waitForSelector('.compl', { timeout: 8000 }); await p.waitForTimeout(300); l = await log();

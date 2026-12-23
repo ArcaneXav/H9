@@ -16,7 +16,7 @@ process.on('exit', () => srv.kill());
   await p.evaluate(() => { const c = window.__game.cur(); c.heroes.forEach(h => { h.items = {}; h.gold = 0; }); c.heroes[0].gold = 1000; window.Game.save(); window.Game.render(); });
   if (plant) await p.evaluate(() => { const g = window.__game, c = g.cur(); c.heroes[0].gold = 100000; });   // planted fault: price check below must notice the wrong gold
   // open from the Town menu: two clicks from the class screen
-  await p.click('[data-act=place][data-k=town]'); await p.click('.modal [data-act=shop]');
+  await p.click('[data-act=place][data-k=town]'); await p.click('#townMap [data-act=shop]');
   await p.waitForSelector('.modal .shoprow');
   // Stage 3: the shop now shows one group at a time with a job filter, and carries the whole basic range (every base, Simple and Polished).
   const tab = async k => { await p.click('.modal [data-act=shopJob][data-v=all]'); await p.click(`.modal [data-act=shopCat][data-v=${k}]`); };
@@ -44,7 +44,7 @@ process.on('exit', () => srv.kill());
   const g2 = h.gold; await p.evaluate(() => window.__game.undoLast()); h = await H();
   assert.strictEqual(h.items.weapon.r, 0, 'undo gives the old item back'); assert.strictEqual(h.gold, g1, 'undo gives the gold back');
   // sell
-  await p.evaluate(() => window.Game.closeModal()); await p.click('[data-act=place][data-k=town]'); await p.click('.modal [data-act=shop]');
+  await p.evaluate(() => window.Game.closeModal()); await p.click('[data-act=place][data-k=town]'); await p.click('#townMap [data-act=shop]');
   await p.click('.modal [data-act=sell][data-slot=weapon]'); h = await H();
   assert.strictEqual(h.gold, g1 + stock[k0].sell, 'selling pays the sell value'); assert.ok(!h.items.weapon, 'sold item is gone');
   // not enough gold: button is off and says what is needed
@@ -68,7 +68,7 @@ process.on('exit', () => srv.kill());
   // closed in Settings: no buying, and the shop says so
   await p.evaluate(() => { window.Game.closeModal(); const c = window.__game.cur(); c.settings.shop = false; window.Game.save(); });
   assert.strictEqual(await p.evaluate(() => { const g = window.__game; g.cur().heroes[0].gold = 5000; return g.buyItem(g.cur().heroes[0], 2); }), false, 'closed shop sells nothing');
-  await p.click('[data-act=place][data-k=town]'); await p.click('.modal [data-act=shop]'); assert.ok((await p.locator('.modal').textContent()).includes('closed'), 'closed shop says it is closed');
+  await p.click('[data-act=place][data-k=town]'); await p.click('#townMap [data-act=shop]'); assert.ok((await p.locator('.modal').textContent()).includes('closed'), 'closed shop says it is closed');
   await p.evaluate(() => window.Game.closeModal());
   await p.click('[data-act=settings]'); await p.click('.modal [data-act=setOpt][data-f=shop][data-v="1"]');
   assert.strictEqual(await p.evaluate(() => window.__game.cur().settings.shop), true, 'Settings opens the shop again');

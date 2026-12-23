@@ -16,7 +16,7 @@ const WHO = ['Guard', 'Guard', 'Guard', 'Guard', 'Guard'];   // 2026-12-23 James
   assert.deepStrictEqual(await p.evaluate(() => window.__town.LINES.filter(l => l.james).map(l => [l.who, l.text])), JAMES.map((t, i) => [WHO[i], t]), "the teacher's five lines, word for word, with their speakers");
   // 2026-12-23 James: the message window opens only on the Town Map, after a click on the guard
   await p.evaluate(() => window.TownExt.act('walk')); await p.evaluate(() => window.TownExt.act('guard')); assert.strictEqual(await p.locator('#remark').count(), 0, 'no message window over the normal town background');
-  await p.click('#top [data-k=town]'); assert.ok((await p.textContent('.modal')).includes('Town Map')); await p.click('.modal [data-act=townmap]'); await p.waitForSelector('#townMap:not([hidden]) #mapGuard'); assert.strictEqual(await p.locator('#remark').count(), 0, 'the map opens without a message window'); await p.click('#mapGuard');
+  await p.click('#top [data-k=town]'); assert.strictEqual(await p.locator('.modal').count(), 0, 'Town opens the map straight away, no menu'); await p.waitForSelector('#townMap:not([hidden]) #mapGuard'); assert.strictEqual(await p.locator('#remark').count(), 0, 'the map opens without a message window'); await p.click('#mapGuard');
   await p.waitForSelector('#remark .rpgbox'); assert.strictEqual(await p.locator('.modal').count(), 0, 'the menu closes, the map stays in view');
   assert.ok((await p.textContent('#remark .rtext')).length > 20 && (await p.textContent('#remark .rwho')).length > 2, 'a speaker and a line');
   if (SHOTS) await p.screenshot({ path: SHOTS + 'remark.png' });
@@ -41,9 +41,9 @@ const WHO = ['Guard', 'Guard', 'Guard', 'Guard', 'Guard'];   // 2026-12-23 James
   assert.strictEqual(await state(), s0, 'remarks never move the clock, scene or season and save nothing');
   // dismissible: Close removes it; opening a menu removes it too
   await p.click('#remark [data-act=remarkClose]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'Close puts the remark away');
-  await p.click('#top [data-k=town]'); await p.click('.modal [data-act=townmap]'); await p.click('#mapGuard'); await p.waitForSelector('#remark'); await p.click('#top [data-k=map]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'opening another menu puts the remark away'); assert.ok(await p.locator('#townMap').isHidden(), 'and leaves the map'); await p.evaluate(() => window.Game.closeModal());
+  await p.click('#top [data-k=town]'); await p.click('#mapGuard'); await p.waitForSelector('#remark'); await p.click('#top [data-k=map]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'opening another menu puts the remark away'); assert.ok(await p.locator('#townMap').isHidden(), 'and leaves the map'); await p.evaluate(() => window.Game.closeModal());
   // Close on the map goes back to the class with no message window, and the one-row controls work
-  await p.click('#top [data-k=town]'); await p.click('.modal [data-act=townmap]'); await p.click('#mapGuard'); await p.waitForSelector('#remark'); await p.click('[data-act=townmapClose]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'no message window after leaving the map'); assert.ok(await p.locator('#townMap').isHidden()); const sc = await p.evaluate(() => window.__game.cur().heroes[4].score); await p.click('#party .card >> nth=4 >> .pmb.add1');
+  await p.click('#top [data-k=town]'); await p.click('#mapGuard'); await p.waitForSelector('#remark'); await p.click('[data-act=townmapClose]'); assert.strictEqual(await p.locator('#remark').count(), 0, 'no message window after leaving the map'); assert.ok(await p.locator('#townMap').isHidden()); const sc = await p.evaluate(() => window.__game.cur().heroes[4].score); await p.click('#party .card >> nth=4 >> .pmb.add1');
   assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[4].score), sc + 1, 'the + button works after the map');
   assert.deepStrictEqual(errs, [], 'no page errors'); console.log('ALL TOWN REMARK CHECKS PASSED'); await b.close(); process.exit(0);
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

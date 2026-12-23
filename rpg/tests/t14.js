@@ -65,7 +65,7 @@ const HT = [105, 95, 100, 105, 95, 100, 105, 95, 100, 105, 95, 105, 95, 105];
       assert.ok(f.top > 0.02 && f.chin < 0.98, `portrait of ${who}: hairline ${f.top.toFixed(2)} and chin ${f.chin.toFixed(2)} must be inside`); assert.ok(Math.abs(f.ar - f.nat) < 0.01, `portrait of ${who} is stretched`); }
     if (SHOTS) await p.screenshot({ path: SHOTS + 'faces_' + g + '.png' }); }
   // 7. the shop's student selector uses the same centred faces
-  await p.evaluate(() => window.Game.closeModal && window.Game.closeModal()); await p.click('#top [data-k=town]'); await p.click('.modal [data-act=shop]'); await drawn();
+  await p.evaluate(() => window.Game.closeModal && window.Game.closeModal()); await p.click('#top [data-k=town]'); await p.click('#townMap [data-act=shop]'); await drawn();
   const minis = await p.evaluate(() => [...document.querySelectorAll('.shopwho .mini')].map(d => { const cv = d.querySelector('canvas.paint'), r = cv.getBoundingClientRect(), q = d.getBoundingClientRect(), m = window.Paint.meta(cv.getAttribute('data-pk').split('|')[0]); return [(r.left + m.fx * r.width - (q.left + q.width / 2)) / q.width, (r.top + m.f1 * r.height - q.top) / q.height, (r.top + m.f0 * r.height - q.top) / q.height]; }));
   assert.strictEqual(minis.length, 9); minis.forEach((v, i) => assert.ok(Math.abs(v[0]) < 0.04 && v[1] < 0.98 && v[2] > 0.02, 'shop selector face ' + i + ': ' + v.map(x => x.toFixed(2))));
   if (SHOTS) await p.screenshot({ path: SHOTS + 'shop.png' });

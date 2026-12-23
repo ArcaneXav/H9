@@ -8,7 +8,7 @@ const CURIOS = [["His Majesty’s Spare Eyebrow", '25,000'], ["The Knight’s Se
   const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await require('./nowx')(p); p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://127.0.0.1:8793/index.html'); await p.click('[data-act=demo]');
   await p.evaluate(() => { const c = window.__game.cur(); c.heroes.forEach(h => { h.items = {}; h.gold = 0; }); c.heroes[0].cls = 'knight'; c.heroes[0].gold = 2000000; window.Game.save(); window.Game.render(); });
-  await p.click('[data-act=place][data-k=town]'); await p.click('.modal [data-act=shop]'); await p.waitForSelector('.modal .shopcats');
+  await p.click('[data-act=place][data-k=town]'); await p.click('#townMap [data-act=shop]'); await p.waitForSelector('.modal .shopcats');
   assert.deepStrictEqual(await p.locator('.modal .shopcats .btn').allTextContents(), ['Clothes', 'Weapons', 'Armor', 'Accessories', 'Potions & Items', 'Misc'], 'groups');
   const jobBtns = await p.locator('.modal .shopjobs .btn').allTextContents(); assert.ok(jobBtns[0] === 'All jobs' && ['White Mage', 'Dark Mage', 'Red Mage', 'Priest', 'Knight'].every(j => jobBtns.includes(j)) && !jobBtns.includes('Mage'), 'job filter: ' + jobBtns.join(', '));
   assert.ok(await p.evaluate(() => { const j = document.querySelector('.modal .shopjobs'), c = document.querySelector('.modal .shopcats'); return j.getBoundingClientRect().top < c.getBoundingClientRect().top; }), 'job filter comes before the groups');

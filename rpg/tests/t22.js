@@ -85,8 +85,8 @@ const srv = spawn('python3', ['-m', 'http.server', '8794', '--bind', '127.0.0.1'
   await p.click('#tmGo'); const before = (await st()).leftNow; await p.reload(); await p.waitForSelector('.opening [data-act=switchClass], #party .card'); if (await p.locator('.opening [data-act=switchClass]').count()) await p.click('.opening [data-act=switchClass]'); await p.waitForSelector('#party .card');
   const after = await st(); assert.strictEqual(after.st, 'run', 'a reload keeps the countdown running'); assert.ok(Math.abs(after.leftNow - before) <= 2); assert.strictEqual(after.sound, false, 'and the bell choice');
   // World Map entry beside the Wheel of Destiny
-  await p.click('#top [data-act=place][data-k=map]'); const names = await p.locator('.modal .place b').allTextContents(); assert.ok(names.findIndex(n => n.includes('Imperial Timer')) === names.findIndex(n => n.includes('Wheel of Destiny')) + 1, 'Imperial Timer sits next to Wheel of Destiny: ' + names.join('|'));
-  await p.click('.modal .place[data-act=timer]'); assert.ok(await p.locator('#timerView').isVisible()); assert.strictEqual(await p.locator('#modalRoot .modal').count(), 0, 'the World Map closes when the timer opens');
+  await p.click('#top [data-act=place][data-k=map]'); const names = await p.locator('#worldMap .mpin').allTextContents(); assert.ok(names.findIndex(n => n.includes('Imperial Timer')) === names.findIndex(n => n.includes('Wheel of Destiny')) + 1, 'Imperial Timer sits next to Wheel of Destiny: ' + names.join('|'));
+  await p.click('#worldMap .mpin[data-act=timer]'); assert.ok(await p.locator('#timerView').isVisible()); assert.strictEqual(await p.locator('#modalRoot .modal').count(), 0, 'the World Map closes when the timer opens');
   // another toolbar button: the timer steps aside
   await p.click('#top [data-act=standings]'); assert.ok(!(await p.locator('#timerView').isVisible()), 'Standings hides the timer'); assert.ok(await p.locator('#modalRoot .modal').count(), 'and opens'); await p.evaluate(() => window.Game.closeModal());
   // the teacher's rule: click every button on the changed screen

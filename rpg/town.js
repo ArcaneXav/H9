@@ -100,18 +100,32 @@
   const SPOT = { x: 1139, y: 740, h: 110 };
   function placeMap() { const v = $('#townMap'), g = $('#mapGuard'), top = $('#top'); if (!v || v.hidden) return; v.style.top = (top ? top.getBoundingClientRect().bottom : 56) + 'px';
     const W = v.clientWidth, H = v.clientHeight, s = Math.max(W / 1920, H / 1084), ox = (W - 1920 * s) / 2, oy = H - 1084 * s;      // the picture is held at its bottom edge, so the gate is never cut off
-    g.style.left = (ox + SPOT.x * s) + 'px'; g.style.top = (oy + SPOT.y * s) + 'px'; g.style.height = (SPOT.h * s) + 'px'; g.style.width = (SPOT.h * s * 211 / 440) + 'px'; }
-  function openMap() { if (!G.cur()) return; if ($('#modalRoot .modal')) G.closeModal(); let v = $('#townMap');
+    g.style.left = (ox + SPOT.x * s) + 'px'; g.style.top = (oy + SPOT.y * s) + 'px'; g.style.height = (SPOT.h * s) + 'px'; g.style.width = (SPOT.h * s * 211 / 440) + 'px'; pins(v, s, ox, oy); placeWorld(); }
+  /* Places on a map are gold name plates pinned to a spot in the PICTURE, like the guard. A click does what the old menu line did. */
+  const TOWN_PINS = [['innRest', '🛏 Inn', 452, 330, 'Everyone rests: heals all injuries'], ['roster', '🏛 Guild', 1010, 215, 'Roster, guests and jobs'], ['shop', '🛒 Shop', 1420, 330, 'Buy and sell simple equipment with gold'], ['place', '🌍 World Map', 1640, 290, 'Leave town: dragon, dungeon, arena', 'map']];
+  const WORLD_PINS = [['place', '🏘 The Ninth Kingdom', 1010, 400, 'Town: guild, inn, shop and the guard at the gate', 'town'], ['raid', '🐉 Dragon’s Lair', 1540, 180, 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 480, 640, 'A five-room run for the end of class'],
+    ['wheel', '🎡 Wheel of Destiny', 570, 215, 'Picks names for teams or turns. Never changes points'], ['timer', '⏳ Imperial Timer', 1140, 215, 'A countdown for the class. Never changes points or game time'], ['place', '⚔ Arena', 1445, 660, 'Team games: Castle Board and Question Board', 'arena']];
+  const pinHTML = list => list.map(p => `<button class="mpin" data-act="${p[0]}"${p[5] ? ` data-k="${p[5]}"` : ''} data-x="${p[2]}" data-y="${p[3]}" title="${p[4]}">${p[1]}</button>`).join('');
+  function pins(v, s, ox, oy) { v.querySelectorAll('.mpin').forEach(b => { b.style.left = (ox + Number(b.dataset.x) * s) + 'px'; b.style.top = Math.max(64, oy + Number(b.dataset.y) * s) + 'px'; }); }
+  function placeWorld() { const v = $('#worldMap'), top = $('#top'); if (!v || v.hidden) return; v.style.top = (top ? top.getBoundingClientRect().bottom : 56) + 'px';
+    const W = v.clientWidth, H = v.clientHeight, s = Math.max(W / 1920, H / 1084); pins(v, s, (W - 1920 * s) / 2, (H - 1084 * s) / 2); }
+  function openWorld() { if (!G.cur()) return; if ($('#modalRoot .modal')) G.closeModal(); closeMap(); let v = $('#worldMap');
+    if (!v) { v = document.createElement('section'); v.id = 'worldMap'; v.className = 'mapview'; v.setAttribute('aria-label', 'World Map');
+      v.innerHTML = '<div class="tmaptitle"><b>World Map</b><span>Click a place to go there</span></div><button class="btn tmapclose" data-act="worldmapClose" title="Back to the class">Close ✕</button>' + pinHTML(WORLD_PINS);
+      document.body.appendChild(v); window.addEventListener('resize', placeWorld); }
+    v.hidden = false; placeWorld(); }
+  function closeWorld() { const v = $('#worldMap'); if (v) v.hidden = true; }
+  function openMap() { if (!G.cur()) return; if ($('#modalRoot .modal')) G.closeModal(); closeWorld(); let v = $('#townMap');
     if (!v) { v = document.createElement('section'); v.id = 'townMap'; v.setAttribute('aria-label', 'Town Map');
-      v.innerHTML = '<div class="tmaptitle"><b>The Ninth Kingdom</b><span>Click the guard at the gate</span></div><button class="btn tmapclose" data-act="townmapClose" title="Back to the class">Close ✕</button><button id="mapGuard" data-act="guard" title="Talk to the guard"><img src="art/npc-guard.webp" alt="The guard at the gate"><i></i></button>';
+      v.innerHTML = '<div class="tmaptitle"><b>The Ninth Kingdom</b><span>Click a place, or the guard at the gate</span></div><button class="btn tmapclose" data-act="townmapClose" title="Back to the class">Close ✕</button><button id="mapGuard" data-act="guard" title="Talk to the guard"><img src="art/npc-guard.webp" alt="The guard at the gate"><i></i></button>' + pinHTML(TOWN_PINS);
       document.body.appendChild(v); window.addEventListener('resize', placeMap); }
     v.hidden = false; placeMap(); }
   function closeMap() { close(); const v = $('#townMap'); if (v) v.hidden = true; }
-  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#top [data-act]'); if (t && $('#townMap') && !$('#townMap').hidden) closeMap(); }, true);     // any top-bar button leaves the map
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#townMap') && !$('#townMap').hidden && !$('#modalRoot .modal')) closeMap(); });
-  function act(a) { if (a === 'townmap') openMap(); else if (a === 'townmapClose') closeMap(); else if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#top [data-act]'); if (t && $('#townMap') && !$('#townMap').hidden) closeMap(); if (t) closeWorld(); }, true);     // any top-bar button leaves the maps
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#townMap') && !$('#townMap').hidden && !$('#modalRoot .modal')) closeMap(); else if (e.key === 'Escape' && $('#worldMap') && !$('#worldMap').hidden && !$('#modalRoot .modal')) closeWorld(); }, true);     // capture: asked before the game closes a window, so Escape closes the window first and the map only on the next press
+  function act(a) { if (a === 'townmap') openMap(); else if (a === 'townmapClose') closeMap(); else if (a === 'worldmap') openWorld(); else if (a === 'worldmapClose') closeWorld(); else if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
   /* leaving the town view (a menu, another class, ending the lesson) puts the remark away */
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-act]'); if (t && ['place', 'endSession', 'home', 'classBtn', 'switchClass', 'settings', 'teams', 'standings'].includes(t.dataset.act)) close(); }, true);
-  window.TownExt = { act };
-  window.__town = { LINES, eventLines, skyLines, next, openMap, closeMap, SPOT, reset: () => { used = {}; lastWho = ''; turn = 0; } };       // for testing
+  window.TownExt = { act, openMap, openWorld };
+  window.__town = { LINES, eventLines, skyLines, next, openMap, closeMap, openWorld, closeWorld, TOWN_PINS, WORLD_PINS, SPOT, reset: () => { used = {}; lastWho = ''; turn = 0; } };       // for testing
 })();
