@@ -184,3 +184,11 @@ James: the guard's portrait must show his whole face; the message window must no
 - sky.js: the weather canvas is hosted by the map when it is open. The map PICTURE is spring only (no season versions).
 - "Next" in the window still walks through the other speakers' lines (bard, baker and so on), though only the guard stands on the map. Asked James.
 - Tests: t18, t19 (map buttons clicked, guard in the gate at four screen sizes, whole head in frame for seven speakers; plants --plant-spot, --plant-crop), t23 opens the map first. Expectation changed by design: "the + button still works under a remark" became "works after the map".
+
+## SEASON MAPS AND TEXT BOX PORTRAITS (2026-12-23 11:20 UTC)
+James: "There should be different season versions of the map as well." and "The Guard's portrait picture in the text still does not look great, maybe an asset creation for the text may be good."
+- Maps: art/town-map-summer|autumn|winter.jpg (1920 x 1084), Seedream 5.5 with the spring map node `MxukNdFLRBNt6AnWV9Si` as reference, 212 each, no retries. Same view, so the guard's `SPOT` holds. CSS: `body[data-season=...] #townMap`; heavy snow uses the winter map.
+- Portraits: one sheet of eight busts (261 credits, two villager sheets as reference: nodes `4smelAd55ThvStVr4eE1`, `aeJPvjqyv50OIuVkUq15`), cut to art/face-<who>.webp (300 x 300; baker, scholar, flower, guard, merchant, bard, innkeeper, gatekeeper). `.rface` is 132 x 132, picture shown whole (`object-fit: contain`). face-merchant is not used yet (the shop still shows the full figure). The old art/npc-*.webp files stay (guard figure on the map, merchant in the shop; the other six are now unused).
+- Sources: h9-rpg-town-preview/proofs-hnk-7/. Sheet 36.
+- Tests: t19 checks every portrait and the map picture per season (plants --plant-crop, --plant-season, --plant-spot). The "speaker picture loads" check now waits for the file, because it is fetched at the click.
+- James has NOT yet approved the new portraits or maps: they are in the preview as the sample.

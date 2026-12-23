@@ -547,11 +547,11 @@ body.home #party.empty { align-items: flex-end; padding-bottom: 7vh; }
 @media (max-height: 800px) { .wname { font-size: 16px; padding: 1px; } .wlist { max-height: 50vh; } .wface { width: 28px; height: 28px; } .wtitle h2 { font-size: 28px; } }
 /* town remarks: an RPG message window */
 #remark { position: absolute; left: 0; right: 0; top: 7%; padding-left: 10%; box-sizing: border-box; display: flex; justify-content: center; z-index: 6; pointer-events: none; }
-.rpgbox { pointer-events: auto; position: relative; width: min(860px, 78%); min-height: 150px; box-sizing: border-box; padding: 28px 22px 48px 150px; color: #fff;
+.rpgbox { pointer-events: auto; position: relative; width: min(860px, 78%); min-height: 168px; box-sizing: border-box; padding: 28px 22px 48px 166px; color: #fff;
   background: linear-gradient(180deg, rgba(46, 54, 128, .96), rgba(24, 28, 74, .97)); border: 3px solid #f6f3ff; border-radius: 12px; box-shadow: 0 0 0 3px #20254c, 0 0 0 5px #ffd16a, 0 12px 30px rgba(0, 0, 0, .45); }
 .rpgbox::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(255, 209, 106, .55); border-radius: 7px; pointer-events: none; }
-.rface { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 118px; overflow: hidden; border-radius: 10px; border: 3px solid #ffd16a; background: linear-gradient(#8f86c9, #5a4098); box-shadow: 0 0 0 2px #20254c; }
-.rface img { position: absolute; left: 50%; top: 7px; height: 212px; transform: translateX(-50%); }   /* the whole head, helmet to chin, inside the frame */
+.rface { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 132px; height: 132px; overflow: hidden; border-radius: 10px; border: 3px solid #ffd16a; background: linear-gradient(#8f86c9, #5a4098); box-shadow: 0 0 0 2px #20254c; }
+.rface img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }   /* close-up portraits painted for this frame (art/face-*.webp): nothing is cut */
 .rpgbox .rwho { position: absolute; left: 146px; top: -19px; background: linear-gradient(#ffe08a, #ffd16a); color: #20254c; border: 3px solid #20254c; border-radius: 9px; padding: 1px 16px; font-size: 20px; letter-spacing: .3px; }
 .rpgbox .rtext { margin: 0; font-size: 26px; line-height: 1.32; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); } .rhid { visibility: hidden; }
 .rbtns { position: absolute; right: 14px; bottom: 9px; display: flex; gap: 8px; }
@@ -640,3 +640,6 @@ body[data-wx=hsnow] #timerView > #wxfx { background: rgba(240, 246, 255, .16); }
 #mapGuard:hover img, #mapGuard:focus-visible img { filter: brightness(1.15) drop-shadow(0 0 6px #ffd16a); }
 #townMap #remark { top: 12px; padding-left: 0; z-index: 3; }      /* at the top, so it never covers the guard at the gate */
 body.lowfx #mapGuard i { animation: none; }
+body[data-season=Summer] #townMap { background-image: url(art/town-map-summer.jpg); }
+body[data-season=Autumn] #townMap { background-image: url(art/town-map-autumn.jpg); }
+body[data-season=Winter] #townMap, body[data-wx=hsnow] #townMap { background-image: url(art/town-map-winter.jpg); }

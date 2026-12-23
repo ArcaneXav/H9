@@ -82,20 +82,23 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
   await gate('at 1366 x 768'); for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await gate('at ' + w + ' x ' + h); } await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(150);
   await p.click('#mapGuard'); assert.strictEqual(await p.getAttribute('#remark', 'data-who'), 'Guard', 'a click on the guard opens his message window');
   { const r = await p.locator('#remark .rpgbox').boundingBox(), g = await p.locator('#mapGuard').boundingBox(); assert.ok(r.y + r.height <= g.y || r.y >= g.y + g.height, 'the window does not cover the guard'); }
-  assert.ok(await p.locator('#remark .rface img').evaluate(i => i.complete && i.naturalWidth > 50), 'the speaker picture loads');
+  assert.ok(await p.locator('#remark .rface img').evaluate(async i => { try { await i.decode(); } catch (e) { return false; } return i.complete && i.naturalWidth > 50; }), 'the speaker picture loads');   // waits for the file: it is fetched at the click
   const faces = await p.evaluate(async () => { const out = []; for (const w of [...new Set(window.__town.LINES.map(l => l.who))]) { const f = { Guard: 'guard', Bard: 'bard', Scholar: 'scholar', Gatekeeper: 'gatekeeper', Baker: 'baker', Innkeeper: 'innkeeper', 'Flower seller': 'flower' }[w]; const r = f ? await fetch('art/npc-' + f + '.webp') : { ok: false }; out.push([w, r.ok]); } return out; });
   assert.ok(faces.every(f => f[1]) && faces.length >= 7, 'every speaker has a picture: ' + JSON.stringify(faces));
   const rb = await p.locator('#remark .rpgbox').boundingBox();
-  // the whole head of every speaker shows in the frame: the top of the picture (helmet or hair) and the chin are inside it
-  const heads = await p.evaluate(async () => { const out = [], fr = document.querySelector('#remark .rface'), im = fr.querySelector('img'), F = fr.getBoundingClientRect();
-    for (const f of ['guard', 'bard', 'scholar', 'gatekeeper', 'baker', 'innkeeper', 'flower']) { im.src = 'art/npc-' + f + '.webp'; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
-      let top = -1, l = c.width, r = 0; for (let y = 0; y < c.height && top < 0; y++) for (let q = 0; q < c.width; q++) if (d[(y * c.width + q) * 4 + 3] > 40) { top = y; break; }
-      const hh = Math.round(c.height * 0.42); for (let y = top; y < hh; y++) for (let q = 0; q < c.width; q++) if (d[(y * c.width + q) * 4 + 3] > 40) { if (q < l) l = q; if (q > r) r = q; }
-      const R = im.getBoundingClientRect(), k = R.height / c.height; out.push([f, Math.round(R.top + top * k - F.top), Math.round(F.bottom - (R.top + hh * k)), Math.round(R.left + l * k - F.left), Math.round(F.right - (R.left + r * k))]); }
-    im.src = 'art/npc-guard.webp'; return out; });
-  if (process.argv.includes('--plant-crop')) heads[0][1] = -12;
-  for (const h of heads) assert.ok(h[1] >= 0 && h[2] >= 0, 'the whole head of the ' + h[0] + ' is inside the frame, top to chin: ' + JSON.stringify(h));
-  console.log('  portraits [who, gap above head, room below face, left, right]: ' + JSON.stringify(heads));
+  // 2026-12-23 James: close-up portraits painted for the text box. Each speaker has one, it loads, it is square and fills the frame without being cut
+  if (process.argv.includes('--plant-crop')) await p.evaluate(() => { document.querySelector('#remark .rface img').style.height = '160%'; });
+  const heads = await p.evaluate(async () => { const out = [], fr = document.querySelector('#remark .rface'), im = fr.querySelector('img'), F = fr.getBoundingClientRect(), src0 = im.getAttribute('src');
+    for (const f of ['guard', 'bard', 'scholar', 'gatekeeper', 'baker', 'innkeeper', 'flower']) { im.src = 'art/face-' + f + '.webp'; let ok = true; try { await im.decode(); } catch (e) { ok = false; } const R = im.getBoundingClientRect();
+      out.push([f, ok && im.naturalWidth === im.naturalHeight && im.naturalWidth >= 200, getComputedStyle(im).objectFit, R.top >= F.top - 1 && R.bottom <= F.bottom + 1 && R.left >= F.left - 1 && R.right <= F.right + 1, Math.round(F.width)]); }
+    im.src = src0; return [src0, out]; });
+  assert.ok(/art\/face-guard\.webp$/.test(heads[0]), 'the guard speaks with his close-up portrait: ' + heads[0]);
+  for (const h of heads[1]) assert.ok(h[1] && h[2] === 'contain' && h[3] && h[4] >= 120, 'the portrait of the ' + h[0] + ' loads, is square and shows whole in the frame: ' + JSON.stringify(h));
+  // season versions of the map: the picture follows the season, heavy snow uses the winter one, and the guard stays in the gate
+  for (const [se, wx, file] of [['Spring', 'normal', 'town-map.jpg'], ['Summer', 'normal', 'town-map-summer.jpg'], ['Autumn', 'normal', 'town-map-autumn.jpg'], ['Winter', 'normal', 'town-map-winter.jpg'], ['Summer', 'hsnow', 'town-map-winter.jpg']]) {
+    await p.evaluate(([se, wx]) => { window.__game.cur().settings.sky = { mode: 'manual', season: se, wx }; window.Game.render(); }, [se, wx]); if (process.argv.includes('--plant-season') && se === 'Autumn') await p.evaluate(() => { document.body.dataset.season = 'Spring'; });
+    const bg = await p.evaluate(() => getComputedStyle(document.querySelector('#townMap')).backgroundImage); assert.ok(bg.includes('/' + file), 'the map in ' + se + ' / ' + wx + ' shows ' + file + ': ' + bg); assert.ok((await (await p.request.get(bg.slice(5, -2))).body()).length > 100000, file + ' loads'); await gate('in ' + se); }
+  await p.evaluate(() => { delete window.__game.cur().settings.sky; window.Game.render(); });
   if (process.argv.includes('--plant-face')) await p.evaluate(() => { const f = document.querySelector('#remark .rface'); f.style.top = '-30px'; });
   const fb = await p.locator('#remark .rface').boundingBox(); assert.ok(fb.x >= rb.x && fb.y >= rb.y && fb.x + fb.width <= rb.x + rb.width && fb.y + fb.height <= rb.y + rb.height, "the speaker's picture is fully inside the window: " + JSON.stringify([fb, rb]));
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(200); assert.strictEqual(await p.locator('#stage img[src*="npc-guard"]').count(), 0, 'no guard figure in the town at 1920 x 1080 either'); await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(200);

@@ -62,7 +62,7 @@
     const c = G.cur(), map = $('#townMap'); if (!c || !map || map.hidden) return; close(); const l = next(c, who);      // the message window only ever opens on the Town Map
     const el = document.createElement('div'); el.id = 'remark'; el.dataset.line = l.id; el.dataset.who = l.who;
     const text = '“' + l.text + '”', low = document.body.classList.contains('lowfx');
-    el.innerHTML = `<div class="rpgbox" role="status"><div class="rface"><img src="art/npc-${FACE[l.who] || 'guard'}.webp" alt=""></div><b class="rwho">${esc(l.who)}</b>
+    el.innerHTML = `<div class="rpgbox" role="status"><div class="rface"><img src="art/face-${FACE[l.who] || 'guard'}.webp" alt=""></div><b class="rwho">${esc(l.who)}</b>
       <p class="rtext"><span class="rshown">${low ? esc(text) : ''}</span><span class="rhid">${low ? '' : esc(text)}</span></p>
       <div class="rbtns"><button class="btn rnext" data-act="walk" title="Hear another remark">Next <i>▼</i></button><button class="btn rclose" data-act="remarkClose" title="Put the remark away">Close ✕</button></div></div>`;
     map.appendChild(el);
