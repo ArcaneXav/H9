@@ -92,7 +92,7 @@
   /* what is behind the glass: the live tower, drawn very small and soft, 15 times a second during a day and twice a second otherwise */
   let glassAt = 0;
   function glass(now) {
-    if (!open) return; requestAnimationFrame(glass); const V = window.TowerView; if (now && now - glassAt < (V && V.running() ? 66 : 500)) return; glassAt = now || 0;
+    if (!open) return; requestAnimationFrame(glass); const V = window.TowerView; if (now && now - glassAt < (V && V.running() ? 66 : V && V.moving && V.moving() ? 100 : 500)) return; glassAt = now || 0;
     const cv = $('#cv'), g = $('#timer canvas'), a = cv && cv.getBoundingClientRect(), b = g && g.getBoundingClientRect(); if (!b || !b.width || !a.width) return;
     const w = Math.round(b.width / 5), h = Math.round(b.height / 5), k = cv.width / a.width, c = g.getContext('2d'); if (g.width !== w || g.height !== h) { g.width = w; g.height = h; }
     try { c.fillStyle = '#5f9fe0'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'medium'; c.filter = 'blur(1px)'; c.drawImage(cv, (b.left - a.left) * k, (b.top - a.top) * k, b.width * k, b.height * k, -1, -1, w + 2, h + 2); c.filter = 'none'; } catch (e) { /* plain blue glass */ }

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tower.css?v=1.1">
+<link rel="stylesheet" href="tower.css?v=1.2">
 </head>
 <body>
 <div id="app">
@@ -29,8 +29,9 @@
   <main id="stage">
     <div id="view"><canvas id="cv"></canvas>
       <div id="hud" hidden><span id="clock">06:00</span><span id="hudVis">0 people</span><button class="btn sm" data-act="skip">⏩ Skip to night</button></div>
-      <div id="season" hidden></div>
-      <div id="views" hidden style="position:absolute;top:13px;left:176px;display:flex;gap:6px"><button class="btn sm primary" data-act="view" data-v="tower" title="The normal tower">Tower</button><button class="btn sm" data-act="view" data-v="owners" title="See who owns each room">Owners</button><button class="btn sm" data-act="view" data-v="cond" title="See the condition and rating of each room">Condition</button><button class="btn" id="teamBtn" data-act="team" hidden title="What the whole class builds together"></button><button class="btn sm" id="evBtn" data-act="events" hidden title="Special events for the next day"></button><button class="btn sm" id="goalBtn" data-act="stars" title="Tower stars and the class goal">★ 0</button></div>
+      <button id="season" data-act="climateOpen" aria-expanded="false" aria-controls="climate" hidden></button>
+      <div id="climate" hidden></div>
+      <div id="views" hidden style="position:absolute;top:13px;left:252px;display:flex;gap:6px"><button class="btn sm primary" data-act="view" data-v="tower" title="The normal tower">Tower</button><button class="btn sm" data-act="view" data-v="owners" title="See who owns each room">Owners</button><button class="btn sm" data-act="view" data-v="cond" title="See the condition and rating of each room">Condition</button><button class="btn" id="teamBtn" data-act="team" hidden title="What the whole class builds together"></button><button class="btn sm" id="evBtn" data-act="events" hidden title="Special events for the next day"></button><button class="btn sm" id="goalBtn" data-act="stars" title="Tower stars and the class goal">★ 0</button></div>
       <div id="legend" hidden></div>
       <div id="evBar" hidden></div>
       <div id="banner" hidden></div>
@@ -43,11 +44,12 @@
 <div id="modalRoot"></div>
 <div id="fx"></div>
 <div id="toasts"></div>
-<script src="sfx.js?v=1.1"></script>
-<script src="sound.js?v=1.1"></script>
-<script src="art.js?v=1.1"></script>
-<script src="sim.js?v=1.1"></script>
-<script src="tower.js?v=1.1"></script>
-<script src="timer.js?v=1.1"></script>
+<script src="sfx.js?v=1.2"></script>
+<script src="sound.js?v=1.2"></script>
+<script src="art.js?v=1.2"></script>
+<script src="weather.js?v=1.2"></script>
+<script src="sim.js?v=1.2"></script>
+<script src="tower.js?v=1.2"></script>
+<script src="timer.js?v=1.2"></script>
 </body>
 </html>

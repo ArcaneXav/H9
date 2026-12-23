@@ -36,7 +36,7 @@
   /* ================= data ================= */
   const freshB = () => ({ neon: 0, gold: 0, landmark: 0, crown: 0, stars: 0, vips: 0 });
   function newStudent(name, color) { return { id: uid(), name: String(name).trim().slice(0, 20), color, points: 0, money: 0, owed: 0, earned: 0, today: 0, t0: 0, compl: 0, guest: false, away: false, insp: 0, b: freshB() }; }
-  function newClass(code) { return { code, updatedAt: 0, session: 1, sinceReset: 0, day: 0, visitors: 0, people: 0, builtToday: 0, vipQ: [], log: [], history: [], daysNow: 0, seen: 0, run: null, lastRun: null, syncAt: 0, team: 0, infra: 0, season: 0, sinceSeason: 0, settings: { cadence: 0, resetMode: 'points', dayLen: 75, seasonLen: 1, buzz: 1, fix: 0, events: 1 }, nextEv: [], lastEv: [], bestNet: 0, invested: 0, students: [], rooms: [] }; }
+  function newClass(code) { return { code, updatedAt: 0, session: 1, sinceReset: 0, day: 0, visitors: 0, people: 0, builtToday: 0, vipQ: [], log: [], history: [], daysNow: 0, seen: 0, run: null, lastRun: null, syncAt: 0, team: 0, infra: 0, season: 0, sinceSeason: 0, settings: { cadence: 0, resetMode: 'points', dayLen: 75, wx: 'auto', sea: 'auto', buzz: 1, fix: 0, events: 1 }, nextEv: [], lastEv: [], bestNet: 0, invested: 0, students: [], rooms: [] }; }
   const list = v => (Array.isArray(v) ? v : []), sid16 = v => String(v || '').slice(0, 16);
   /* Reads any class ever saved (Highrise Homeroom or H9 Tower) and returns a clean one. info.dropped counts rooms that could not be read. */
   function normalizeClass(c, info) {
@@ -44,7 +44,7 @@
     const code = cleanCode(c.code); if (!code) return null;
     const out = newClass(code), s = c.settings || {};
     out.updatedAt = Number(c.updatedAt) || 0; out.session = int(c.session, 1, 1, 9999); out.sinceReset = int(c.sinceReset, 0, 0, 99); out.day = int(c.day, 0, 0, 99999); out.season = int(c.season, 0, 0, 3); out.stars = int(c.stars, 0, 0, 5); out.inspect = !!c.inspect; out.inspected = !!c.inspected; out.sinceSeason = int(c.sinceSeason, 0, 0, 9); out.visitors = int(c.visitors, 0, 0, 1e9); out.people = int(c.people, 0, 0, 1e9); out.builtToday = int(c.builtToday, 0, 0, 9999); out.lastRun = c.lastRun ? sid16(c.lastRun) : null; out.syncAt = Number(c.syncAt) || 0;
-    out.settings = { cadence: int(s.cadence, 0, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points', dayLen: [60, 75, 90].includes(Number(s.dayLen)) ? Number(s.dayLen) : 75, seasonLen: int(s.seasonLen, 1, 1, 2), buzz: int(s.buzz, 1, 0, 1), fix: int(s.fix, 0, 0, 1), events: int(s.events, 1, 0, 1) }; const evs = v => list(v).map(String).filter(k => E.EVENTS[k] || k === 'quiet').slice(0, 2); out.nextEv = evs(c.nextEv); out.lastEv = evs(c.lastEv); out.bestNet = int(c.bestNet, 0, 0, 1e9); out.invested = int(c.invested, 0, 0, 9999); out.call = !!c.call; out.daysNow = int(c.daysNow, 0, 0, 999); out.seen = int(c.seen, 0, 0, 9999);
+    out.settings = { cadence: int(s.cadence, 0, 0, 3), resetMode: RESETS[s.resetMode] ? s.resetMode : 'points', dayLen: [60, 75, 90].includes(Number(s.dayLen)) ? Number(s.dayLen) : 75, wx: E.WEATHER[s.wx] ? s.wx : 'auto', sea: [0, 1, 2, 3].includes(s.sea) ? s.sea : 'auto', buzz: int(s.buzz, 1, 0, 1), fix: int(s.fix, 0, 0, 1), events: int(s.events, 1, 0, 1) }; const evs = v => list(v).map(String).filter(k => E.EVENTS[k] || k === 'quiet').slice(0, 2); out.nextEv = evs(c.nextEv).filter(k => !(E.EVENTS[k] || {}).old); out.lastEv = evs(c.lastEv); out.bestNet = int(c.bestNet, 0, 0, 1e9); out.invested = int(c.invested, 0, 0, 9999); out.call = !!c.call; out.daysNow = int(c.daysNow, 0, 0, 999); out.seen = int(c.seen, 0, 0, 9999);
     out.infra = int(c.infra, 0, 0, TEAM.length);
     const ids = {};
     for (const h of (Array.isArray(c.students) ? c.students : []).slice(0, MAX_STUDENTS)) {
@@ -70,7 +70,7 @@
     for (const e of q) { const sid = sid16(e && e.sid); if (ids[sid] && !out.vipQ.some(x => x.sid === sid)) out.vipQ.push({ sid, ms: list(e.ms).map(Number).filter(n => n > 0).slice(0, 20) }); }
     out.log = list(c.log).filter(e => e && ids[sid16(e.sid)] && ['pt', 'buy', 'sell'].includes(e.k)).slice(-1500).map(e => Object.assign({}, e, { id: sid16(e.id || uid()) }));
     out.history = list(c.history).filter(h => h && Array.isArray(h.rows)).slice(-60).map(h => ({ session: int(h.session, 1, 1, 9999), at: Number(h.at) || 0, rows: h.rows.slice(0, MAX_STUDENTS).map(x => ({ name: String(x.name || '').slice(0, 20), today: int(x.today, 0, -99, 99) })) }));
-    const u = c.run; if (u && u.id && Number(u.day) === out.day) out.run = { id: sid16(u.id), tab: sid16(u.tab), at: Number(u.at) || 0, day: out.day, seed: int(u.seed, 1, 1, 4294967295), season: int(u.season, 0, 0, 3), vip: !!u.vip, inspect: !!u.inspect, infra: int(u.infra, 0, 0, TEAM.length), ev: list(u.ev).filter(e => e && E.EVENTS[e.k]).slice(0, 2).map(e => ({ k: e.k, h: Math.max(6, Math.min(22, Number(e.h) || 12)) })), buzz: Math.max(0.1, Math.min(1, Number(u.buzz) || 1)), gold: list(u.gold).map(sid16).filter(room), vipPlan: list(u.vipPlan).map(sid16).filter(room), promised: list(u.promised).filter(x => x && ids[x.sid] && room(x.rid)).map(x => ({ sid: x.sid, rid: x.rid, ms: list(x.ms).map(Number) })) };
+    const u = c.run; if (u && u.id && Number(u.day) === out.day) out.run = { id: sid16(u.id), tab: sid16(u.tab), at: Number(u.at) || 0, day: out.day, seed: int(u.seed, 1, 1, 4294967295), season: int(u.season, 0, 0, 3), wx: list(u.wx).filter(x => Array.isArray(x) && E.WEATHER[x[1]]).slice(0, WXMAX).map(x => [int(x[0], 0, 0, 1e6), x[1], int(x[2], int(u.season, 0, 0, 3), 0, 3)]), vip: !!u.vip, inspect: !!u.inspect, infra: int(u.infra, 0, 0, TEAM.length), ev: list(u.ev).filter(e => e && E.EVENTS[e.k]).slice(0, 2).map(e => ({ k: e.k, h: Math.max(6, Math.min(22, Number(e.h) || 12)) })), buzz: Math.max(0.1, Math.min(1, Number(u.buzz) || 1)), gold: list(u.gold).map(sid16).filter(room), vipPlan: list(u.vipPlan).map(sid16).filter(room), promised: list(u.promised).filter(x => x && ids[x.sid] && room(x.rid)).map(x => ({ sid: x.sid, rid: x.rid, ms: list(x.ms).map(Number) })) };
     return out;
   }
   /* ---------- saving in this browser ---------- */
@@ -343,8 +343,7 @@
     c.history.push({ session: c.session, at: Date.now(), rows: sum.rows.map(r => ({ name: r.name, today: r.today })) }); if (c.history.length > 60) c.history.shift();
     keepInfra(c); c.team = teamOf(c);
     for (const s of c.students) { s.compl += complimentsFor(s.today); s.today = 0; s.t0 = 0; }
-    c.session++; c.sinceReset++; c.builtToday = 0; c.daysNow = 0; c.seen = 0; c.log = []; c.inspect = false; c.inspected = false; c.call = false; for (const s of c.students) s.away = false; c.sinceSeason++;
-    if (c.sinceSeason >= c.settings.seasonLen) { c.sinceSeason = 0; c.season = (c.season + 1) % 4; sum.season = c.season; }
+    c.session++; c.sinceReset++; c.builtToday = 0; c.daysNow = 0; c.seen = 0; c.log = []; c.inspect = false; c.inspected = false; c.call = false; for (const s of c.students) s.away = false;
     if (c.settings.cadence && c.sinceReset >= c.settings.cadence) { doReset(c, c.settings.resetMode); sum.reset = c.settings.resetMode; }
     save(); return sum;
   }
@@ -352,7 +351,7 @@
   const REC_MIN = 62, INVEST_MIN = 80, INVEST = 200;
   function applyDay(res, inspect, c, run) {
     c = c || cur(); if (!c) return null;
-    const season = run ? run.season : c.season, per = {}, rows = []; let gross = 0, cost = 0, happy = 0, voted = 0; const day0 = c.day, sats = {}, homes = []; c.day++; c.daysNow++; c.seen = bestOf(c); c.visitors += res.total; c.people += res.people || 0;
+    const season = res.season !== undefined ? res.season : run ? run.season : c.season, per = {}, rows = []; let gross = 0, cost = 0, happy = 0, voted = 0; const day0 = c.day, sats = {}, homes = []; c.day++; c.daysNow++; c.seen = bestOf(c); c.visitors += res.total; c.people += res.people || 0;
     for (const r of c.rooms) {
       const n = res.visits[r.id] || 0, sales = Math.round(res.income[r.id] || 0), up = E.upkeepOf(r), net = sales - up; gross += sales; cost += up;
       r.loyal = (res.loyal && res.loyal[r.id]) || 0; r.guests = (res.night && res.night[r.id]) || 0; r.away = (res.full && res.full[r.id]) || 0;
@@ -376,7 +375,7 @@
     let fixed = 0, fixCost = 0; if (c.settings.fix) for (const r of c.rooms) { const s = c.students.find(x => x.id === r.owner), k = E.repairCost(r); if (s && !V.LANDMARKS[r.type] && E.condOf(r) < 60 && s.money >= k) { s.money -= k; r.cond = 100; fixed++; fixCost += k; } }
     rows.sort((a, b) => b.net - a.net); const best = c.day > 1 && gross - cost > c.bestNet && c.bestNet > 0; c.bestNet = Math.max(c.bestNet, gross - cost); save(c);
     const why = !vip ? '' : inspect ? 'class' : run && run.promised && run.promised.length ? run.promised.map(p => (c.students.find(s => s.id === p.sid) || {}).name).filter(Boolean).join(', ') : 'chance';
-    const buys = Object.values(res.buys || {}).reduce((a, n) => a + n, 0); return { best, homes, live: res.live || 0, visitWhy: why, rec, buys, ev: res.ev || [], review: res.review || null, awards: awardsOf(rows), tip: tipOf(rows, c), vip, insp, fixed, fixCost, need: goalOf(c).need, day: c.day, season, total: res.total, people: res.people || 0, gross, cost, net: gross - cost, sat: voted ? happy / voted : null, back: res.back || 0, loyal: Math.min(c.rooms.reduce((a, r) => a + (r.loyal || 0), 0), Math.round((res.people || 0) * 0.2)), kinds: res.kinds || {}, flow: (res.flow || []).map(f => [c.rooms.find(r => r.id === f[0]), c.rooms.find(r => r.id === f[1]), f[2]]).filter(f => f[0] && f[1] && f[2] >= 3), lost: res.lost || {}, away: rows.filter(x => x.r.away >= 4).sort((a, b) => b.r.away - a.r.away).map(x => [x.r, x.r.away])[0] || null, gaveUp: res.gaveUp || 0, used: res.used || {}, infra: infraOf(c), buzz: run ? run.buzz : 1, moved: [c.rooms.filter(r => r.chg && r.chg[0] > 0).sort((a, b) => b.chg[0] - a.chg[0])[0], c.rooms.filter(r => r.chg && r.chg[0] < 0).sort((a, b) => a.chg[0] - b.chg[0])[0]].filter(Boolean), top: rows.slice(0, 3), worst: rows.length > 4 ? rows[rows.length - 1] : null, per };
+    const buys = Object.values(res.buys || {}).reduce((a, n) => a + n, 0); return { wx: res.wx || null, best, homes, live: res.live || 0, visitWhy: why, rec, buys, ev: res.ev || [], review: res.review || null, awards: awardsOf(rows), tip: tipOf(rows, c), vip, insp, fixed, fixCost, need: goalOf(c).need, day: c.day, season, total: res.total, people: res.people || 0, gross, cost, net: gross - cost, sat: voted ? happy / voted : null, back: res.back || 0, loyal: Math.min(c.rooms.reduce((a, r) => a + (r.loyal || 0), 0), Math.round((res.people || 0) * 0.2)), kinds: res.kinds || {}, flow: (res.flow || []).map(f => [c.rooms.find(r => r.id === f[0]), c.rooms.find(r => r.id === f[1]), f[2]]).filter(f => f[0] && f[1] && f[2] >= 3), lost: res.lost || {}, away: rows.filter(x => x.r.away >= 4).sort((a, b) => b.r.away - a.r.away).map(x => [x.r, x.r.away])[0] || null, gaveUp: res.gaveUp || 0, used: res.used || {}, infra: infraOf(c), buzz: run ? run.buzz : 1, moved: [c.rooms.filter(r => r.chg && r.chg[0] > 0).sort((a, b) => b.chg[0] - a.chg[0])[0], c.rooms.filter(r => r.chg && r.chg[0] < 0).sort((a, b) => a.chg[0] - b.chg[0])[0]].filter(Boolean), top: rows.slice(0, 3), worst: rows.length > 4 ? rows[rows.length - 1] : null, per };
   }
   /* Six ways to be good at this, not only money. Each goes to the room that really has the best number, and to nobody when there is no good number. */
   function awardsOf(rows) {
@@ -427,12 +426,36 @@
     void c;
   }
 
+  /* ================= season and weather =================
+     Each is automatic (the date and the real weather in Seoul) or chosen by the teacher. The choice is saved with the class and stays until it is switched back (James 2026-12-23). */
+  const WXMAX = 60, WX = window.H9Weather || { auto: () => ({ kind: 'normal' }), season: () => 0, refresh() { }, onChange() { } };
+  const climateOf = c => { const a = WX.auto(); return { auto: a, wx: c.settings.wx === 'auto' ? a.kind : c.settings.wx, season: c.settings.sea === 'auto' ? WX.season() : c.settings.sea }; };
+  function setClimate(f, v) {
+    const c = cur(); if (!c) return; const was = c.settings[f]; if (f === 'wx') c.settings.wx = E.WEATHER[v] ? v : 'auto'; else c.settings.sea = v === 'auto' ? 'auto' : int(v, 0, 0, 3); if (c.settings[f] === was) return;
+    const n = climateOf(c), now = V.weather();
+    if (V.running() && filming) toast('This replay keeps the weather it had. Your choice counts from the next day on.');
+    else if (V.running() && c.run && c.run.tab === TAB && (n.wx !== now.wx || n.season !== now.season)) { if (c.run.wx.length >= WXMAX) toast('That is enough weather for one day. Your choice counts from the next day on.'); else { const x = V.changeWeather(n.wx, n.season); if (x) c.run.wx.push(x); } }
+    save(); render();
+  }
+  let climateOpen = false;
+  function renderClimate() {
+    const c = cur(), chip = $('#season'), box = $('#climate'); chip.hidden = !c; if (!c) climateOpen = false; box.hidden = !climateOpen; chip.setAttribute('aria-expanded', String(climateOpen)); if (!c) return;
+    const n = V.running() ? V.weather() : climateOf(c), a = WX.auto(), s = c.settings, w = E.wxOf(n.wx), kw = Object.keys(E.WEATHER), icons = ['🌸', '🌻', '🍂', '❄️'];
+    chip.innerHTML = `<span>${icons[n.season]} ${E.SEASONS[n.season]}</span><span class="wx">${w.icon}<small>${w.name}</small></span>`; chip.className = 'sn' + n.season; chip.title = 'Season and weather: ' + E.SEASONS[n.season] + ', ' + w.name.toLowerCase() + '. Click to change.';
+    if (!climateOpen) return; const btn = (f, v, on, txt, tip) => `<button class="btn sm ${on ? 'on' : ''}" data-act="climate" data-f="${f}" data-v="${v}" aria-pressed="${on}" ${tip ? 'title="' + tip + '"' : ''}>${txt}</button>`, deg = a.temp === null || a.temp === undefined ? '' : ', ' + (a.temp < 0 ? '−' : '') + Math.abs(a.temp) + '°C';
+    const top = box.scrollTop, html = `<div class="chead"><b>Season and weather</b><button class="btn sm" data-act="climateOpen" aria-label="Close">✕</button></div>
+      <h4>Season</h4><div class="cauto">${btn('sea', 'auto', s.sea === 'auto', '🗓️ Automatic <small>today’s date: ' + E.SEASONS[WX.season()].toLowerCase() + '</small>')}</div><div class="crow">${E.SEASONS.map((q, i) => btn('sea', i, s.sea === i, icons[i] + ' ' + q)).join('')}</div>
+      <h4>Weather</h4><div class="cauto">${btn('wx', 'auto', s.wx === 'auto', '📍 Automatic <small>' + (a.real ? 'Seoul now: ' : 'usual for this date: ') + E.wxOf(a.kind).name.toLowerCase() + deg + '</small>')}</div><div class="crow">${kw.map(k => btn('wx', k, s.wx === k, E.WEATHER[k].icon + ' ' + E.WEATHER[k].name)).join('')}</div>
+      <p>${w.icon} ${w.does}</p><p class="csmall">Saved for class ${esc(c.code)}. ${a.real ? 'Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>.' : 'No live weather right now.'}</p>`;
+    if (box.innerHTML !== html) { const f = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset : null, key = f && [f.act, f.f, f.v]; box.innerHTML = html; box.scrollTop = top; if (key) { const b = [...box.querySelectorAll('button')].find(x => x.dataset.act === key[0] && x.dataset.f === key[1] && x.dataset.v === key[2]); if (b) b.focus(); } }
+  }
+
   /* ================= render ================= */
   let filming = false;                                              // a replay shows the tower as it was that day
   function render() {
-    const c = cur();
+    const c = cur(); if (c && !V.running()) { const n = climateOf(c); c.season = n.season; V.setWeather(n.wx); }
     document.body.classList.toggle('home', !c); document.body.classList.toggle('lowfx', store.lowFx);
-    $('#sessionInfo').textContent = c ? `${c.code} · lesson ${c.session} · day ${c.day + 1} · ${E.SEASONS[c.season]}${c.stars ? ' · ' + '★'.repeat(c.stars) : ''}${c.inspect ? ' · inspection next day' : ''}` : '';
+    $('#sessionInfo').textContent = c ? `${c.code} · lesson ${c.session} · day ${c.day + 1}${c.stars ? ' · ' + '★'.repeat(c.stars) : ''}${c.inspect ? ' · inspection next day' : ''}` : '';
     $('#playBtn').disabled = V.running(); if (c) $('#playBtn').title = 'Run one day in the tower. Crowd: ' + Math.round(buzzOf(c) * 100) + '%';
     if (c && selId && !stu(selId)) selId = null;
     if (placing && (!c || !stu(placing.sid) || V.running())) placing = null;
@@ -441,7 +464,7 @@
     const gb = $('#goalBtn'); gb.hidden = !c || V.running(); if (c) { const g = goalOf(c); gb.textContent = '★ ' + (c.stars || 0) + (c.inspect ? ' · inspection next' : (c.stars || 0) < 5 && !c.inspected && g.need ? ' · goal ' + Math.min(g.have, g.need) + '/' + g.need : ''); gb.classList.toggle('on', !!c.inspect); }
     const tb = $('#teamBtn'); tb.hidden = !c || V.running() || !c.students.length; if (!tb.hidden) { const n = infraOf(c), t = teamOf(c); tb.textContent = n < TEAM.length ? TEAM[n].icon + ' ' + TEAM[n].name + ' ' + t + '/' + teamNeed(c, n) : '🏢 Building complete'; }
     const eb = $('#evBtn'); eb.hidden = !c || V.running() || !c.rooms.length; if (!eb.hidden) { eb.textContent = '📅 ' + (c.nextEv.length ? c.nextEv.map(k => (k === 'quiet' ? 'Quiet day' : E.EVENTS[k].icon)).join(' ') + ' next' : 'Events'); eb.classList.toggle('on', c.nextEv.length > 0); }
-    const se = $('#season'); se.hidden = !c; if (c) { se.textContent = ['🌸', '☀️', '🍂', '❄️'][c.season] + ' ' + E.SEASONS[c.season]; se.className = 'sn' + c.season; }
+    renderClimate();
     renderSide();
     const hint = $('#hint'), ps = placing && stu(placing.sid);
     hint.classList.toggle('act', !!ps);
@@ -563,13 +586,13 @@
       ${mine.length ? `<h3>Update a room ${worn(c, s.id).length ? fixButton(s.id, 'Repair ' + worn(c, s.id).length + ' worn') : ''}</h3><div class="list" style="max-height:20vh">${mineHtml}</div>` : ''}
       <div class="row wrap kinds"><h3>New room: choose it, then click where it goes</h3><span class="grow"></span>${Object.keys(V.KINDS).map(k => `<button class="btn sm ${buildKind === k ? 'on' : ''}" data-act="buildKind" data-id="${s.id}" data-k="${k}">${V.KINDS[k][0]}</button>`).join('')}</div><div class="grid five">${types(Object.assign({}, V.TYPES, V.MORE)).map(t => typeCard(t, s, false)).join('') || '<p class="dim">Only star rooms in this group.</p>'}</div>
       <h3 class="gold">Star rooms <span class="dim">· the tower has ${c.stars || 0} of 5 stars. </span><button class="btn sm" data-act="stars">How do we get stars?</button></h3><div class="grid five">${types(V.STARROOMS).concat(buildKind !== 'all' ? [] : Object.keys(V.LANDMARKS).filter(t => V.ALL[t].rare && !(isOffice(t) ? office : lm))).map(t => typeCard(t, s, V.ALL[t].rare ? tokensFor(c, s, t) > 0 : false)).join('') || '<p class="dim">No star rooms in this group.</p>'}</div>
-      <p class="dim tip">Tips: noisy rooms (arcade, cinema, gym) beside or above a quiet room (hotel, office, bookshop) cost it visitors. Shops and cafes do best on floors 1 and 2. Hotels and restaurants like high floors. Cafes and restaurants like an office or hotel next door. Season now: <b>${E.SEASONS[c.season]}</b>, then <b>${E.SEASONS[(c.season + 1) % 4]}</b>.</p>
+      <p class="dim tip">Tips: noisy rooms (arcade, cinema, gym) beside or above a quiet room (hotel, office, bookshop) cost it visitors. Shops and cafes do best on floors 1 and 2. Hotels and restaurants like high floors. Cafes and restaurants like an office or hotel next door. Now: <b>${E.SEASONS[c.season]}</b>, <b>${E.wxOf(climateOf(c).wx).name.toLowerCase()}</b>.</p>
       <div class="row end"><button class="btn" data-act="close">Close</button></div>`, 'wide');
   }
   function openStyle(r, from, buying) {
     const c = cur(), s = stu(r.owner), nx = (c.season + 1) % 4, cost = buying ? 0 : styleCost(r), base = Object.assign({}, r, buying ? { level: 2, minors: 0 } : {});
     const pull = (k, se) => E.appeal(Object.assign({}, base, { style: k }), se, c.rooms).m, now = pull(r.style, c.season), next = pull(r.style, nx), pct = (a, b) => { const v = Math.round((a / b - 1) * 100); return v ? (v > 0 ? '+' : '−') + Math.abs(v) + '%' : 'the same'; };
-    const shop = r.type === 'shop', cards = Object.keys(E.STYLED[r.type]).map(k => { const St = E.STYLED[r.type][k], mine = r.style === k; return `<button class="btn stylebtn" data-act="${buying ? 'upgrade' : 'setStyle'}" data-kind="major" data-rid="${r.id}" data-from="${from}" data-style="${k}" style="border-left:10px solid ${St.acc}" ${mine || (s && s.money < cost) ? 'disabled' : ''}><b>${St.icon ? St.icon + ' ' : ''}${St.name}${mine ? ' (now)' : ''}</b><small>${St.menu} · busiest in ${E.SEASONS[St.best].toLowerCase()}${mine ? '' : `<br>Visitors, compared with today’s choice: ${pct(pull(k, c.season), now)} now (${E.SEASONS[c.season].toLowerCase()}), ${pct(pull(k, nx), next)} next (${E.SEASONS[nx].toLowerCase()})`}</small></button>`; }).join('');
+    const shop = r.type === 'shop', cards = Object.keys(E.STYLED[r.type]).map(k => { const St = E.STYLED[r.type][k], mine = r.style === k; return `<button class="btn stylebtn" data-act="${buying ? 'upgrade' : 'setStyle'}" data-kind="major" data-rid="${r.id}" data-from="${from}" data-style="${k}" style="border-left:10px solid ${St.acc}" ${mine || (s && s.money < cost) ? 'disabled' : ''}><b>${St.icon ? St.icon + ' ' : ''}${St.name}${mine ? ' (now)' : ''}</b><small>${St.menu} · busiest in ${E.SEASONS[St.best].toLowerCase()}${mine ? '' : `<br>Visitors, compared with today’s choice: ${pct(pull(k, c.season), now)} now (${E.SEASONS[c.season].toLowerCase()}), ${pct(pull(k, nx), next)} in ${E.SEASONS[nx].toLowerCase()}`}</small></button>`; }).join('');
     modal(`<h2>${shop ? 'Choose what the shop sells' : 'Choose the cooking style'}</h2><p class="dim">${shop ? (cost ? 'A change means new goods and a new sign: <b class="gold">' + money(cost) + '</b>. ' : 'The first choice is free. ') + 'Each kind of shop is a favorite of different visitors, and has one season when it pulls 20% more of them.' : (buying ? 'The new chef costs ' + money(E.majorCost(r)) + ' and the first style is included. ' : cost ? 'A change means a new kitchen and menu: <b class="gold">' + money(cost) + '</b>. ' : 'The first style is free. ') + 'Each style has its own chef, menu and sign, and one season when it pulls 20% more visitors.'}</p><div class="stylegrid">${cards}</div><div class="row end"><button class="btn" data-act="close">Cancel</button></div>`, 'narrow');
   }
   /* what the next level looks like, what it costs and what it brings */
@@ -588,7 +611,7 @@
   }
   const chgText = r => (r.chg ? `Sales ${r.chg[0] > 0 ? 'rose' : 'fell'} by ${money(Math.abs(r.chg[0]))}, mainly because of ${WHYINC[r.chg[1]] || 'chance'}.` : '');
   function openRoom(r) {
-    const c = cur(), s = stu(r.owner), T = V.ALL[r.type], lm = !!V.LANDMARKS[r.type], ap = E.appeal(r, c.season, c.rooms, V.roomOpts(r).gold), St = E.styleOf(r), home = E.HOMES.includes(r.type), live = E.livingIn(r);
+    const c = cur(), s = stu(r.owner), T = V.ALL[r.type], lm = !!V.LANDMARKS[r.type], ap = E.appeal(r, c.season, c.rooms, V.roomOpts(r).gold), St = E.styleOf(r), home = E.HOMES.includes(r.type), live = E.livingIn(r), wk = climateOf(c).wx, wl = home ? 1 : E.wxLike(wk, r.type); if (wl !== 1) ap.notes.push((wl > 1 ? '+' : '−') + Math.round(Math.abs(wl - 1) * 100) + '% ' + E.wxOf(wk).name.toLowerCase());
     modal(`<h2>${esc(E.label(r))} <span class="dim">${r.nm ? esc(T.name.toLowerCase()) + ' · ' : ''}floor ${r.floor}${lm ? '' : ' · ' + esc(E.gradeOf(r.type, r.level))}</span></h2><div class="${lm ? 'lmroom' : 'cols room'}"><div><img class="rprev" alt="" src="${V.preview(r.type, r.level, V.roomOpts(r))}">
       <p>Owner: <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : '?'}</b>${s ? ' (' + money(s.money) + ')' : ''} · ${lm ? 'landmark' : 'level ' + r.level + ' of 5, ' + r.minors + ' of 2 small updates done'}</p>
       <p>${per(E.priceOf(r))} ${home ? 'rent from each person every day' : 'per visit'} · room for ${E.seats(r)}${home ? '' : ' at once'} · costs ${money(E.upkeepOf(r))} a day${r.visits ? ` · last day’s profit <b class="${r.last < 0 ? 'warn' : 'gold'}">${money(r.last)}</b> ${home ? '' : ` · ${r.visits} visits so far`}` : ''}</p>
@@ -598,7 +621,7 @@
       ${home ? `<p><b>${live} of ${E.seats(r)} live here:</b> ${Array.from({ length: live }, (_, i) => E.residentOf(r, i)).map(p => esc(p.name) + ' <span class="dim">(' + E.JOBS[p.job] + ')</span>').join(', ') || 'nobody yet'}. <span class="dim">${r.rep >= RES_IN ? live < E.seats(r) ? 'New people move in after each day.' : 'It is full. The next level has room for more.' : r.rep < RES_OUT ? 'People move out when the reputation is under ' + RES_OUT + '.' : 'Nobody new comes while the reputation is under ' + RES_IN + '.'}</span></p>` : ''}
       <p>${r.nm ? 'Name: <b>' + esc(E.NAMES[r.nm][0]) + '</b> · ' + esc(E.NAMES[r.nm][2]) : (r.offer && r.offer.length ? `No name yet. <button class="btn sm primary" data-act="pickName" data-rid="${r.id}">Choose a name</button>` : '')}</p>`}
       ${r.chg ? '<p>' + (r.chg[0] > 0 ? '📈 ' : '📉 ') + esc(chgText(r)) + '</p>' : ''}${r.lastV ? `<p class="dim" style="margin:8px 0 2px">Last day: ${home ? (r.lastV === 1 ? '1 person' : r.lastV + ' people') + ' paid rent' : r.lastV + ' visits'}.${r.away ? ' ' + r.away + ' people found it full.' : ''}${r.loyal ? ' About ' + r.loyal + ' will come back tomorrow.' : ''}${r.guests && !home ? ' ' + r.guests + ' stayed the night.' : ''} What they said:</p>${(r.fb || []).map(t => `<div class="say">“${esc(E.phrase(t, r, E.meta(r, c.rooms), r.fbSeason))}”</div>`).join('')}` : '<p class="dim">No customers yet. Play a day to hear what they think.</p>'}
-      ${ap.notes.length ? '<p class="dim">' + (home ? 'What the rent depends on: ' : 'Why visitors choose it this season: ') + ap.notes.map(esc).join(', ') + '</p>' : ''}
+      ${ap.notes.length ? '<p class="dim">' + (home ? 'What the rent depends on: ' : 'Why visitors choose it now: ') + ap.notes.map(esc).join(', ') + '</p>' : ''}
       </div><div>${nextCard(r, s)}
       <div class="row wrap">${s && T.noise && !r.proof && E.noiseCheck(r.type, r.floor, r.slot, c.rooms.filter(x => x !== r)).length ? `<button class="btn sm ${s.money >= E.PROOF ? 'primary' : ''}" data-act="proof" data-rid="${r.id}" ${s.money >= E.PROOF ? '' : 'disabled'} title="Ends the noise problem between this room and its neighbours">Soundproof walls · ${money(E.PROOF)}</button>` : ''}${s && !lm && E.condOf(r) < 100 ? `<button class="btn sm ${s.money >= E.repairCost(r) ? 'primary' : ''}" data-act="repair" data-rid="${r.id}" ${s.money >= E.repairCost(r) ? '' : 'disabled'} title="Brings the condition back to 100%">Clean and repair · ${money(E.repairCost(r))}</button>` : ''}${s ? upButtons(r, s, 'room') : ''}</div></div></div>
       <div class="row end"><button class="btn danger sm" data-act="removeRoom" data-rid="${r.id}">Remove room</button>${c.students.length > 1 ? `<button class="btn sm" data-act="giveOpen" data-rid="${r.id}">Change owner…</button>` : ''}<span class="grow"></span><button class="btn" data-act="close">Close</button></div>`, lm ? 'narrow' : 'wide');
@@ -620,9 +643,14 @@
     const E1 = E.EVENTS[e.k], n = x => x.toLocaleString('en-US'), at = (e.rooms || []).map(id => cur().rooms.find(r => r.id === id)).filter(Boolean).map(who);
     return E1.icon + ' ' + { rain: `Heavy rain kept ${n(e.away)} people at home, and ${n(e.stay)} stayed longer inside.`, heat: `Heatwave! ${n(e.v)} visits to pools, ice cream shops and other cool places.`, snow: `Snow outside, ${n(e.v)} visits to warm places inside.`, premiere: `${n(e.n)} people came for the film premiere.`, bus: `${n(e.n)} tourists arrived in one bus.`, celebrity: at.length ? `Mr. James, the famous star, visited ${at.length > 2 ? at.slice(0, 2).join(', ') + ' and ' + n(at.length - 2) + ' more place' + (at.length > 3 ? 's' : '') : at.join(' and ')}. ${n(Math.max(0, e.n - 1))} fans followed.` : 'Mr. James, the famous star, looked around the tower.', food: `The food festival brought ${n(e.n)} guests. Food places had ${n(e.v)} visits.`, exams: `${n(e.n)} students came to study. Bookshops and cafes had ${n(e.v)} visits.`, wedding: `${n(e.n)} wedding guests filled the tower.`, gaming: `${n(e.n)} players came to the gaming tournament.`, lift: 'One lift was closed for three hours.', conference: `${n(e.n)} conference visitors came from abroad.` }[e.k];
   }
+  function wxLine(w) {
+    const n = x => x.toLocaleString('en-US'), W = E.wxOf(w.k), bits = []; if (w.away) bits.push(n(w.away) + (w.away === 1 ? ' person' : ' people') + ' stayed at home'); if (w.stay) bits.push(n(w.stay) + ' stayed longer inside');
+    return W.icon + ' ' + W.name + '. ' + W.does + (bits.length ? ' ' + bits.join(', and ') + '.' : '');
+  }
   function headline(rep) {
     if (rep.insp && rep.insp.pass) return 'The tower earns star number ' + rep.insp.stars + '!'; if (rep.rec) return 'Mr. James recommends ' + who(rep.rec.r);
     if (rep.ev.length) { const e = rep.ev[0]; return { rain: 'Rainy day, cozy tower', heat: 'The hottest day of the year', snow: 'Snow day in the tower', premiere: 'Big premiere night at the cinema', bus: 'A bus full of tourists', celebrity: 'Mr. James walks through our tower', food: 'Food festival fills the tower', exams: 'Exam season: books and coffee', wedding: 'Wedding bells in the tower', gaming: 'Game on! Players fill the tower', lift: 'Busy day with one lift less', conference: 'The world meets in our tower' }[e.k]; }
+    if (!rep.best && rep.net >= 0 && rep.wx && rep.wx.k !== 'normal') return { sunny: 'Sunshine fills the tower with smiles', dust: 'Dusty air outside, busy rooms inside', rain1: 'A soft rain and a warm tower', rain2: 'Storm outside, full tables inside', snow1: 'Snowflakes and happy faces', snow2: 'Deep snow, hot soup' }[rep.wx.k];
     if (rep.best) return 'Best day ever: ' + money(rep.net) + ' profit'; if (rep.net < 0) return 'A hard day. Tomorrow is a new chance'; return rep.people.toLocaleString('en-US') + ' people enjoy a quiet day';
   }
   function reviewText(v) {
@@ -632,14 +660,14 @@
   }
   function showDayReport(rep, page) {
     const c = cur(); if (!c || !rep) return; page = page || 'front'; news = { rep, page };
-    const max = Math.max(1, ...c.students.map(s => Math.abs(rep.per[s.id] || 0))), nx = (c.season + 1) % 4, left = c.settings.seasonLen - c.sinceSeason;
+    const max = Math.max(1, ...c.students.map(s => Math.abs(rep.per[s.id] || 0))), nx = c.season;
     const open = t => !V.ALL[t].star || V.ALL[t].star <= (c.stars || 0), busy = Object.keys(V.ALL).filter(open).filter(t => V.ALL[t].seas[nx] >= 1.3).map(t => V.ALL[t].name), slow = Object.keys(V.ALL).filter(open).filter(t => V.ALL[t].seas[nx] <= 0.9).map(t => V.ALL[t].name);
     const line = (t, i) => { const s = stu(t.r.owner); return `<div class="lrow"><b>${i}</b><div class="grow"><b>${esc(V.ALL[t.r.type].name)}</b> <span class="dim">floor ${t.r.floor}</span> · <b style="color:${s ? colorOf(s) : '#fff'}">${s ? esc(s.name) : ''}</b> <span class="dim">${t.n} visits</span></div><b class="${t.net < 0 ? 'warn' : 'gold'}">${money(t.net)}</b></div>`; };
     const order = c.students.slice().sort((a, b) => (rep.per[b.id] || 0) - (rep.per[a.id] || 0));
     const num = n => n.toLocaleString('en-US'), own = id => { const s = stu(id); return s ? `<b style="color:${ink(colorOf(s))}">${esc(s.name)}</b>` : ''; }, at = rep.review && c.rooms.find(r => r.id === rep.review.rid);
     const front = () => `<h1>${esc(headline(rep))}</h1>
       <div class="ncols"><div>
-        ${rep.ev.length ? rep.ev.map(e => `<p class="lead">${esc(evLine(e))}</p>`).join('') : `<p class="lead">No special events today. ${rep.top[0] && rep.top[0].net > 0 ? esc(who(rep.top[0].r)) + ' earned the most.' : ''}</p>`}
+        ${rep.wx && rep.wx.k !== 'normal' ? `<p class="lead">${esc(wxLine(rep.wx))}</p>` : ''}${rep.ev.length ? rep.ev.map(e => `<p class="lead">${esc(evLine(e))}</p>`).join('') : `<p class="lead">No special events today. ${rep.top[0] && rep.top[0].net > 0 ? esc(who(rep.top[0].r)) + ' earned the most.' : ''}</p>`}
         ${rep.review && at ? `<blockquote>“${esc(reviewText(rep.review))}”<cite>${esc(rep.review.name)}, ${esc(rep.review.kind.toLowerCase().replace('guests', 'guest').replace('mr. james', 'Mr. James'))}, at ${esc(who(at))}</cite></blockquote>` : ''}
         ${rep.rec ? `<div class="nbox rec"><b>🏅 Mr. James’s Recommendation: ${esc(who(rep.rec.r))}</b><br>Earned with level ${rep.rec.level}, reputation ${rep.rec.rep} and condition ${rep.rec.cond}%. It brings 15% more visitors for 3 days and ${rep.rec.plaque >= 3 ? 'plaque number ' + rep.rec.plaque + '. A golden statue stands in the room.' : 'a gold plaque.'}${rep.rec.money ? ' He also invests ' + money(rep.rec.money) + '.' : ''}</div>` : ''}
         ${rep.insp ? `<div class="nbox"><b>${rep.insp.pass ? '★'.repeat(rep.insp.stars) + ' Tower inspection passed!' : 'Tower inspection: not this time'}</b><br>Mr. James liked ${rep.insp.good} of ${rep.insp.total} rooms.${rep.insp.pass ? ' The tower now has ' + rep.insp.stars + ' star' + (rep.insp.stars === 1 ? '' : 's') + '.' + (rep.insp.unlocked.length ? ' New to build: <b>' + rep.insp.unlocked.join('</b> and <b>') + '</b>.' : '') : ' He needs to like 2 of every 3. Nothing is lost. The next chance is next lesson' + (rep.need ? ', at ' + rep.need + ' class points' : '') + '.'}</div>` : ''}
@@ -663,8 +691,8 @@
         if (rep.fixed) L.push(`🔧 ${rep.fixed} worn room${rep.fixed === 1 ? ' was' : 's were'} repaired overnight for ${money(rep.fixCost)}.`);
         if (rep.buzz < 0.99) L.push(`📣 The crowd was ${Math.round(rep.buzz * 100)}% today. New points fill the tower again.`);
         return L.length ? '<h3>What happened</h3>' + L.map(x => '<div class="hap">' + x + '</div>').join('') : ''; })()}</div></div>
-      <p class="dim tip">It stays ${E.SEASONS[c.season].toLowerCase()} until the end of ${left > 1 ? 'the next lesson' : 'this lesson'}. Then: <b>${E.SEASONS[nx]}</b>.${busy.length ? ' Busy: ' + busy.join(', ') + '.' : ''}${slow.length ? ' Slow: ' + slow.join(', ') + '.' : ''}</p></div>`;
-    modal(`<h2><span class="mast">H9 Tower Daily News</span><span class="ndate">Day ${rep.day}, ${DAYS[(rep.day - 1) % 7]} · ${E.SEASONS[rep.season]}${rep.again ? ' · replay, nothing is paid again' : ''}</span></h2>${rep.late ? '<p class="late">This day was interrupted. The tower finished it, and it has been counted once.</p>' : ''}
+      <p class="dim tip">In <b>${E.SEASONS[nx].toLowerCase()}</b>${busy.length ? ' these are busy: ' + busy.join(', ') + '.' : ''}${slow.length ? ' These are slow: ' + slow.join(', ') + '.' : ''}</p></div>`;
+    modal(`<h2><span class="mast">H9 Tower Daily News</span><span class="ndate">Day ${rep.day}, ${DAYS[(rep.day - 1) % 7]} · ${E.SEASONS[rep.season]}${rep.wx ? ', ' + rep.wx.seen.map(k => E.wxOf(k).name.toLowerCase()).join(', then ') : ''}${rep.again ? ' · replay, nothing is paid again' : ''}</span></h2>${rep.late ? '<p class="late">This day was interrupted. The tower finished it, and it has been counted once.</p>' : ''}
       <div class="nums"><div><b>${num(rep.people)}</b><small>people</small></div><div><b>${num(rep.total)}</b><small>visits</small></div><div><b>${num(rep.buys)}</b><small>purchases</small></div><div><b>${money(rep.gross)}</b><small>sales</small></div><div><b>− ${money(rep.cost)}</b><small>costs</small></div><div><b class="${rep.net < 0 ? 'bad' : 'good'}">${money(rep.net)}</b><small>profit</small></div>${rep.sat === null ? '' : `<div><b>${Math.round(rep.sat * 100)}%</b><small>satisfied</small></div>`}<div><b>${num(rep.back)}</b><small>came back</small></div></div>
       ${page === 'money' ? back() : front()}
       <div class="row end nend"><button class="btn ${page === 'front' ? 'on' : ''}" data-act="newsPage" data-p="front">Front page</button><button class="btn ${page === 'money' ? 'on' : ''}" data-act="newsPage" data-p="money">Money and details</button><span class="grow"></span>${lastDay && lastDay.code === c.code ? '<button class="btn" data-act="replay">Watch this day again</button>' : ''}<span class="nmore">▼ more below</span><button class="btn primary" data-act="close">Close</button></div>`, 'news');
@@ -688,12 +716,12 @@
   /* events chosen by the teacher come first, otherwise the day decides. The very first day of a class is quiet. */
   function planEvents(c, vip) {
     const f = window.__evForce, want = f !== undefined ? f : c.nextEv.length ? c.nextEv.filter(k => k !== 'quiet') : null; if (!want && (!c.settings.events || !c.day)) return [];
-    return E.pickEvents(c.rooms, { seed: window.__seed || 1 + Math.floor(Math.random() * 4294967290), season: c.season, last: c.lastEv, vip, want });
+    return E.pickEvents(c.rooms, { seed: window.__seed || 1 + Math.floor(Math.random() * 4294967290), season: c.season, wx: climateOf(c).wx, last: c.lastEv, vip, want });
   }
   function openEvents() {
     const c = cur(); if (!c) return; const on = c.nextEv, quiet = on.includes('quiet');
     modal(`<h2>Events</h2><p>${c.settings.events ? 'On most days the tower chooses one or two events by itself. Some days are quiet.' : 'Events only happen when you choose them here.'} Pick up to two for the next day, or a quiet day.</p>
-      <div class="evs">${Object.keys(E.EVENTS).map(k => { const e = E.EVENTS[k], ok = E.eventFits(k, c.rooms); return `<button class="btn ev ${on.includes(k) ? 'on' : ''}" data-act="pickEv" data-k="${k}" ${ok ? '' : 'disabled'}><b>${e.icon} ${e.name}</b><small>${ok ? e.does : e.floors ? 'Needs a tower with ' + e.floors + ' floors.' : 'Needs a ' + e.need.filter(t => V.ALL[t]).slice(0, 3).map(t => V.ALL[t].name.toLowerCase()).join(' or ') + '.'}</small></button>`; }).join('')}</div>
+      <div class="evs">${Object.keys(E.EVENTS).filter(k => !E.EVENTS[k].old).map(k => { const e = E.EVENTS[k], dry = E.dryFor(k, climateOf(c).wx), ok = dry && E.eventFits(k, c.rooms); return `<button class="btn ev ${on.includes(k) ? 'on' : ''}" data-act="pickEv" data-k="${k}" ${ok ? '' : 'disabled'}><b>${e.icon} ${e.name}</b><small>${ok ? e.does : !dry ? 'Needs sunny or normal weather.' : e.floors ? 'Needs a tower with ' + e.floors + ' floors.' : 'Needs a ' + e.need.filter(t => V.ALL[t]).slice(0, 3).map(t => V.ALL[t].name.toLowerCase()).join(' or ') + '.'}</small></button>`; }).join('')}</div>
       <p class="dim tip">Events change who comes and what people want. They never damage a room or take money away.</p>
       <div class="row end"><button class="btn sm ${c.settings.events ? 'on' : ''}" data-act="autoEv">Automatic events: ${c.settings.events ? 'on' : 'off'}</button><button class="btn sm ${quiet ? 'on' : ''}" data-act="pickEv" data-k="quiet">Quiet next day</button><span class="grow"></span><button class="btn primary" data-act="close">Close</button></div>`, 'wide');
   }
@@ -708,7 +736,7 @@
     const promised = c.vipQ.map(q => { const x = best.find(b => b.s.id === q.sid); return x && { sid: q.sid, rid: x.r.id, ms: q.ms.slice() }; }).filter(Boolean).slice(0, inspect ? STAR_ROOMS : 4);
     const plan = inspect ? inspectionPlan(c, best, promised.map(p => p.rid)) : promised.map(p => p.rid);
     const vip = inspect || (force !== undefined ? !!force : promised.length > 0 || Math.random() < 0.25);             // GUESS: Mr. James comes on 1 day in 4, and always when a visit is promised
-    c.run = { id: uid(), tab: TAB, at: Date.now(), day: c.day, seed: window.__seed || 1 + Math.floor(Math.random() * 4294967290), season: c.season, buzz: buzzOf(c), infra: infraOf(c), ev: planEvents(c, vip), vip, inspect, gold: c.rooms.filter(r => V.roomOpts(r).gold).map(r => r.id), vipPlan: plan, promised: vip ? promised : [] };
+    c.run = { id: uid(), tab: TAB, at: Date.now(), day: c.day, seed: window.__seed || 1 + Math.floor(Math.random() * 4294967290), season: c.season, wx: [[0, climateOf(c).wx, c.season]], buzz: buzzOf(c), infra: infraOf(c), ev: planEvents(c, vip), vip, inspect, gold: c.rooms.filter(r => V.roomOpts(r).gold).map(r => r.id), vipPlan: plan, promised: vip ? promised : [] };
     c.lastEv = c.run.ev.map(e => e.k); c.nextEv = []; keepInfra(c); const run = c.run, code = c.code, film = JSON.parse(JSON.stringify({ code, season: c.season, stars: c.stars, students: c.students, rooms: c.rooms }));
     save(); if (cur() !== c || c.run !== run) return;
     runDay(run, c.settings.dayLen, res => { const rep = settle(code, run.id, res); if (rep) lastDay = { code, film, run, rep }; render(); if (rep) showDayReport(rep); });
@@ -748,7 +776,7 @@
     const sum = endSession(n); if (!sum) return;
     lastDay = null; placing = null; atHome = true; selId = null; render();
     modal(`<h2>Lesson ${sum.session} of ${esc(sum.code)} is ${saveErr ? 'ended, but not saved' : 'saved'}</h2>${saveErr ? `<p class="warn">${esc(saveErr)} Open the class and export a backup before you close this page.</p>` : ''}<p>${sum.built} room${sum.built === 1 ? '' : 's'} built or upgraded · ${sum.rooms} rooms in the tower.</p>${goodRows(sum.rows)}
-      ${sum.reset ? `<p class="warn">Reset done: ${RESETS[sum.reset][0]}.</p>` : ''}${sum.season !== undefined ? `<p>The season changes. Next lesson is <b class="gold">${E.SEASONS[sum.season]}</b>.</p>` : ''}
+      ${sum.reset ? `<p class="warn">Reset done: ${RESETS[sum.reset][0]}.</p>` : ''}
       <div class="row end">${sum.back ? `<button class="btn" data-act="reopen" data-pid="${sum.back}" title="Puts everything back as it was before the lesson ended">Reopen this lesson</button>` : ''}<span class="grow"></span><button class="btn primary" data-act="goHome">Back to the class list</button></div>`, 'narrow');
   }
   /* private: asks first, because the screen may be shared */
@@ -794,7 +822,7 @@
   /* made-up names only */
   function loadDemo() {
     const old = store.classes.DEMO; if (old) restorePoint(old, 'Before a new demo');
-    const c = newClass('DEMO'); c.students = ['Emi', 'Grace', 'Finn', 'Hiro', 'Chloe', 'Leo', 'Nora', 'Sam', 'Ivy', 'Max', 'Zoe', 'Kai'].map((n, i) => newStudent(n, i)); c.session = 3; c.day = 6; c.season = 2;
+    const c = newClass('DEMO'); c.students = ['Emi', 'Grace', 'Finn', 'Hiro', 'Chloe', 'Leo', 'Nora', 'Sam', 'Ivy', 'Max', 'Zoe', 'Kai'].map((n, i) => newStudent(n, i)); c.session = 3; c.day = 6;
     const plan = ['cafe', 'office', 'shop', 'bookshop', 'restaurant', 'office', 'cafe', 'shop', 'office', 'cafe', 'restaurant', 'office', 'bookshop', 'gym', 'arcade', 'cinema', 'hotel', 'hotel', 'spa', 'restaurant', 'bakery', 'cafe', 'gym', 'arcade', 'hotel', 'hotel', 'observatory', 'apartment', 'apartment', 'store', 'icecream', 'fastfood', 'florist', 'pcbang', 'bowling']; c.stars = 2;
     plan.forEach((t, i) => { const T = V.ALL[t], s = c.students[i % 12], lm = !!V.LANDMARKS[t], lv = lm ? 3 : 1 + (i % 5 === 4 ? 1 : 0) + (i === 4 ? 1 : 0); if (lm) s.b.landmark++; c.rooms.push({ id: uid(), owner: s.id, type: t, level: lv, minors: lm ? 0 : i % 3, floor: 1 + Math.floor(i / 8), slot: i % 8, visits: 0, spent: T.cost, last: 0, lastV: 0, rep: 60, cond: 88 - i, fb: [], fbSeason: 0, res: t === 'apartment' ? 4 : undefined, style: t === 'restaurant' && lv >= 2 ? 'italian' : undefined, nm: Object.keys(E.NAMES)[i % 24] }); if (lm) delete c.rooms[c.rooms.length - 1].nm; });
     c.students.forEach((s, i) => { s.money = 150 + (i * 130) % 700; s.points = 9 + (i * 5) % 14; });
@@ -812,7 +840,7 @@
     modal(`<h2>Settings · ${esc(c.code)}</h2>
       <div class="fl"><span>Automatic reset</span><div class="row tight wrap">${opt('cadence', 1, 'Every lesson')}${opt('cadence', 2, 'Every 2 lessons')}${opt('cadence', 3, 'Every 3 lessons')}${opt('cadence', 0, 'Only when I choose')}</div></div>
       <div class="fl"><span>A reset clears</span><div class="row tight wrap">${Object.keys(RESETS).map(k => opt('resetMode', k, RESETS[k][0])).join('')}</div></div>
-      <div class="fl"><span>A season lasts</span><div class="row tight wrap">${opt('seasonLen', 1, '1 lesson')}${opt('seasonLen', 2, '2 lessons')}</div></div>
+      <div class="fl"><span>Season and weather</span><div class="row tight wrap"><button class="btn sm" data-act="climateShow">${E.SEASONS[c.season]}, ${E.wxOf(climateOf(c).wx).name.toLowerCase()} · Change…</button><span class="dim">Automatic, or your own choice for this class</span></div></div>
       <div class="fl"><span>A day lasts</span><div class="row tight wrap">${opt('dayLen', 60, '60 seconds')}${opt('dayLen', 75, '75 seconds')}${opt('dayLen', 90, '90 seconds')}<span class="dim">Same result, faster or slower to watch</span></div></div>
       <div class="fl"><span>Extra days</span><div class="row tight wrap">${opt('buzz', 1, 'Crowd follows new points')}${opt('buzz', 0, 'Always a full crowd')}<span class="dim">The first day of a lesson is always full</span></div></div>
       <div class="fl"><span>Repairs</span><div class="row tight wrap">${opt('fix', 0, 'By hand')}${opt('fix', 1, 'Automatic overnight')}<span class="dim">Worn rooms are repaired when the owner can pay</span></div></div>
@@ -961,6 +989,9 @@
       case 'play': playDay(); break;
       case 'skip': V.skip(); break;
       case 'endSession': openEndSession(); break;
+      case 'climateOpen': climateOpen = !climateOpen; if (climateOpen) WX.refresh(); renderClimate(); if (!climateOpen) $('#season').focus({ preventScroll: true }); break;
+      case 'climateShow': closeModal(); climateOpen = true; WX.refresh(); renderClimate(); break;
+      case 'climate': setClimate(t.dataset.f, t.dataset.v); break;
       case 'settings': openSettings(); break;
       case 'setOpt': c.settings[t.dataset.f] = t.dataset.f === 'resetMode' ? t.dataset.v : Number(t.dataset.v); save(); openSettings(); break;
       case 'setFx': store.lowFx = t.dataset.v === '1'; V.setLowFx(store.lowFx); saveLocal(); render(); openSettings(); break;
@@ -987,6 +1018,8 @@
     const s = placing && stu(placing.sid), r = s ? build(s, placing.type, floor, slot) : null; if (!r) return toast('Click a green space, or press Cancel.');
     placing = null; S.play('build'); render(); V.ensureVisible(r); V.redraw(); V.flash(r.id); toast(s.name + ' built a ' + V.ALL[r.type].name + ' on floor ' + r.floor + '.'); openNames(r);
   }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && climateOpen && !$('#modalRoot').firstChild && !$('#timer')) { climateOpen = false; renderClimate(); $('#season').focus({ preventScroll: true }); } });
+  document.addEventListener('pointerdown', e => { if (climateOpen && !e.target.closest('#climate, #season, #timer')) { climateOpen = false; renderClimate(); } });      // a click elsewhere puts the panel away
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) { placing = null; render(); } });
   $('#cv').addEventListener('click', e => {
     const c = cur(); if (!c) return;
@@ -1087,7 +1120,7 @@
       if (store.classes[hot.store.current]) store.current = hot.store.current;
     }
     atHome = !(hot && hot.inClass && store.classes[store.current]);
-    window.addEventListener('towerart', () => { if (!V.running()) render(); });
+    window.addEventListener('towerart', () => { if (!V.running()) render(); }); WX.onChange(() => { if (V.running()) renderClimate(); else render(); }); WX.refresh();
     V.init($('#cv')); V.setLowFx(store.lowFx); S.set(store.sound, store.vol); render();
     if (atHome) openClasses(); else enterClass();
     setCloud('local'); initCloud();
@@ -1097,5 +1130,5 @@
   if (hotApi && hotApi.snapshot) hotApi.snapshot(() => ({ inClass: !atHome, store: { current: store.current, classes: store.classes } }));
   if (hotApi && hotApi.ready) hotApi.ready(start); else start((hotApi && hotApi.data) || {});
 
-  window.__tower = { rareLock, store: () => store, cur, buzzOf, soundproof, scoreOf, goalOf, teamOf, teamNeed, infraOf, TEAM, inspectionPlan, callInspection, repairWorn, worn, planUndo, undoPoint, undoBuy, canUndoBuy, lastUndo, setStyle, transferRoom, removeStudent, settle, normalizeClass, parseImport, restorePoint, readRestore, restoreGo, complimentsFor, reviewFor, saveError: () => saveErr, KEY: LS_KEY, stu, checkGoal, nameRoom, repair, award, unaward, build, upgrade, removeRoom, canPlace, endSession, doReset, applyDay, landmarkTokens, officeTokens, openRoom, closeModal, planEvents, showDayReport, awardsOf, tipOf, headline, evLine };   // for testing
+  window.__tower = { climateOf, setClimate, rareLock, store: () => store, cur, buzzOf, soundproof, scoreOf, goalOf, teamOf, teamNeed, infraOf, TEAM, inspectionPlan, callInspection, repairWorn, worn, planUndo, undoPoint, undoBuy, canUndoBuy, lastUndo, setStyle, transferRoom, removeStudent, settle, normalizeClass, parseImport, restorePoint, readRestore, restoreGo, complimentsFor, reviewFor, saveError: () => saveErr, KEY: LS_KEY, stu, checkGoal, nameRoom, repair, award, unaward, build, upgrade, removeRoom, canPlace, endSession, doReset, applyDay, landmarkTokens, officeTokens, openRoom, closeModal, planEvents, showDayReport, awardsOf, tipOf, headline, evLine };   // for testing
 })();
