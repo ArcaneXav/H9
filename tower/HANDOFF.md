@@ -1,10 +1,10 @@
 # H9 Tower handoff
 
-Release 1.0, 2026-12-23. Replaces Highrise Homeroom (last version: commit fb4483c, folder `tower/`).
+Release 1.1, 2026-12-23: classroom timer. Release 1.0, 2026-12-23, replaced Highrise Homeroom (last version: commit fb4483c, folder `tower/`).
 
 ## Files
-- `index.html`, `tower.css`, `tower.js` (classes, points, money, windows), `sim.js` (drawing and the day simulation), `art.js` (pictures), `sound.js` and `sfx.js` (sound). Plain files, no build step.
-- `?v=1.0` in `index.html` makes browsers fetch new files. Raise it with each release.
+- `index.html`, `tower.css`, `tower.js` (classes, points, money, windows), `sim.js` (drawing and the day simulation), `art.js` (pictures), `sound.js` and `sfx.js` (sound), `timer.js` (classroom timer, own storage key `h9tower.timer`, never touches a class). Plain files, no build step.
+- `?v=1.1` in `index.html` makes browsers fetch new files. Raise it with each release.
 - `r3d/` and `samples/` belong to the earlier version's art tools.
 
 ## Saves

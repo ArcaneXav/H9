@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tower.css?v=1.0">
+<link rel="stylesheet" href="tower.css?v=1.1">
 </head>
 <body>
 <div id="app">
@@ -19,6 +19,7 @@
     <button class="btn chip" id="cloud" data-act="saveInfo" title="Where this class is saved"></button>
     <button class="btn inclass" data-act="roster">Roster</button>
     <button class="btn inclass" data-act="standings">Standings</button>
+    <button class="btn inclass" id="timerBtn" title="Classroom timer"><svg viewBox="0 0 24 24" class="ti"><circle cx="12" cy="14" r="8"/><path d="M12 14V9.5M9.5 2.5h5M12 2.5V6M18 6.8l1.6-1.6"/></svg><span id="timerTxt">Timer</span></button>
     <button class="btn hot inclass" data-act="play" id="playBtn" title="Run one day in the tower">▶ Play a day</button>
     <button class="btn primary inclass" data-act="endSession" title="See today's totals, then close the lesson">End lesson</button>
     <button class="btn icon inclass" data-act="settings" title="Settings">⚙</button>
@@ -42,10 +43,11 @@
 <div id="modalRoot"></div>
 <div id="fx"></div>
 <div id="toasts"></div>
-<script src="sfx.js?v=1.0"></script>
-<script src="sound.js?v=1.0"></script>
-<script src="art.js?v=1.0"></script>
-<script src="sim.js?v=1.0"></script>
-<script src="tower.js?v=1.0"></script>
+<script src="sfx.js?v=1.1"></script>
+<script src="sound.js?v=1.1"></script>
+<script src="art.js?v=1.1"></script>
+<script src="sim.js?v=1.1"></script>
+<script src="tower.js?v=1.1"></script>
+<script src="timer.js?v=1.1"></script>
 </body>
 </html>
