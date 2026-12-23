@@ -1,5 +1,36 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## BIG SHOP PICTURE, MEADOW CASTLE BOARD, PAINTED RAIN AND SNOW WORLD MAPS (2026-12-23 15:57 UTC, PREVIEW ONLY, not on the public link)
+James (15:50): the shop should be the big picture from sample 5 and "simpler ... at a glance"; the World Map picture itself should show snow and a cloudy rainy sky; the Castle Board should be the grass board from sample 8. (15:57): "make that new with the old person instead of the young boy ... Number two, do what you need to do ... number three ... I will allow it as well. Go."
+- Why they were missing: samples 5 and 8 on starfall-screen-concepts-v1.jpg were never built; I had not told him plainly. Said so.
+- Paid, one take each, no retry: art/shop.jpg (shop interior, older merchant; two references: old shop picture + villagers sheet 2) 261; art/world-map-rain.jpg 212; art/world-map-snow.jpg 212 (reference: world map node CRP0IIFRpKc8JnpLFc9w). Sources in h9-rpg-town-preview/proofs-hnk-9/. Ledger 13,774 of 40,000; account counter 36,071 (35,386 before, +685 as charged).
+- Shop (game.js openShop, class `shop scene`): the picture fills the window. `.shoptitle`, `.msay`, `.shoppanel` (students, gold, +50/−50, "is wearing" in `.shopmine`), `.shopshelf` (job filter, groups, cards `#shopList .scard`), `.shopdone`. Same actions as before (shop, shopGold, shopJob, shopCat, buy, buyMask, sell). Full HD screens zoom the scene 1.3. art/shop-room.jpg and art/npc-merchant.webp are no longer used by the shop (not deleted).
+- Castle Board (board.js): SIZE 17, meadow picture art/board-meadow.jpg (free, concept board.png), castle pictures art/castle-red|blue|green|purple.webp (free, cut from concept castles.png; the yellow castle recoloured green for the Green team). A saved 13 x 13 board is moved to the middle (`up()`), moves, hands, wins and a won game kept. game.js load accepts 289 or 169 squares. The side panel is still the older dark look.
+- World Map: CSS picks art/world-map-rain.jpg for light and heavy rain, art/world-map-snow.jpg for heavy snow; sky.js paints only drops or flakes over them (no tint, haze or white ground). Cloudy, dust, light snow keep the usual map.
+- Tests: t5 changed by design (289 squares, 17-wide lines); t16 one selector (.rtag to .sname); t28 shop part rewritten, map pictures added; t29 new (board). t5 caught a real bug (loader refused 289-square boards). 8 planted faults caught. All 25 pass.
+- Sheet 40 (before and after). Stills only, no checker.
+
+## MASKS OFF FACES, ITEM PICTURES, X BUTTONS, SHOP ROOM, WORLD MAP WEATHER (2026-12-23 15:16 UTC, PREVIEW ONLY, not on the public link)
+James: "I think this looks too bad ... let's stop doing the mask on actually the faces"; Equipment gets one more section "miscellaneous" that shows the mask with an icon; "each equipment should have like a kind of like an icon"; "for all sections, there should be an X button somewhere at the corner"; the shop "should show the shop ... first show me the shop"; "the world map should also reflect the weather condition".
+- THE SECTION BELOW IS OUT OF DATE ON ONE POINT: masks are NOT drawn on faces any more. paint.js faceMask() is gone; figureHTML passes no mask. Health numbers, prices and rules are unchanged.
+- game.js: openEquip has a fourth slot `.slot.big.misc` (mask picture, or "no misc item"). ICONS = 18 keys; iconKey(item) = last word of the item name in lower case; itemIcon(key) gives `<img class="iicon" src="art/icons/<key>.webp">`. Used in shop rows, mask rows, the shop's "is wearing" list (now also lists the mask) and the Equipment slots.
+- art/icons/*.webp: 18 pictures, 128 px, cut from ONE paid sheet (Seedream 5.5, green background, 164 credits by estimate, one take; source h9-rpg-town-preview/proofs-hnk-8/item-icons-sheet.png, node vyZNV9wlYQxCLiUjPpnC). The AI made the spear head a green leaf blade. A new item base name needs a new picture or it shows none.
+- modal(): every window gets `<button class="mx">` (sticky, top right). Locked windows (dragon fight, dungeon) use act `xleave`, which presses that window's Leave button, so a running dungeon still asks twice. A locked window without a Leave button gets no X.
+- Shop: modal class `wide shop`; art/shop-room.jpg (free crop of the concept shop picture, no merchant boy) is the banner behind the merchant and the backdrop behind the window. NOT a new painting. James has not approved the look yet.
+- sky.js host(): the World Map (#worldMap) hosts the weather layer, behind the name plates. The map picture itself has no season versions.
+- Tests: t27 rewritten (mask never on a face, Misc slot); t28 new (X on 12 windows, 18 pictures, shop room, world weather). 7 planted faults caught. All 24 tests pass.
+- Sheet 39. Stills only, no checker.
+- Account counter read 35,386 after this work; it was 33,677 after the sounds. This thread made one picture in between (estimate 164). The other roughly 1,545 were not spent by this thread; told James.
+
+## HEALTH NUMBERS AND AIR DUST MASKS (2026-12-23 14:57 UTC, PREVIEW ONLY, not on the public link)
+James: show the health number on the bar ("from 100 ... if it's hurt ... like a 50 out of 100"); on air dust days the shop sells a regular mask (about 50 gold) and a KF94 mask (about 75), both white but different, drawn on the face; no mask about 85, regular mask about 90, KF94 100; "it won't keep decreasing"; fights start from the lower health too. Clothes by season: not built, he asked how it could work (answered in the thread). This replaces his earlier answer that weather is looks and remarks only.
+- game.js: MASKS {reg 50 gold 0.9, kf 75 gold 1}, NO_MASK 0.85, dusty() (asks sky.js, remembered for one click), dustK(h), health(h) = effect(h) x dustK(h) x 100 (effect: injured 0.6, tired 0.85 as before, so injured without a mask in dust shows 51), maxHp(h) x dustK(h) (dragon fight and dungeon). buyMask(h, kind), act buyMask. h.mask = 'reg' | 'kf' is saved only when owned; older saves get no new field.
+- The mask is kept for good and is worn (and counts) only while the weather is Air dust. The better mask is never swapped away. Prices are fixed, not season prices. Masks are on the shelf "Potions & Items" and only on dust days.
+- paint.js faceMask(): drawn by code over the painted figure (0 credits), placed from the picture's landmarks fx, f1, ft (chin and feet), a little smaller for girls. 'reg' = three pleats, 'kf' = folded shape with a ridge. Key data-pk gets "|<robe>|<mask>" only when a mask is worn. Drawn (older SVG) art shows no mask.
+- Health bar .s-hp now 22 px high with the number (.hpnum).
+- Test t27.js (new); plants caught: no dust loss, mask not drawn, wrong price. t16 changed by design (items shelf text).
+- Sheet 38. Stills only, no checker. On some faces the mask sits a little high or low.
+
 ## TOWN AND WORLD MAP OPEN A MAP PICTURE (2026-12-23 14:13 UTC, PREVIEW ONLY, not on the public link)
 James expected Town to show the town map at once and World Map to show a world map; on the card he chose "Both open a map".
 - game.js openPlace: 'town' calls TownExt.openMap(), 'map' calls TownExt.openWorld(). The Arena button still opens its small menu. The old Town and World Map menus are gone (PLACES entries stay as data).

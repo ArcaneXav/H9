@@ -120,6 +120,7 @@
   function host() {
     const tv = $('#timerView'); if (tv && !tv.hidden) return { el: tv, k: 'timer', s: 1 };
     const tm = $('#townMap'); if (tm && !tm.hidden && !document.querySelector('.veil')) return { el: tm, k: 'map', s: 1 };
+    const wm = $('#worldMap'); if (wm && !wm.hidden && !document.querySelector('.veil')) return { el: wm, k: 'world', s: 1 };
     const veil = document.querySelector('.veil');
     if (veil) { const out = veil.querySelector('.raid, .dun, .cboard'); return out ? { el: out, k: out.className.split(' ')[0], s: out.classList.contains('dun') ? .45 : .7 } : null; }
     if (document.body.classList.contains('home')) return null;
@@ -138,7 +139,8 @@
   }
   function paint(p, dt, t) {
     ctx.clearRect(0, 0, W, H);
-    if (p.tint) { ctx.fillStyle = p.tint; ctx.fillRect(0, 0, W, H); }
+    const bare = cv.dataset.host === 'world' && (p.bank || p.kind === 'rain');     // the snowy and rainy World Maps are their own painted pictures: only flakes or drops fall over them
+    if (p.tint && !bare) { ctx.fillStyle = p.tint; ctx.fillRect(0, 0, W, H); }
     if (cur && cur.night && p.glow) { /* a clear night: no sun glow */ } else if (p.glow) {
       const g = ctx.createRadialGradient(W * .86, -H * .05, 10, W * .86, -H * .05, H * .95); g.addColorStop(0, 'rgba(255, 244, 190, .55)'); g.addColorStop(.35, 'rgba(255, 232, 150, .16)'); g.addColorStop(1, 'rgba(255, 232, 150, 0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -146,14 +148,14 @@
       for (let i = 0; i < 6; i++) { const a = 1.75 + i * .2; ctx.fillStyle = `rgba(255, 244, 200, ${.055 + .03 * Math.sin(t / 2600 + i)})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * H * 1.5, Math.sin(a) * H * 1.5); ctx.lineTo(Math.cos(a + .07) * H * 1.5, Math.sin(a + .07) * H * 1.5); ctx.fill(); }
       ctx.restore();
     }
-    if (p.haze) { const g = ctx.createLinearGradient(0, 0, 0, H); const c = p.kind === 'snow' ? '236, 242, 252' : '205, 178, 118'; g.addColorStop(0, `rgba(${c}, .30)`); g.addColorStop(.55, `rgba(${c}, .16)`); g.addColorStop(1, `rgba(${c}, .05)`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    if (p.haze && !bare) { const g = ctx.createLinearGradient(0, 0, 0, H); const c = p.kind === 'snow' ? '236, 242, 252' : '205, 178, 118'; g.addColorStop(0, `rgba(${c}, .30)`); g.addColorStop(.55, `rgba(${c}, .16)`); g.addColorStop(1, `rgba(${c}, .05)`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     for (const c of clouds) {                             // soft drifting clouds along the top
       c.x += c.v * dt; if (c.x - c.r * 2 > W) c.x = -c.r * 2;
       const col = p.grey ? '120, 128, 146' : '255, 255, 255', g = ctx.createRadialGradient(c.x, c.y, c.r * .15, c.x, c.y, c.r);
       g.addColorStop(0, `rgba(${col}, ${p.cloudA * c.a})`); g.addColorStop(1, `rgba(${col}, 0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c.x, c.y, c.r * 1.9, c.r * .62, 0, 0, 6.3); ctx.fill();
     }
-    if (p.bank) {                                         // heavy snow lies deep: a white ground, drifts along the bottom and snow settled on the scene
+    if (p.bank && !bare) {                                         // heavy snow lies deep: a white ground, drifts along the bottom and snow settled on the scene
       const g = ctx.createLinearGradient(0, H * .42, 0, H); g.addColorStop(0, 'rgba(255, 255, 255, 0)'); g.addColorStop(.55, 'rgba(250, 252, 255, .38)'); g.addColorStop(1, 'rgba(255, 255, 255, .78)'); ctx.fillStyle = g; ctx.fillRect(0, H * .42, W, H * .58);
       for (let i = 0; i < 9; i++) { const x = (i + .5) / 9 * W + Math.sin(i * 2.4) * W * .03, r = W * (.09 + .03 * Math.cos(i * 1.7)), y = H * (1.0 - .015 * (i % 3)), d = ctx.createRadialGradient(x, y, r * .2, x, y, r); d.addColorStop(0, 'rgba(255, 255, 255, .95)'); d.addColorStop(.7, 'rgba(246, 250, 255, .8)'); d.addColorStop(1, 'rgba(246, 250, 255, 0)'); ctx.fillStyle = d; ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .62, 0, 0, 6.3); ctx.fill(); }
     }
@@ -176,7 +178,7 @@
     if (!h || !wx || !G.cur()) { if (cv) cv.style.display = 'none'; drawn = ''; return; }
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'wxfx'; cv.setAttribute('aria-hidden', 'true'); ctx = cv.getContext('2d'); }
     // in town the weather is behind the students and their score cards, so names and scores stay sharp
-    if (cv.parentNode !== h.el) { if ((h.k === 'timer' || h.k === 'map') && h.el.firstChild) h.el.insertBefore(cv, h.el.firstChild); else if (h.k === 'town' && $('#daypill')) h.el.insertBefore(cv, $('#daypill')); else h.el.appendChild(cv); }
+    if (cv.parentNode !== h.el) { if ((h.k === 'timer' || h.k === 'map' || h.k === 'world') && h.el.firstChild) h.el.insertBefore(cv, h.el.firstChild); else if (h.k === 'town' && $('#daypill')) h.el.insertBefore(cv, $('#daypill')); else h.el.appendChild(cv); }
     cv.style.display = ''; cv.dataset.host = h.k; cv.dataset.wx = wx; cv.style.opacity = h.s;
     const r = h.el.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), hh = Math.max(1, Math.round(r.height)), key = wx + '|' + h.k + '|' + w + 'x' + hh + '|' + (low() ? 1 : 0) + '|' + (cur.night ? 1 : 0);
     const p = P[wx];

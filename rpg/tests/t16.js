@@ -14,7 +14,7 @@ const CURIOS = [["His Majesty’s Spare Eyebrow", '25,000'], ["The Knight’s Se
   assert.ok(await p.evaluate(() => { const j = document.querySelector('.modal .shopjobs'), c = document.querySelector('.modal .shopcats'); return j.getBoundingClientRect().top < c.getBoundingClientRect().top; }), 'job filter comes before the groups');
   assert.strictEqual((await p.textContent('.modal .shopjobs .btn.on')).trim(), 'Knight', "starts on the student’s own job");
   // filter: a knight sees blades and spears but no bow; All jobs shows the bow; every job finds a weapon and armour
-  const names = () => p.locator('.modal #shopList .rtag').allTextContents();
+  const names = () => p.locator('.modal #shopList .sname').allTextContents();
   await p.click('.modal [data-act=shopCat][data-v=weapon]'); let n = (await names()).join('|'); assert.ok(/Blade/.test(n) && /Spear/.test(n) && !/Bow|Wand|Tome|Gauntlets/.test(n), 'knight weapons: ' + n);
   for (const j of ['knight', 'wmage', 'dmage', 'rmage', 'priest', 'crusader', 'ranger', 'rogue', 'monk', 'bard']) for (const cat of ['weapon', 'armor', 'charm']) { await p.click(`.modal [data-act=shopJob][data-v=${j}]`); await p.click(`.modal [data-act=shopCat][data-v=${cat}]`); assert.ok(await p.locator('.modal #shopList [data-act=buy]').count() >= 2, `${j} finds ${cat} gear`); }
   await p.click('.modal [data-act=shopJob][data-v=rmage]'); await p.click('.modal [data-act=shopCat][data-v=weapon]'); n = (await names()).join('|'); assert.ok(/Blade/.test(n) && /Wand/.test(n), 'Red Mage is shown blade and wand: ' + n);
@@ -32,7 +32,7 @@ const CURIOS = [["His Majesty’s Spare Eyebrow", '25,000'], ["The Knight’s Se
   const s0 = await snap(); assert.strictEqual(await p.locator('.modal #shopList button, .modal #shopList [data-act]').count(), 0, 'no button or action inside the curio list');
   for (let i = 0; i < 10; i++) await p.locator('.modal .shoprow.curio').nth(i).click(); assert.strictEqual(await snap(), s0, 'clicking curios changes nothing'); assert.strictEqual(await p.locator('.modal .shoprow.curio').count(), 10, 'shop still open on Misc');
   if (SHOTS) await p.screenshot({ path: SHOTS + 'misc.png' });
-  for (const [k, word] of [['clothes', 'not on sale yet'], ['items', 'not on sale yet']]) { await p.click(`.modal [data-act=shopCat][data-v=${k}]`); assert.ok((await p.textContent('.modal #shopList')).includes(word), k + ' says it is not on sale yet'); assert.strictEqual(await p.locator('.modal #shopList [data-act=buy]').count(), 0); }
+  for (const [k, word] of [['clothes', 'not on sale yet'], ['items', 'air dust days']]) { await p.click(`.modal [data-act=shopCat][data-v=${k}]`); assert.ok((await p.textContent('.modal #shopList')).includes(word), k + ' says why nothing is on sale (2026-12-23: Potions & Items now sells masks, on air dust days only)'); assert.strictEqual(await p.locator('.modal #shopList [data-act=buy]').count(), 0); }
   await p.click('.modal [data-act=shopJob][data-v=knight]'); await p.click('.modal [data-act=shopCat][data-v=weapon]'); if (SHOTS) await p.screenshot({ path: SHOTS + 'weapons.png' });
   assert.deepStrictEqual(errs, [], 'no page errors'); console.log('ALL SHOP FILTER CHECKS PASSED'); await b.close(); process.exit(0);
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

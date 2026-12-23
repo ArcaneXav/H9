@@ -65,7 +65,7 @@
     const d = done[key];
     if (d) { cv.getContext('2d').drawImage(d, 0, 0); cv.setAttribute('data-done', '1'); return; }
     if (waiting[key]) return; waiting[key] = true;
-    const [name, hair, skin, tint] = key.split('|');
+    const [name, hair, skin, tint, mask] = key.split('|');
     load(DIR + name + '.webp', img => {
       delete waiting[key]; if (!img) return;
       done[key] = compose(name, hair, skin, third(img, 0), third(img, 1), third(img, 2), tint);
@@ -84,9 +84,9 @@
     /* size facts of one picture (w, h, bc = where the body's middle is, bw = how wide the body is), for the row layout */
     meta(name) { return SPR[name] || null; },
     /* html for one hero; hairHex and skinHex come from the look the teacher picked, style is the hairstyle key */
-    html(job, body, hairHex, skinHex, style) {
+    html(job, body, hairHex, skinHex, style, mask) {
       const name = pick(job, body, style), s = SPR[name]; if (!s) return '';
-      return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" style="--ar:${(s.w / s.h).toFixed(3)};--bc:${s.bc == null ? 0.5 : s.bc};--hk:${s.hk || 1};--ft:${s.ft || 1};--fx:${s.fx == null ? 0.5 : s.fx};--fy:${s.fy == null ? 0.28 : s.fy};--fs:${s.f1 ? Math.max(0.1, s.f1 - s.f0).toFixed(3) : 0.2}" data-pk="${name}|${hairHex}|${skinHex}${ROBE[job] ? '|' + ROBE[job] : ''}"></canvas>`;
+      return `<canvas class="hero-svg paint" width="${s.w}" height="${s.h}" style="--ar:${(s.w / s.h).toFixed(3)};--bc:${s.bc == null ? 0.5 : s.bc};--hk:${s.hk || 1};--ft:${s.ft || 1};--fx:${s.fx == null ? 0.5 : s.fx};--fy:${s.fy == null ? 0.28 : s.fy};--fs:${s.f1 ? Math.max(0.1, s.f1 - s.f0).toFixed(3) : 0.2}" data-pk="${name}|${hairHex}|${skinHex}${mask ? '|' + (ROBE[job] || '') + '|' + mask : ROBE[job] ? '|' + ROBE[job] : ''}"></canvas>`;
     },
     /* true when this job and body has its own picture of this hairstyle */
     hasStyle(job0, body, style) { const job = ROBE[job0] ? 'mage' : job0; return !!SPR[(job || 'novice') + '_' + (body === 'f' ? 'f' : 'm') + '_' + style]; },
