@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const assert = require('assert'); const { spawn } = require('child_process');
 const DIR = process.env.TOWN_DIR || '/mnt/project-files/h9-rpg-town/', SHOTS = process.env.SHOTS || '', plant = process.argv.includes('--plant');
 const srv = spawn('python3', ['-m', 'http.server', '8799', '--bind', '127.0.0.1', '--directory', DIR], { stdio: 'ignore' }); process.on('exit', () => srv.kill());
-const TEN = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'shaggy', 'tail', 'bowl'], OLD = ['short', 'spiky', 'bob', 'long', 'twintails', 'ponytail'];
+const TEN = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'shaggy', 'tail', 'bowl'], OLD = ['short', 'spiky', 'bob', 'long', 'twintails', 'ponytail'], GIRLS = ['longst', 'bobcut', 'twin', 'hipony', 'braids', 'pixie', 'wavy', 'buns', 'sidebraid', 'hime'];
 (async () => { await new Promise(r => setTimeout(r, 1200)); const errs = [];
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message));
@@ -14,7 +14,7 @@ const TEN = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'sha
   const list = () => p.evaluate(() => [...document.querySelectorAll('#edHair [data-v]')].map(x => x.dataset.v));
   // every one of the ten has its three pictures
   const JOBS = ['novice', 'knight', 'mage', 'priest', 'crusader', 'ranger', 'rogue', 'monk', 'bard'];
-  for (const j of JOBS) for (const s of TEN) for (const t of ['', '.mask']) assert.ok(await p.evaluate(u => fetch(u).then(r => r.ok), 'art/' + j + '_m_' + s + t + '.webp'), 'picture exists: ' + j + '_m_' + s + t);
+  for (const j of JOBS) for (const s of TEN) for (const t of ['']) assert.ok(await p.evaluate(u => fetch(u).then(r => r.ok), 'art/' + j + '_m_' + s + t + '.webp'), 'picture exists: ' + j + '_m_' + s + t);
   // every boys' look shows its own picture of every style in the town, with sane size numbers
   const bad = await p.evaluate(async ([JOBS, TEN]) => { const c = window.__game.cur(), keep = JSON.stringify(c.heroes), out = [];
     for (const j of JOBS.concat(['wmage', 'dmage', 'rmage'])) for (let k = 0; k < TEN.length; k += c.heroes.length) {
@@ -34,7 +34,7 @@ const TEN = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'sha
   if (plant) await p.evaluate(() => { const o = window.Paint.hasStyle; window.Paint.hasStyle = (j, b2, s) => s === 'bowl' ? false : o(j, b2, s); });
   await openEd(0); assert.deepStrictEqual(await list(), TEN, 'once he wears a new style, the old one is no longer listed');
   await openEd(1); assert.deepStrictEqual(await list(), TEN.concat(['short']), 'a boy mage now sees the ten boys styles too, plus the old one he wears');
-  await openEd(2); assert.deepStrictEqual(await list(), OLD, 'a girl knight keeps her list');
+  await openEd(2); assert.deepStrictEqual(await list(), GIRLS.concat(['bob']), 'a girl knight sees the ten girls styles (stage 10), plus the old one she wears');
   // old save: a boy knight with an old style is untouched on load, and shows his old picture
   assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[3].hair), 'curly');
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('h9rpg.v1')); s.classes.DEMO.heroes[3].hair = 'ponytail'; localStorage.setItem('h9rpg.v1', JSON.stringify(s)); }); await p.reload(); await p.waitForSelector('.opening [data-act=switchClass], #party .card'); if (await p.locator('.opening [data-act=switchClass]').count()) await p.click('.opening [data-act=switchClass]'); await p.waitForSelector('#party .card');

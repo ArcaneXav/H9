@@ -45,10 +45,10 @@ const PLANT = process.argv.includes('--plant');
   await p.click('.modal [data-act=editHero] >> nth=0').catch(async () => { await p.click('.modal .lrow >> nth=0 >> button >> nth=0'); });
   await p.waitForSelector('#edName'); await drawn();
   const prev = () => p.evaluate(() => document.querySelector('.edprev canvas.paint').toDataURL()); const e1 = await prev();
-  const hb = p.locator('.modal .fl:has(> span:text-is("Hairstyle")) button'); assert.strictEqual(await hb.count(), 6, 'six hairstyle buttons in the editor'); assert.ok(await hb.first().isVisible(), 'Hairstyle is visible with painted art');
+  const hb = p.locator('.modal .fl:has(> span:text-is("Hairstyle")) button'); { const n = await hb.count(), old = await p.locator('.modal #edHair button:has-text("(old)")').count(); assert.strictEqual(n - old, 10, 'ten hairstyle buttons in the editor (six before stage 10), plus at most the old style being worn'); assert.ok(old <= 1); } assert.ok(await hb.first().isVisible(), 'Hairstyle is visible with painted art');
   await hb.nth(4).click(); await drawn(); assert.ok((await prev()) !== e1, 'picking a hairstyle changes the editor preview');
   await p.fill('#edName', 'Renamed'); await p.click('[data-act=edSave]');
-  assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[0].hair), 'twintails', 'the hairstyle is saved');
+  assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[0].hair), 'braids', 'the hairstyle is saved (the fifth button is Two braids since stage 10)');
   assert.strictEqual(await p.evaluate(() => window.__game.cur().heroes[0].name), 'Renamed', 'look editor saves');
   await p.evaluate(() => window.Game.closeModal());
   // portrait in the strip is painted too

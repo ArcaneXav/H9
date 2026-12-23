@@ -385,13 +385,16 @@
   function heightOf(h) { const v = Number(h && h.height); return v === 95 || v === 105 ? v / 100 : 1; }
   /* the hairstyles of one body: only those with a painted picture for that body while painted art is on */
   const HAIR_NAMES = { short: 'Short', spiky: 'Spiky', bob: 'Bob', long: 'Long', twintails: 'Twin tails', ponytail: 'Ponytail',
-    buzz: 'Buzz cut', messy: 'Messy', sweep: 'Side sweep', spikeup: 'Spiked up', curly: 'Curly', slick: 'Slicked back', wild: 'Wild spikes', shaggy: 'Shaggy', tail: 'Tied back', bowl: 'Bowl cut' };
+    buzz: 'Buzz cut', messy: 'Messy', sweep: 'Side sweep', spikeup: 'Spiked up', curly: 'Curly', slick: 'Slicked back', wild: 'Wild spikes', shaggy: 'Shaggy', tail: 'Tied back', bowl: 'Bowl cut',
+    longst: 'Long straight', bobcut: 'Bob cut', twin: 'Twin tails', hipony: 'High ponytail', braids: 'Two braids', pixie: 'Pixie cut', wavy: 'Long wavy', buns: 'Twin buns', sidebraid: 'Side braid', hime: 'Princess cut' };
   const BOY_STYLES = ['buzz', 'messy', 'sweep', 'spikeup', 'curly', 'slick', 'wild', 'shaggy', 'tail', 'bowl'];     // the ten boys' hairstyles (2026-12-22)
-  /* Boys whose outfit already has the ten boys' pictures get exactly those ten. A style a student already wears is never taken away:
+  const GIRL_STYLES = ['longst', 'bobcut', 'twin', 'hipony', 'braids', 'pixie', 'wavy', 'buns', 'sidebraid', 'hime'];   // the ten girls' hairstyles (2026-12-23)
+  /* A body whose outfit has its ten pictures gets exactly those ten. A style a student already wears is never taken away:
      an older style stays in the list, marked, until the teacher picks another. Outfits not yet painted keep the old list. */
   function hairList(body, job, current) {
-    if (body !== 'f' && store && store.paint && window.Paint && Paint.hasStyle && BOY_STYLES.every(k => Paint.hasStyle(job, 'm', k))) {
-      const l = BOY_STYLES.map(k => [k, HAIR_NAMES[k]]); if (current && !BOY_STYLES.includes(current) && HAIR_NAMES[current]) l.push([current, HAIR_NAMES[current] + ' (old)']); return l; }
+    const b = body === 'f' ? 'f' : 'm', ten = b === 'f' ? GIRL_STYLES : BOY_STYLES;
+    if (store && store.paint && window.Paint && Paint.hasStyle && ten.every(k => Paint.hasStyle(job, b, k))) {
+      const l = ten.map(k => [k, HAIR_NAMES[k]]); if (current && !ten.includes(current) && HAIR_NAMES[current] && Paint.hasStyle(job, b, current)) l.push([current, HAIR_NAMES[current] + ' (old)']); return l; }
     const order = A.HAIR_STYLES.map(x => x[0]);
     if (store && store.paint && window.Paint && Paint.styles) { const ks = Paint.styles(body, order); if (ks.length) return ks.map(k => [k, HAIR_NAMES[k] || k.charAt(0).toUpperCase() + k.slice(1)]); }
     return A.HAIR_STYLES;
@@ -1056,7 +1059,7 @@
       }, true); break;
       case 'bulkOpen': openBulk(); break;
       case 'bulkAdd': { const n = addNames(c, $('#bulkTxt').value); save(); render(); openRoster(); toast(n ? n + ' added.' : 'No names found.'); break; }
-      case 'edSet': ed[t.dataset.f] = t.dataset.v; if (t.dataset.f === 'gender' && !hairList(ed.gender, ed.cls, ed.hair0).some(x => x[0] === ed.hair)) { const l = hairList(ed.gender, ed.cls, ed.hair0); ed.hair = (l.find(x => x[0] === 'messy') || l[0])[0]; } drawEditor(false); break;
+      case 'edSet': ed[t.dataset.f] = t.dataset.v; if (t.dataset.f === 'gender' && !hairList(ed.gender, ed.cls, ed.hair0).some(x => x[0] === ed.hair)) { const l = hairList(ed.gender, ed.cls, ed.hair0); ed.hair = (l.find(x => x[0] === (ed.gender === 'f' ? 'bobcut' : 'messy')) || l[0])[0]; } drawEditor(false); break;
       case 'edRandom': { const n = newHero('x', ed.gender); Object.assign(ed, { hair: n.hair, hairColor: n.hairColor, eye: n.eye, skin: n.skin }); drawEditor(false); break; }
       case 'edSave': saveEditor(); break;
       case 'pickClass': openClassPicker(id); break;
