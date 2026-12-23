@@ -114,7 +114,7 @@ table.st th { color: var(--dim); font-weight: 500; font-size: 13px; }
 .cash { color: #9ff0c4; font-weight: 600; } .cash.neg { color: var(--bad); }
 .srow .nm small { font-size: 12.5px; }
 #hint.act { pointer-events: auto; font-size: 18px; padding: 6px 12px; border: 2px solid #7dffb0; left: 50%; transform: translateX(-50%); bottom: 10px; white-space: nowrap; }
-#season { position: absolute; top: 10px; left: 10px; font-size: 22px; font-weight: 700; padding: 5px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.7); color: #1a1a2e; pointer-events: none; }
+#season { position: absolute; top: 10px; left: 10px; font-size: 22px; font-weight: 700; padding: 5px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.7); color: #1a1a2e; }
 #season[hidden] { display: none; }
 #season.sn0 { background: #ffc1dd; } #season.sn1 { background: #ffe27a; } #season.sn2 { background: #f6a85b; } #season.sn3 { background: #dff1ff; }
 .srow .nm small { font-size: 13.5px; }
@@ -232,4 +232,12 @@ table.st th { color: var(--dim); font-weight: 500; font-size: 13px; }
 /* the top bar makes room for the Timer button: the lesson line gets shorter first */
 #top > * { flex: none; } #top .grow { flex: 1 1 0; } #sessionInfo { flex: 0 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1320px) { #top { gap: 6px; padding: 8px; } #top .btn { padding: 7px 9px; } } @media (max-width: 1120px) { #top .btn { font-size: 14px; padding: 6px 7px; } #cloud { max-width: 32px; overflow: hidden; } .brand { font-size: 17px; } }
-@media (max-width: 1120px) { #views { flex-wrap: wrap; max-width: calc(100% - 186px); } }
+@media (max-width: 1250px) { #views { flex-wrap: wrap; max-width: calc(100% - 262px); } }
+
+/* season and weather: the chip opens a small panel beside the tower, so the change can be seen at once */
+#season { display: flex; align-items: center; gap: 7px; font-family: inherit; cursor: pointer; line-height: 1.15; padding: 4px 9px; white-space: nowrap; height: 40px; font-size: 18.5px; } #season:hover { border-color: #fff; filter: brightness(1.05); } #season:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#season .wx { display: flex; align-items: center; gap: 4px; padding-left: 7px; border-left: 2px solid rgba(26,26,46,.28); } #season small { font-size: 13.5px; font-weight: 600; }
+#climate { position: absolute; left: 10px; top: 58px; z-index: 6; width: 372px; max-width: calc(100% - 20px); max-height: calc(100% - 68px); overflow: auto; background: rgba(22, 24, 54, .96); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); font-size: 16px; } #climate[hidden] { display: none; }
+#climate .chead { display: flex; justify-content: space-between; align-items: center; font-size: 19px; } #climate h4 { margin: 9px 0 5px; font-size: 14px; color: #c9cdf0; font-weight: 600; }
+#climate .cauto .btn { width: 100%; text-align: left; } #climate .cauto small { display: inline; font-size: 14px; margin-left: 6px; } #climate .crow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; } #climate .crow .btn { text-align: left; } #climate .btn.sm { font-size: 15.5px; padding: 6px 10px; }
+#climate .btn.on { background: var(--gold); color: #14182e; border-color: #fff; } #climate p { margin: 9px 0 0; line-height: 1.35; } #climate .csmall { font-size: 13px; color: #c9cdf0; } #climate a { color: #a9c8ff; }

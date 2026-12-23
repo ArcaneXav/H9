@@ -1,10 +1,11 @@
 # H9 Tower handoff
 
-Release 1.1, 2026-12-23: classroom timer. Release 1.0, 2026-12-23, replaced Highrise Homeroom (last version: commit fb4483c, folder `tower/`).
+Release 1.2, 2026-12-23: season and weather. Release 1.1, 2026-12-23: classroom timer. Release 1.0, 2026-12-23, replaced Highrise Homeroom (last version: commit fb4483c, folder `tower/`).
 
 ## Files
 - `index.html`, `tower.css`, `tower.js` (classes, points, money, windows), `sim.js` (drawing and the day simulation), `art.js` (pictures), `sound.js` and `sfx.js` (sound), `timer.js` (classroom timer, own storage key `h9tower.timer`, never touches a class). Plain files, no build step.
-- `?v=1.1` in `index.html` makes browsers fetch new files. Raise it with each release.
+- `weather.js`: date in Korea, real Seoul weather from Open-Meteo (free, no key; only the position of Seoul is sent), usual weather for the month when offline, and the sky drawing. Each class keeps its own choice in `settings.wx` and `settings.sea` (`auto` by default). The weather of a running day is saved in `run.wx`, so a replay gives the same result.
+- `?v=1.2` in `index.html` makes browsers fetch new files. Raise it with each release.
 - `r3d/` and `samples/` belong to the earlier version's art tools.
 
 ## Saves

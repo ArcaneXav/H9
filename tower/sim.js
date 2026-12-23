@@ -59,7 +59,7 @@
   const fits = (rooms, type, f, s) => { const n = ALL[type] && ALL[type].w || 1; if (s < 0 || s + n > SLOTS || (n === 2 && s % 4 === 3)) return false; for (let k = 0; k < n; k++) if (roomAt(rooms, f, s + k)) return false; return true; };
   const beside = (a, b) => a.floor === b.floor && (a.slot < 4) === (b.slot < 4) && (a.slot + spanOf(a) === b.slot || b.slot + spanOf(b) === a.slot);
   const above = (a, b) => Math.abs(a.floor - b.floor) === 1 && a.slot < b.slot + spanOf(b) && b.slot < a.slot + spanOf(a);
-  /* Money rules. GUESS: every number here. cost, pay per visitor, upkeep per day, noise (1 noisy, -1 needs quiet), busy factor for spring / summer / autumn / winter */
+  /* Money rules. GUESS: every number here. cost, pay per visitor, upkeep per day, noise (1 noisy, -1 needs quiet), busy factor for spring / summer / fall / winter */
   const ECON = { cafe: [300, 2.5, 10, 0, [1.1, 0.9, 1.1, 1.3]], shop: [350, 2.5, 12, 0, [1, 1, 1.1, 1.5]], bookshop: [350, 3, 12, -1, [1, 0.8, 1.4, 1.2]], office: [450, 8, 20, -1, [1, 1, 1, 1]],
     gym: [450, 4, 25, 1, [1.4, 1.1, 0.8, 1]], restaurant: [500, 5, 30, 0, [1.1, 1, 1.3, 1.1]], arcade: [500, 5, 30, 1, [1, 1.5, 0.9, 1.1]], hotel: [600, 14, 40, -1, [1.1, 1.5, 0.9, 0.8]], cinema: [700, 7, 50, 1, [0.9, 1.3, 1, 1.3]],
     bakery: [800, 6, 35, 0, [1.1, 0.9, 1.2, 1.3]], karaoke: [850, 8, 45, 1, [1, 1.2, 1, 1.3]], sushi: [1000, 9, 55, 0, [1.1, 1.3, 1, 1]], spa: [1100, 16, 60, -1, [1, 0.9, 1.2, 1.5]],
@@ -97,7 +97,19 @@
     const f = { pay: 1, pull: 1, stay: r.level >= 3 && !LANDMARKS[r.type] ? 0.85 : 1, sat: LEVELS.sat[r.level], seats: 1, slow: r.level >= 5 ? 0.5 : 1 }, m = r.minors || 0, K = MINOR[r.type]; if (!K) return f;
     for (let i = 0; i < Math.min(m, 2); i++) { const k = KINDS[K[i]]; f.pay *= (k.pay || 1.03); f.pull *= (k.pull || 1.04); f.stay *= k.stay || 1; f.sat += k.sat || 0.03; f.seats *= k.seats || 1; if (k.slow) f.slow *= k.slow; } return f;
   }
-  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
+  /* The weather (James 2026-12-23). like: how much more or less each kind of room is wanted (his "medium": about 30 to 50% more). mood: added to how much people enjoy a visit. crowd: share of the people from the street who still come.
+     stay: chance that somebody who wanted to leave stays for one more stop. calm: patience at the lift. bed: chance to stay the night. hot: chance to want a hot meal at any hour. GUESS: every number, tuned with tests/wx.js */
+  const WEATHER = {
+    sunny: { icon: '☀️', name: 'Sunny', mood: 0.06, calm: 1.1, like: { icecream: 1.5, garden: 1.5, pool: 1.5, cinema: 0.85, bookshop: 0.85 }, col: '#d98a12', does: 'People are happy. They want ice cream, a garden or a swim.', up: 'Just right for a sunny day.', dn: 'It is too sunny to sit inside here.' },
+    normal: { icon: '🌤️', name: 'Normal', like: null, col: '#4a86c0', does: 'An ordinary day. The weather changes nothing.' },
+    dust: { icon: '😷', name: 'Air dust', mood: -0.07, calm: 0.85, stay: 0.35, like: { spa: 1.5, cinema: 1.5, cafe: 1.5, garden: 0.6, icecream: 0.8, pool: 0.85, themepark: 0.8 }, col: '#8f7440', does: 'People are grumpy and stay inside. They want a spa, a film or a cafe.', up: 'The air in here is so much cleaner.', dn: 'Not on a dusty day like this.' },
+    rain1: { icon: '🌧️', name: 'Light rain', mood: 0.02, calm: 1.2, like: { cafe: 1.5, bookshop: 1.5, bakery: 1.5, garden: 0.7, icecream: 0.75, pool: 0.85 }, col: '#4d7396', does: 'People are calm. They want a cafe, a book or fresh bread.', up: 'The perfect place on a rainy day.', dn: 'Not what I want on a rainy day.' },
+    rain2: { icon: '⛈️', name: 'Heavy rain', mood: -0.02, crowd: 0.8, stay: 0.55, like: { restaurant: 1.5, arcade: 1.5, cinema: 1.5, garden: 0.55, icecream: 0.6, pool: 0.8, themepark: 0.75 }, col: '#33466e', does: 'Fewer people come, but they stay longer. They want a restaurant, an arcade or a film.', up: 'I am staying here until the rain stops.', dn: 'Not what I want in this storm.' },
+    snow1: { icon: '🌨️', name: 'Light snow', mood: 0.06, calm: 1.06, like: { cafe: 1.5, bakery: 1.5, florist: 1.5, icecream: 0.65, garden: 0.8, pool: 0.7 }, col: '#4f8fc2', does: 'People are excited. They want a cafe, a bakery or flowers.', up: 'Snow outside and warm in here. Lovely!', dn: 'It is too cold for this today.' },
+    snow2: { icon: '☃️', name: 'Heavy snow', mood: 0, crowd: 0.78, hot: 0.22, bed: 0.25, stay: 0.25, like: { restaurant: 1.5, fastfood: 1.5, hotel: 1.5, spa: 1.5, icecream: 0.5, garden: 0.55, pool: 0.6, themepark: 0.7 }, col: '#3a6c9e', does: 'Fewer people come. They want hot food, a hotel bed or a spa.', up: 'So warm in here. I do not want to go back out.', dn: 'It is much too cold for this.' }
+  };
+  const wxOf = k => WEATHER[k] || WEATHER.normal, wxLike = (k, type) => { const l = wxOf(k).like; return (l && l[type]) || 1; };
   /* Cooking styles for a restaurant, chosen at the New chef upgrade (James 2026-12-20). GUESS: names, colours, best season and the +20% */
   const STYLES = { italian: { name: 'Italian', sign: 'Trattoria', acc: '#2e8b57', menu: 'Pasta and risotto', best: 2 }, fine: { name: 'Fine dining', sign: 'Fine Dining', acc: '#4a235a', menu: 'Tasting menu', best: 3 },
     burger: { name: 'Burger', sign: 'Burger Bar', acc: '#d35400', menu: 'Burgers and shakes', best: 1 }, pizza: { name: 'Pizza', sign: 'Pizzeria', acc: '#b03a2e', menu: 'Wood-fired pizza', best: 0 }, seafood: { name: 'Seafood', sign: 'Seafood Grill', acc: '#1f7a9c', menu: 'Catch of the day', best: 1 },
@@ -112,14 +124,14 @@
     golden: ['Golden', { pay: 1.06 }, 'earns 6% more per visitor'], royal: ['Royal', { pay: 1.1, up: 1.15 }, 'earns 10% more per visitor, costs 15% more to run'], budget: ['Budget', { up: 0.75, pay: 0.96 }, 'costs 25% less to run, earns 4% less per visitor'],
     cozy: ['Cozy', { vis: 1.06 }, 'draws 6% more visitors'], famous: ['Famous', { vis: 1.1, wear: 1.25 }, 'draws 10% more visitors, wears out faster'], sturdy: ['Sturdy', { wear: 0.6 }, 'wears out much slower'],
     sparkling: ['Sparkling', { fix: 0.5 }, 'cleaning and repairs cost half'], smart: ['Smart', { maj: 0.9 }, 'major updates cost 10% less'], quiet: ['Quiet', { quiet: 1 }, 'not bothered by noisy neighbours'],
-    blossom: ['Blossom', { seas: [0, 1.12] }, 'draws 12% more visitors in spring'], sunny: ['Sunny', { seas: [1, 1.12] }, 'draws 12% more visitors in summer'], harvest: ['Harvest', { seas: [2, 1.12] }, 'draws 12% more visitors in autumn'], snowy: ['Snowy', { seas: [3, 1.12] }, 'draws 12% more visitors in winter'],
+    blossom: ['Blossom', { seas: [0, 1.12] }, 'draws 12% more visitors in spring'], sunny: ['Sunny', { seas: [1, 1.12] }, 'draws 12% more visitors in summer'], harvest: ['Harvest', { seas: [2, 1.12] }, 'draws 12% more visitors in fall'], snowy: ['Snowy', { seas: [3, 1.12] }, 'draws 12% more visitors in winter'],
     lucky: ['Lucky', { pay: 1.03, vis: 1.03 }, 'a little more of everything: 3% more visitors and money'], family: ['Family', { vis: 1.08, pay: 0.97 }, 'draws 8% more visitors, earns 3% less per visitor'], deluxe: ['Deluxe', { pay: 1.08, vis: 0.96 }, 'earns 8% more per visitor, draws 4% fewer visitors'],
     thrifty: ['Thrifty', { up: 0.85 }, 'costs 15% less to run'], grand: ['Grand', { vis: 1.05, up: 1.08 }, 'draws 5% more visitors, costs 8% more to run'], friendly: ['Friendly', { rep0: 72 }, 'starts with a better reputation'],
     classic: ['Classic', { wear: 0.8, pay: 1.02 }, 'wears out slower, earns 2% more per visitor'], modern: ['Modern', { maj: 0.94, vis: 1.03 }, 'major updates cost 6% less, draws 3% more visitors'], central: ['Central', { vis: 1.04, pay: 1.02 }, 'draws 4% more visitors, earns 2% more per visitor'],
     hidden: ['Hidden Gem', { pay: 1.12, vis: 0.94 }, 'earns 12% more per visitor, draws 6% fewer visitors'], evergreen: ['Evergreen', { noslow: 1 }, 'never has a slow season']
   };
   const nfx = r => (NAMES[r.nm] && NAMES[r.nm][1]) || {};
-  const econ = { SAL: 100, TOP: 5, SEASONS, UPG, GRADES, KINDS, MINOR, MAJOR, fxOf, gradeOf: (type, level) => (GRADES[type] ? GRADES[type][level - 1] : ALL[type].name), STYLES, WARES, STYLED, styleOf, NAMES,
+  const econ = { SAL: 100, TOP: 5, SEASONS, WEATHER, wxOf, wxLike, UPG, GRADES, KINDS, MINOR, MAJOR, fxOf, gradeOf: (type, level) => (GRADES[type] ? GRADES[type][level - 1] : ALL[type].name), STYLES, WARES, STYLED, styleOf, NAMES,
     label: r => { const St = styleOf(r), base = St ? St.sign : ALL[r.type].name; return NAMES[r.nm] ? NAMES[r.nm][0] + ' ' + base.replace(/ room$/, '') : base; },
     /* condition (James 2026-12-20: students look after the room now and then for a minor cost). GUESS: every number */
     wear: (r, visits) => Math.round((6 + Math.min(8, (visits || 0) / 12)) * (nfx(r).wear || 1)),
@@ -169,6 +181,7 @@
       return M;
     },
     phrase(tag, r, M, season) {
+      if (/^(up|dn)-/.test(tag)) return wxOf(tag.slice(3))[tag.slice(0, 2)] || 'A nice place.';
       const U = UPG[r.type], sn = SEASONS[season].toLowerCase(), nm = low(r.type);
       switch (tag) {
         case 'noise': return 'Too noisy next to the ' + (M.noisy || 'neighbours').toLowerCase() + '.';
@@ -234,12 +247,13 @@
   /* ---------- daily events ----------
      Each one works through the visitors: who comes, what they want and how long they stay. Nothing is damaged and no money is given.
      at: earliest and latest start. len: hours. like: how much more each kind of room is wanted. grp: people who come because of it (key, share of a normal day, least, most, first wish).
-     need: rooms without which it makes no sense. seas: how likely in spring, summer, autumn, winter. GUESS: every number */
+     need: rooms without which it makes no sense. seas: how likely in spring, summer, fall, winter. GUESS: every number.
+     Events marked old belong to the time before the weather setting (2026-12-23). They are never picked any more, but a day that was cut off can still be finished. */
   const FOODS = ['restaurant', 'sushi', 'bakery', 'cafe', 'icecream', 'fastfood', 'skyrest'];
   const EVENTS = {
-    rain: { icon: '☔', name: 'Heavy rain', at: [9.5, 14], len: 4, seas: [1.2, 0.8, 1.4, 0.2], sky: 'rain', like: {}, does: 'Fewer people walk in. Those already inside stay longer. The garage and the metro help.', say: 'Fewer people come in, but those inside stay longer.' },
+    rain: { old: 1, icon: '☔', name: 'Heavy rain', at: [9.5, 14], len: 4, seas: [1.2, 0.8, 1.4, 0.2], sky: 'rain', like: {}, does: 'Fewer people walk in. Those already inside stay longer. The garage and the metro help.', say: 'Fewer people come in, but those inside stay longer.' },
     heat: { icon: '🌡️', name: 'Heatwave', at: [10.5, 12.5], len: 6, seas: [0.2, 1.8, 0.1, 0], sky: 'heat', need: ['pool', 'cafe', 'lounge', 'icecream'], like: { icecream: 3, pool: 2.2, cafe: 1.7, lounge: 1.4, cinema: 1.3, store: 1.4, gym: 0.7 }, does: 'Everybody wants a pool, ice cream or a cold drink.', say: 'Pools and cold drinks are popular today.' },
-    snow: { icon: '❄️', name: 'Snow', at: [8, 11], len: 7, seas: [0, 0, 0.1, 2], sky: 'snow', need: ['cafe', 'restaurant', 'hotel', 'bakery', 'sushi'], like: { cafe: 1.8, restaurant: 1.7, bakery: 1.5, sushi: 1.3, hotel: 1.6, spa: 1.6, pool: 0.5, garden: 0.7 }, does: 'People look for hot food, a warm cafe or a hotel bed.', say: 'Hot food, cafes and hotels are popular today.' },
+    snow: { old: 1, icon: '❄️', name: 'Snow', at: [8, 11], len: 7, seas: [0, 0, 0.1, 2], sky: 'snow', need: ['cafe', 'restaurant', 'hotel', 'bakery', 'sushi'], like: { cafe: 1.8, restaurant: 1.7, bakery: 1.5, sushi: 1.3, hotel: 1.6, spa: 1.6, pool: 0.5, garden: 0.7 }, does: 'People look for hot food, a warm cafe or a hotel bed.', say: 'Hot food, cafes and hotels are popular today.' },
     premiere: { icon: '🎬', name: 'Blockbuster premiere', at: [17.5, 18.5], len: 4.5, seas: [1, 1, 1, 1], need: ['cinema'], like: { cinema: 2.2, restaurant: 1.4, arcade: 1.3, icecream: 1.4 }, grp: { key: 'couple', share: 0.13, min: 8, max: 90, t: ['cinema'], txt: 'came for the big film premiere' }, does: 'A crowd comes for the film. Afterwards they visit places nearby.', say: 'A film crowd is on its way to the cinema!' },
     bus: { icon: '🚌', name: 'Tourist bus', at: [9.5, 14.5], len: 5, seas: [1.2, 1.2, 1, 0.8], like: {}, grp: { key: 'tourist', share: 0.06, min: 8, max: 26, bus: 1, txt: 'came with the tourist bus' }, does: 'A group of tourists arrives together.', say: 'A whole group of tourists is getting off the bus!' },
     celebrity: { icon: '📸', name: 'Celebrity visit', at: [12, 16], len: 7, seas: [1, 1, 1, 1], like: {}, star: 1, does: 'Mr. James, the famous star, visits a few places. Fans follow him there.', say: 'Mr. James is here! Fans will follow.' },
@@ -252,12 +266,13 @@
   };
   /* Which events fit this tower today. n: how many. A quiet day is normal. Uses its own dice, never the day's. */
   const eventFits = (k, rooms) => { const e = EVENTS[k]; return !(e.need && !rooms.some(r => e.need.includes(r.type))) && !(e.floors && Math.max(0, ...rooms.map(r => r.floor)) < e.floors) && !(e.star && !rooms.some(r => !LANDMARKS[r.type])); };
+  const dryFor = (k, wx) => k !== 'heat' || !wx || wx === 'sunny' || wx === 'normal';          // no heatwave in the rain
   function pickEvents(rooms, o) {
     const g = mulberry((o.seed || 1) ^ 0x5bd1e995), q = g(), n = o.want ? o.want.length : q < 0.3 ? 0 : q < 0.8 ? 1 : 2, out = [];
     const timed = k => ({ k, h: Math.round((EVENTS[k].at[0] + g() * (EVENTS[k].at[1] - EVENTS[k].at[0])) * 4) / 4 });
-    if (o.want) return o.want.filter(k => EVENTS[k] && eventFits(k, rooms)).slice(0, 2).map(timed);
+    if (o.want) return o.want.filter(k => EVENTS[k] && eventFits(k, rooms) && dryFor(k, o.wx)).slice(0, 2).map(timed);
     for (let i = 0; i < n; i++) {
-      const pool = Object.keys(EVENTS).filter(k => eventFits(k, rooms) && EVENTS[k].seas[o.season || 0] > 0 && !(o.last || []).includes(k) && !(k === 'lift' && o.vip) && !out.some(e => e.k === k || (EVENTS[e.k].sky && EVENTS[k].sky)));
+      const pool = Object.keys(EVENTS).filter(k => eventFits(k, rooms) && !EVENTS[k].old && dryFor(k, o.wx) && EVENTS[k].seas[o.season || 0] > 0 && !(o.last || []).includes(k) && !(k === 'lift' && o.vip) && !out.some(e => e.k === k || (EVENTS[e.k].sky && EVENTS[k].sky)));
       let t = 0; for (const k of pool) t += EVENTS[k].seas[o.season || 0]; if (!t) break; let c = g() * t; for (const k of pool) if ((c -= EVENTS[k].seas[o.season || 0]) <= 0) { out.push(timed(k)); break; }
     }
     return out;
@@ -497,6 +512,13 @@
     if (d.sky) { skyCar(c, d.sky.cars[0].f); if (ART.lift) for (const p of d.sky.cars[0].riders) if (!hidden(p) && !p.vip) drawPerson(c, p, -levelOf(p) * RH); }
     if (d.infra >= 6 && d.hour > 6.3 && d.hour < 22.4) { const k = ((d.hour + 0.18) * TRAINS) % 1, q = k < 0.14 ? k / 0.14 - 1 : k < 0.4 ? 0 : k < 0.56 ? (k - 0.4) / 0.16 : null; if (q !== null) { const x0 = (q < 0 ? -q * -q : -q * q * -1) * (q < 0 ? -1 : 1) * 1500, y = 2 * RH - 4; c.save(); c.beginPath(); c.rect(-10, RH, TW + 20, RH); c.clip(); for (let i = 0; i < 4; i++) { const x = 60 + i * 290 + x0; R(c, x, y - 45, 284, 41, TRAIN[1], 7); for (const q of [30, 60, 220, 250]) C(c, x + q, y - 2, 5, '#232a3a'); R(c, x, y - 15, 284, 7, TRAIN[0]); for (let j = 0; j < 5; j++) R(c, x + 14 + j * 54, y - 40, 38, 19, '#26324a', 3), R(c, x + 16 + j * 54, y - 38, 34, 15, '#ffe9a8', 2); } c.restore(); } }
   }
+  /* the season and the weather that are shown: those of the running day, otherwise those chosen for the class */
+  let idleWx = 'normal'; const wxNow = () => (day ? day.wxk : idleWx), seasonNow = () => (day ? day.season : cls ? cls.season || 0 : 1) % 4;
+  /* a soft edge of snow from a to b, standing on y */
+  function snowCap(c, a, b, y, h, seed) {
+    c.fillStyle = '#c9d8e8'; c.beginPath(); capPath(c, a, b, y + 2, h, seed); c.fill(); c.fillStyle = '#fcfeff'; c.beginPath(); capPath(c, a, b, y, h, seed); c.fill();
+  }
+  function capPath(c, a, b, y, h, seed) { c.moveTo(a, y); let i = seed * 3; c.lineTo(a, y - h * 0.5); for (let x = a; x < b; i++) { const w = 34 + (i * 29) % 38, e = Math.min(b, x + w); c.quadraticCurveTo((x + e) / 2, y - h * (1.05 + ((i * 17) % 9) / 16), e, y - h * (e === b ? 0.5 : 0.72)); x = e; } c.lineTo(b, y); }
   function drawTower() {
     const c = lctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, layer.width, layer.height); world(c);
     const top = topFloor(), roofY = -(top + 1) * RH, far = 3000;
@@ -504,8 +526,10 @@
     if (ART.ground) { R(c, -far, 0, far * 2, GROUND + 400, '#3c4048'); for (let x = Math.floor(-ox / scale / RW) * RW; x < (W - ox) / scale; x += RW) c.drawImage(ART.ground, x, 0, RW + 0.5, 60); } else {
     R(c, -far, 0, far * 2, GROUND + 400, '#3f4a5a'); R(c, -far, 0, far * 2, 5, '#7f8c9d');
     for (let x = -1200; x < 1900; x += 90) R(c, x, 22, 40, 3, '#cfd8dc'); }
-    const sn = cls ? (cls.season || 0) % 4 : 1, leaf = [['#ff9ecb', '#ffc1dd'], ['#2e9d57', '#3cb371'], ['#e67e22', '#f0a04b'], ['#dfeaf2', '#ffffff']][sn];
-    if (sn === 3) R(c, -far, 0, far * 2, 6, '#fff');
+    const sn = seasonNow(), wk = wxNow(), leaf = [['#ff9ecb', '#ffc1dd'], ['#2e9d57', '#3cb371'], ['#e67e22', '#f0a04b'], ['#dfeaf2', '#ffffff']][sn];
+    if (wk === 'rain1' || wk === 'rain2') { R(c, -far, 0, far * 2, GROUND + 400, wk === 'rain2' ? 'rgba(40,58,92,.42)' : 'rgba(70,92,124,.3)'); for (let x = -900, i = 0; x < 2200; x += 118, i++) { c.fillStyle = 'rgba(178,202,230,' + (wk === 'rain2' ? 0.34 : 0.24) + ')'; c.beginPath(); c.ellipse(x + (i * 37) % 60, 15 + (i * 23) % 22, 30 + (i * 13) % 26, 3.6, 0, 0, 6.3); c.fill(); } }
+    else if (wk === 'dust') R(c, -far, 0, far * 2, GROUND + 400, 'rgba(196,166,110,.3)');
+    if (wk === 'snow2') { R(c, -far, 0, far * 2, GROUND + 400, 'rgba(240,246,252,.62)'); snowCap(c, -far, far, 2, 13, 1); } else if (wk === 'snow1') { R(c, -far, 0, far * 2, GROUND + 400, 'rgba(240,246,252,.26)'); R(c, -far, 0, far * 2, 7, '#fbfdff'); } else if (sn === 3) R(c, -far, 0, far * 2, 5, '#f4f8fc');
     if (ART['tree' + sn] && ART.lamp) { for (const x of [-70, -210, -350, TW + 70, TW + 210, TW + 350]) c.drawImage(ART['tree' + sn], x - 46, -106.5, 92, 115); for (const x of [-140, TW + 136]) c.drawImage(ART.lamp, x - 10, -75, 20, 80); } else {
     for (const x of [-60, -200, -340, TW + 60, TW + 200, TW + 340]) { R(c, x - 3, -46, 6, 46, '#6d4c41'); C(c, x, -58, 22, leaf[0]); C(c, x - 14, -44, 14, leaf[1]); C(c, x + 14, -44, 14, leaf[1]); }
     for (const x of [-130, TW + 126]) { R(c, x, -64, 3, 64, '#455a64'); R(c, x - 6, -68, 15, 5, '#ffe9a8', 2); } }
@@ -541,6 +565,8 @@
     /* roof */
     if (ART.roof) { R(c, -16, roofY - 5, TW + 32, 5, '#c9ced6'); R(c, -16, roofY - 1, TW + 32, 1, '#8d939e'); c.drawImage(ART.roof, -16, roofY - 5 - 122, TW + 32, 122); } else {
     R(c, -16, roofY - 12, TW + 32, 12, K('#3d4166', '#7d838c'), 3); R(c, LX - 8, roofY - 34, LW + 16, 24, K('#565b82', '#c4c9d0'), 3); R(c, LX + LW / 2 - 2, roofY - 70, 4, 38, K('#9aa0c8', '#59606e')); C(c, LX + LW / 2, roofY - 72, 4, '#ff6b6b'); }
+    if (ART.roof && ART['tree' + sn]) for (const q of [0.17, 0.375, 0.6, 0.795]) for (const k of [-34, 34]) c.drawImage(ART['tree' + sn], TW * q + k - 31, roofY - 14 - 78, 62, 78);      // the roof garden shows the season
+    if (wk === 'snow1' || wk === 'snow2') { snowCap(c, -16, TW + 16, roofY - 18, wk === 'snow2' ? 15 : 6, 0); if (ART.roof) snowCap(c, LX - 14, LX + LW + 14, roofY - 47, wk === 'snow2' ? 11 : 5, 0); }
     if (infra >= 7) { const px = HELI_X, w = 150, y = roofY - PAD_H; for (const q of [-58, -20, 20, 58]) R(c, px + q - 3, y, 6, PAD_H - 5, '#59606e'); R(c, px - w / 2, y - 3, w, 9, '#3a4256', 3); R(c, px - w / 2, y - 3, w, 2.5, '#ffd35a', 1); for (let k = 0; k < 5; k++) C(c, px - w / 2 + 8 + k * (w - 16) / 4, y - 5, 2.6, '#ff6b6b'); R(c, px - 14, y + 8, 28, 24, '#e8b923', 4); c.font = '800 20px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#1b1e28'; c.fillText('H', px, y + 21); c.textAlign = 'left'; }
     if (cls) {
       let i = 0, st = 0;
@@ -568,21 +594,32 @@
   function mix(a, b, t) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16); const f = s => Math.round(((p >> s) & 255) + (((q >> s) & 255) - ((p >> s) & 255)) * t); return 'rgb(' + f(16) + ',' + f(8) + ',' + f(0) + ')'; }
   const starsBg = []; for (let i = 0; i < 46; i++) starsBg.push([Math.random(), Math.random() * 0.7, Math.random() * 1.2 + 0.5]);
   const clouds = [[0.1, 0.16, 1], [0.45, 0.08, 0.7], [0.72, 0.24, 1.2], [0.9, 0.12, 0.8]];
+  const wxClock = () => (window.__wxT !== undefined ? window.__wxT : performance.now() / 1000), skyArgs = (c, night) => ({ c, W, H, t: wxClock(), kind: wxNow(), season: seasonNow(), night, low: lowFx });
+  /* what falls in front of everything outside. The rooms stay clear; only when a tall tower hides the sky, a little of it passes in front of them too */
+  function drawFront(c, night) {
+    const WX = window.H9Weather; if (!WX) return; const o = skyArgs(c, night), roof = gy - (day ? day.top + 1 : topFloor() + 1) * RH * scale, x0 = ox - 12 * scale, x1 = ox + (TW + 12) * scale;
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); if (roof < H * 0.16 && !WX_DRY.includes(o.kind)) { c.globalAlpha = 1; c.save(); c.beginPath(); c.rect(x0, Math.max(0, roof), x1 - x0, gy - Math.max(0, roof)); c.clip(); WX.fall(o, 1, 0.3); c.restore(); }
+    c.beginPath(); c.rect(0, 0, W, Math.max(0, roof)); c.rect(0, Math.max(0, roof), x0, H); c.rect(x1, Math.max(0, roof), W - x1, H); c.rect(x0, gy + 2, x1 - x0, basements() ? 1 : H); c.clip(); WX.fall(o, 1);
+    c.restore(); world(c); if (o.kind === 'rain1' || o.kind === 'rain2') { const top = -(day ? day.top + 1 : topFloor() + 1) * RH; WX.splash(o, -14, TW + 14, top - 4, 46, 0); WX.splash(o, -ox / scale, basements() ? -14 : (W - ox) / scale, 6, basements() ? 10 : 54, 26); if (basements()) WX.splash(o, TW + 14, (W - ox) / scale, 6, 10, 26); }
+  }
+  const WX_DRY = ['normal', 'sunny'];
   function drawSky(hour, drift) {
     const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
     let i = 0; while (i < SKY.length - 2 && hour >= SKY[i + 1][0]) i++;
     const a = SKY[i], b = SKY[i + 1], t = clamp((hour - a[0]) / (b[0] - a[0]), 0, 1);
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mix(a[1], b[1], t)); g.addColorStop(1, mix(a[2], b[2], t)); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const night = clamp((hour - 19) / 2, 0, 1);
-    if (night > 0) { c.fillStyle = 'rgba(255,255,255,' + (night * 0.9) + ')'; for (const s of starsBg) c.fillRect(s[0] * W, s[1] * H, s[2], s[2]); }
+    const night = clamp((hour - 19) / 2, 0, 1), WX = window.H9Weather, wk = wxNow(), o = skyArgs(c, night), sunny = WX ? WX.leftSun(wk) : 1, over = WX && WX.overcast(wk); if (WX) WX.sky(o);
+    if (night > 0 && !over && wk !== 'dust') { c.fillStyle = 'rgba(255,255,255,' + (night * 0.9) + ')'; for (const s of starsBg) c.fillRect(s[0] * W, s[1] * H, s[2], s[2]); }
     const sa = (hour - 6) / 13 * Math.PI;                         // sun arc 6h to 19h
-    if (hour < 19.5) C(c, W * 0.5 - Math.cos(sa) * W * 0.46, H * 0.62 - Math.sin(sa) * H * 0.52, 26, '#fff3b0');
-    if (hour > 19) { const ma = (hour - 19) / 9 * Math.PI; C(c, W * 0.5 - Math.cos(ma) * W * 0.46, H * 0.6 - Math.sin(ma) * H * 0.5, 20, '#eef1ff'); }
+    if (hour < 19.5 && sunny) { const x = W * 0.5 - Math.cos(sa) * W * 0.46, y = H * 0.62 - Math.sin(sa) * H * 0.52; if (WX) WX.sun(o, x, y); else C(c, x, y, 26, '#fff3b0'); }
+    if (hour > 19 && !over) { const ma = (hour - 19) / 9 * Math.PI; C(c, W * 0.5 - Math.cos(ma) * W * 0.46, H * 0.6 - Math.sin(ma) * H * 0.5, 20, '#eef1ff'); }
     if (ART.lobby) {
-      for (const k of clouds) { const x = ((k[0] + drift * 0.02 * k[2]) % 1.2) * W - 60, y = k[1] * H, s2 = k[2] * 30; for (const [dx, dy, r] of [[0, 0, 1], [1.1, -0.25, 1.25], [2.3, 0.05, 1.05], [3.3, 0.2, 0.8], [1.6, 0.3, 1.3]]) { const g2 = c.createRadialGradient(x + dx * s2, y + dy * s2, 0, x + dx * s2, y + dy * s2, r * s2); g2.addColorStop(0, 'rgba(255,255,255,' + (0.62 - night * 0.45) + ')'); g2.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g2; c.fillRect(x + (dx - r) * s2, y + (dy - r) * s2, 2 * r * s2, 2 * r * s2); } }
+      if (WX && wk !== 'normal' && wk !== 'sunny') WX.back(o); else for (const k of wk === 'sunny' ? clouds.slice(0, 2) : clouds) { const x = ((k[0] + drift * 0.02 * k[2]) % 1.2) * W - 60, y = k[1] * H, s2 = k[2] * 30; for (const [dx, dy, r] of [[0, 0, 1], [1.1, -0.25, 1.25], [2.3, 0.05, 1.05], [3.3, 0.2, 0.8], [1.6, 0.3, 1.3]]) { const g2 = c.createRadialGradient(x + dx * s2, y + dy * s2, 0, x + dx * s2, y + dy * s2, r * s2); g2.addColorStop(0, 'rgba(255,255,255,' + (0.62 - night * 0.45) + ')'); g2.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g2; c.fillRect(x + (dx - r) * s2, y + (dy - r) * s2, 2 * r * s2, 2 * r * s2); } }
+      if (WX && (wk === 'normal' || wk === 'sunny')) WX.fall(o, 0);
       const low = mix(a[2], b[2], t), far = low.startsWith('rgb') ? low : low; world(c);
-      c.globalAlpha = 0.55; c.fillStyle = far; c.fillRect(-3000, -60, 6000, 60);
-      for (let pass = 0; pass < 2; pass++) { c.globalAlpha = 1; c.fillStyle = pass ? 'rgba(58,80,112,' + (0.3 + night * 0.35) + ')' : 'rgba(80,106,142,' + (0.17 + night * 0.3) + ')';
+      const mist = { rain1: 0.62, rain2: 0.5, snow1: 0.55, snow2: 0.3, dust: 0.45 }[wk] || 1;
+      if (mist === 1) { c.globalAlpha = 0.55; c.fillStyle = far; c.fillRect(-3000, -60, 6000, 60); }
+      for (let pass = 0; pass < 2; pass++) { c.globalAlpha = 1; c.fillStyle = pass ? 'rgba(58,80,112,' + (0.3 + night * 0.35) * mist + ')' : 'rgba(80,106,142,' + (0.17 + night * 0.3) * mist + ')';
         for (let i = -14; i < 26; i++) { const r1 = Math.abs(Math.sin(i * 12.9898 + pass * 7.1) * 43758.5453) % 1, r2 = Math.abs(Math.sin(i * 78.233 + pass * 3.3) * 43758.5453) % 1, bw = 70 + r1 * 90, bh = (pass ? 90 : 170) + r2 * (pass ? 190 : 300), bx = i * 128 + pass * 61 + r2 * 40; c.fillRect(bx, -bh, bw, bh); if (night > 0 && !lowFx) { const f = c.fillStyle; c.fillStyle = 'rgba(255,214,130,' + night * 0.55 + ')'; for (let k = 0; k < 9; k++) { const q = Math.abs(Math.sin(i * 31.7 + k * 57.3 + pass * 11) * 9999) % 1, q2 = Math.abs(Math.sin(i * 17.1 + k * 91.7 + pass * 5) * 9999) % 1; c.fillRect(bx + 8 + Math.floor(q * (bw - 20) / 12) * 12, -bh + 12 + Math.floor(q2 * (bh - 40) / 16) * 16, 6, 8); } c.fillStyle = f; } if (r1 > 0.55) c.fillRect(bx + bw * 0.3, -bh - 16, bw * 0.4, 16); } }
       c.globalAlpha = 1; c.setTransform(dpr, 0, 0, dpr, 0, 0); return; }
     c.fillStyle = 'rgba(255,255,255,' + (0.85 - night * 0.6) + ')';
@@ -709,6 +746,7 @@
     if (p.sleep && !p.bed && (h > 19 || p.key === 'traveler' && !had.checkin)) { had.checkin = 1; if (p.key === 'traveler' && h < 18.5 && rand() < 0.35) return { why: 'visit' }; return { t: BEDS, why: 'sleep' }; }
     if (p.stops <= 0 || h > 21.8) return null;
     if (!had.lunch && h > 11.3 && h < 14 && rand() < 0.35) { had.lunch = 1; return { t: LUNCH, why: 'lunch' }; }
+    if (day.wx.hot && !had.hot && h > 9) { had.hot = 1; if (rand() < day.wx.hot) return { t: ['restaurant', 'fastfood', 'sushi'], why: 'warm' }; }
     if (!had.dinner && h > 17.7 && h < 20.8 && rand() < 0.3) { had.dinner = 1; return { t: ['restaurant', 'sushi', 'fastfood', 'skyrest'], why: 'dinner' }; }
     return { why: 'visit' };
   }
@@ -745,8 +783,8 @@
     const d = day, r = p.homeRoom, rent = rentOf(r); p.rent = rent; feel(p, r, true); p.trip.push([d.hour, r.id, 'home']); d.visits[r.id] = (d.visits[r.id] || 0) + 1; d.buys[r.id] = (d.buys[r.id] || 0) + 1; d.income[r.id] = (d.income[r.id] || 0) + rent; d.total++; d.cash += rent;
     if (d.onEvent) d.onEvent('pay', r); if (!d.headless) d.pops.push({ x: p.x, y: -r.floor * RH - 34, t: 0, txt: 'rent +$' + rent, vip: false, bad: false, col: roomOpts(r).color });
   }
-  Object.assign(econ, { HOMES, JOBS, residentOf, livingIn });
-  const WHY = { snack: 'wants a late snack', rest: 'wants a quiet hour at home', coffee: 'wants a coffee before work', work: 'has work to do', lunch: 'is hungry, it is lunchtime', after: 'finished work and wants some fun', breakfast: 'slept here and wants breakfast', sleep: 'needs a bed for the night', dinner: 'wants dinner', visit: 'felt like it', back: 'liked it last time and came back', other: 'the first choice was full', event: 'came for a special event' };
+  Object.assign(econ, { dryFor, HOMES, JOBS, residentOf, livingIn });
+  const WHY = { warm: 'is cold and wants something hot', snack: 'wants a late snack', rest: 'wants a quiet hour at home', coffee: 'wants a coffee before work', work: 'has work to do', lunch: 'is hungry, it is lunchtime', after: 'finished work and wants some fun', breakfast: 'slept here and wants breakfast', sleep: 'needs a bed for the night', dinner: 'wants dinner', visit: 'felt like it', back: 'liked it last time and came back', other: 'the first choice was full', event: 'came for a special event' };
   function reason(p, r, why) {
     const L = p.last && LINKS[p.last.type]; if (why === 'visit' && L && L[r.type]) return 'fancied it after the ' + low(p.last.type);
     if (why === 'visit') return p.last && p.last.floor === r.floor ? 'it is on the same floor' : (r.rep || 60) >= 72 ? 'heard good things about it' : p.prof.like[r.type] >= 1.4 ? 'loves this kind of place' : 'felt like a look';
@@ -783,10 +821,10 @@
   }
   const HELI_X = LX + LW + 330, BUS_X = LX + LW + 200, CAR_X = LX - 70, carX = d => (d.infra >= 4 ? LX - 330 : CAR_X), isOn = e => day.hour >= e.h && day.hour < e.h + e.def.len, evOn = k => day && day.ev.find(e => e.k === k && isOn(e));
   function stepEvents() {
-    const d = day; let m = null; d.em = null;
+    const d = day; let m = d.wx.like ? Object.assign({}, d.wx.like) : null; d.em = null;
     for (const e of d.ev) {
       const on = isOn(e); if (on && !e.told) { e.told = true; if (d.onEvent) d.onEvent('event', e); }
-      if (e.def.out) d.cars[d.cars.length - 1].out = on; if (on) { m = m || {}; for (const t in e.def.like) m[t] = (m[t] || 1) * e.def.like[t]; }
+      if (e.def.out) d.cars[d.cars.length - 1].out = on; if (on && dryFor(e.k, d.wxk)) { m = m || {}; for (const t in e.def.like) m[t] = (m[t] || 1) * e.def.like[t]; }
     }
     if (m || Object.keys(d.hot).length) d.em = m || {};
   }
@@ -799,6 +837,8 @@
   function leaveRoom(p) {
     const r = p.inRoom; if (p.res && r === p.homeRoom && !p.rent) payRent(p); if (r) { day.occ[r.id] -= p.size; p.inRoom = null; p.last = r; p.done[r.type] = 1; }
     if (!p.vip && p.mood !== null) { if (p.mood < 0.33 && rand() < 0.5) p.stops = 0; else if (p.mood > 0.75 && rand() < 0.25) p.stops++; }      // a bad stop can end the trip, a great one makes it longer
+    if (!p.vip && !p.res && day.wx.bed && !p.sleep && day.hour > 15 && rand() < day.wx.bed && day.rooms.some(x => BEDS.includes(x.type))) p.sleep = true;      // too much snow to go home
+    if (!p.vip && !p.res && p.stops <= 0 && !p.dry && day.wx.stay) { p.dry = 1; if (rand() < day.wx.stay) { p.stops++; day.wxs.stay += p.size; } }      // stays inside a little longer
     if (!p.vip && !p.dry && evOn('rain')) { p.dry = 1; if (rand() < 0.55) { p.stops++; evOn('rain').stay += p.size; } }                      // nobody likes to go out into the rain
     nextStop(p); p.state = 'walk';
   }
@@ -890,7 +930,7 @@
   /* how a visitor liked a room: builds the room's reputation, tomorrow's returning customers and the thoughts shown on a click */
   function feel(p, r, buys) {
     const d = day, M = d.meta[r.id], T = ALL[r.type], P = p.prof || {}, sf = T.seas[d.season], stress = stressOf(p), tags = [], cd = econ.condOf(r); p.waited = 0;
-    let sat = 0.5 + fxOf(r).sat + (sf - 1) * 0.3 * (sf < 1 ? fxOf(r).slow : 1) + rnd(-0.12, 0.12);
+    let sat = 0.5 + fxOf(r).sat + (sf - 1) * 0.3 * (sf < 1 ? fxOf(r).slow : 1) + rnd(-0.12, 0.12) + (HOMES.includes(r.type) ? 0 : d.wx.mood || 0); const wl = wxLike(d.wxk, r.type);
     if (M.noisy) { sat -= P.calm ? 0.28 : 0.2; tags.push(['noise', 3]); }
     if (p.queued) { sat -= 0.08; tags.push(['crowd', 2]); p.queued = false; } else if (d.occ[r.id] > 0.9 * d.seats[r.id] && d.seats[r.id] > 6 && !BEDS.includes(r.type) && !HOMES.includes(r.type) && r.type !== 'office') { sat -= 0.08; tags.push(['crowd', 2]); }
     if (p.carry === 'flowers' && ['restaurant', 'sushi', 'skyrest', 'wedding', 'ballroom', 'lounge'].includes(r.type)) sat += 0.06;      // a date with flowers goes well
@@ -898,7 +938,7 @@
     if (cd < 60) { sat -= cd < 30 ? 0.16 : 0.07; tags.push(['worn', 3]); }
     if (P.hope && r.level < P.hope) { sat -= 0.1; tags.push(['value', 2]); }
     if (!buys && !p.vip) tags.push(['price', 2]);
-    if (sf >= 1.3) tags.push(['seasonUp', 2]); else if (sf <= 0.9) tags.push(['seasonDown', 2]);
+    if (sf >= 1.3) tags.push(['seasonUp', 2]); else if (sf <= 0.9) tags.push(['seasonDown', 2]); if (wl >= 1.3) tags.push(['up-' + d.wxk, 2.5]); else if (wl <= 0.8) tags.push(['dn-' + d.wxk, 1.5]);
     if (M.view) { sat += 0.06; tags.push(['view', 1.5]); }
     if (M.street) tags.push(['street', 1]);
     if (p.came === r) { sat += 0.05; tags.push(['back', 3]); }
@@ -908,7 +948,7 @@
     if (!T.lm && r.level === 1 && !r.minors) tags.push(['plain', 1.5]);
     tags.push(['nice', 1]);
     /* what they say must fit their mood */
-    const grumble = ['noise', 'crowd', 'lift', 'worn', 'value', 'price', 'seasonDown', 'plain'], happy = clamp(sat, 0, 1); if (!p.vip) for (const t of tags) if (happy >= 0.6 ? grumble.includes(t[0]) : happy < 0.4 ? !grumble.includes(t[0]) : false) t[1] = 0;
+    const grumble = ['noise', 'crowd', 'lift', 'worn', 'value', 'price', 'seasonDown', 'plain', 'dn-' + d.wxk], happy = clamp(sat, 0, 1); if (!p.vip) for (const t of tags) if (happy >= 0.6 ? grumble.includes(t[0]) : happy < 0.4 ? !grumble.includes(t[0]) : false) t[1] = 0;
     if (happy < 0.4 && !p.vip && !tags.some(t => t[1])) tags.push(['plain', 1]);
     let tot = 0; for (const t of tags) tot += t[1]; let k = rand() * tot, tag = 'nice'; for (const t of tags) if (t[1]) { tag = t[0]; break; } for (const t of tags) { k -= t[1]; if (t[1] && k <= 0) { tag = t[0]; break; } }
     sat = clamp(sat, 0, 1); p.mood = sat;
@@ -969,10 +1009,16 @@
     if ((nf - ni) * c.dir >= 0) { c.f = clamp(ni, 0, bk.top); if (stopsAt(c, c.f)) service(c, c.f); return; }
     c.f = nf;
   }
+  /* a change of weather or season, from this step on. It is written down in the day's plan, so a day that is finished later or watched again comes out the same */
+  function setWx(d, x) {
+    d.wxk = WEATHER[x[1]] ? x[1] : 'normal'; d.wx = wxOf(d.wxk); d.calm = d.calm0 * (d.wx.calm || 1); if (!d.wxs.seen.includes(d.wxk)) d.wxs.seen.push(d.wxk);
+    if (x[2] !== d.season) { d.season = x[2]; for (const r of d.rooms) d.app[r.id] = econ.appeal(r, d.season, d.rooms, d.gold.includes(r.id)).m; }
+  }
   function stepDay(dt) {
     const d = day; d.step++; d.t = d.step * SIM_DT; d.hour = 6 + 18 * d.step / SIM_STEPS;
-    if (d.ev.length) stepEvents();
-    while (d.nextIn < d.plan.length && d.plan[d.nextIn].h <= d.hour) arrive(d.plan[d.nextIn++]);
+    while (d.wxs.next.length && d.wxs.next[0][0] <= d.step) setWx(d, d.wxs.next.shift());
+    if (d.ev.length || d.wx.like) stepEvents(); else d.em = null;
+    while (d.nextIn < d.plan.length && d.plan[d.nextIn].h <= d.hour) { const a = d.plan[d.nextIn++]; if (d.wx.crowd && !a.home && !a.ev && rand() >= d.wx.crowd) { d.wxs.away += PROFILES[a.key].size || 1; if (a.back) d.back--; } else arrive(a); }
     if (d.vip && !d.vip.told && d.hour >= d.vip.tell) { d.vip.told = true; if (d.onEvent) d.onEvent('vipComing', d.vip.at); }
     if (d.vip && !d.vip.done && d.hour >= d.vip.at) { d.vip.done = true; vipArrives(d.vip.plan); if (d.onEvent) d.onEvent('vipHere'); }
     const hh = Math.floor(d.hour); if (hh !== d.lastHour) { d.lastHour = hh; if (d.onEvent) d.onEvent('hour', hh); }
@@ -1074,6 +1120,9 @@
     for (const e of day.ev) if (isOn(e) && !e.def.out) for (const r of day.rooms) {      // a badge on every room that this event helps
       if ((e.def.like[r.type] || 1) < 1.3 && !(e.rooms.includes(r.id))) continue; const x = slotX(r.slot) + RW * spanOf(r) / 2 + (e === day.ev[1] ? 26 : 0), y = -(r.floor + 1) * RH + 13 + Math.sin(day.t * 3 + r.slot) * 1.5; c.globalAlpha = evK(e); C(c, x, y, 12, '#ffffff'); C(c, x, y, 10.5, BOARD[e.k]); c.font = '14px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(e.def.icon, x, y + 1); c.textAlign = 'left'; c.globalAlpha = 1;
     }
+    if (day.wx.like) for (const r of day.rooms) {                    // a small badge on every room that people want in this weather
+      if (wxLike(day.wxk, r.type) < 1.3) continue; const x = slotX(r.slot) + RW * spanOf(r) / 2 - (day.ev.some(isOn) ? 26 : 0), y = -(r.floor + 1) * RH + 25 + Math.sin(day.t * 2 + r.slot) * 1.2; C(c, x, y, 10.5, '#ffffff'); C(c, x, y, 9.2, day.wx.col); c.font = '12px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(day.wx.icon, x, y + 1); c.textAlign = 'left';
+    }
     if (day.infra >= 7) drawHeli(c); const d = day, below = d.infra >= 4; if (below) { c.save(); c.beginPath(); c.rect(-12, 3, TW + 24, RH - 4); c.clip(); } drawCars(c, d, below ? RH - 3 : GROUND - 5); if (below) c.restore();
   }
   /* the helicopter of Mr. James lands on the roof, waits and flies away again */
@@ -1103,7 +1152,7 @@
     if (p.state === 'out') return;
     if (p.state === 'in' && p.inRoom && (p.inRoom.type === 'ballroom' || p.inRoom.type === 'wedding' && day.hour > 19) && !p.vip && !lowFx) { const q = day.t * 1.6 + p.n, o = Object.assign({}, p, { x: p.x + Math.sin(q) * 13, face: Math.cos(q) > 0 ? 1 : -1 }); return drawPerson(c, o, y - Math.abs(Math.sin(q * 2)) * 2.5); }
     if (p.star) { escort(c, p); drawPerson(c, p, y); if (!lowFx) for (let i = 0; i < 3; i++) { const q = Math.sin(day.t * (5.3 + i) + i * 2.1); if (q > 0.86) star(c, p.x + [-34, 30, 44][i], y - 34 - i * 5, 11, '#ffffff'); } return; }
-    if (p.floor === 0 && (p.x < -14 || p.x > TW + 14) && evOn('rain')) { drawPerson(c, p, y); c.fillStyle = p.cloth; c.beginPath(); c.arc(p.x, y - 50, 17, Math.PI, 0); c.fill(); R(c, p.x - 0.8, y - 50, 1.6, 26, '#2b2f3a'); return; }
+    if (p.floor === 0 && (p.x < -14 || p.x > TW + 14) && (evOn('rain') || ['rain1', 'rain2', 'snow2'].includes(day.wxk))) { drawPerson(c, p, y); c.fillStyle = p.cloth; c.beginPath(); c.arc(p.x, y - 50, 17, Math.PI, 0); c.fill(); R(c, p.x - 0.8, y - 50, 1.6, 26, '#2b2f3a'); return; }
     const col = p.state === 'in' && p.inRoom && p.n % 5 && TABLE[p.inRoom.type]; if (p.state === 'in' && asleep(p)) return;
     if (!col) return drawPerson(c, p, y);
     c.save(); c.beginPath(); c.rect(p.x - 40, y - 80, 80, 68); c.clip(); drawPerson(c, p, y + 6); c.restore(); R(c, p.x - 1.5, y - 14, 3, 9, '#4a4038'); R(c, p.x - 7, y - 6, 14, 2, '#4a4038', 1); R(c, p.x - 14, y - 16, 28, 5, col, 2); R(c, p.x - 13, y - 16, 26, 2.5, 'rgba(255,255,255,.35)', 1); if (TABLE[p.inRoom.type] === TABLE.restaurant || p.inRoom.type === 'sushi') { R(c, p.x - 5, y - 18, 10, 2, '#fff', 1); C(c, p.x, y - 18.5, 2.2, '#d9713a'); }
@@ -1124,9 +1173,11 @@
     view: ['Wow, look at the view from up here!', 'You can see the whole city from this floor!'], back: ['I told you I’d come back!', 'Same place, same smile. I love it here.'], handy: ['{L} first, then {T}. What a good day!', 'Everything I need is on one floor.'],
     gymfood: ['I came here to exercise, but then I smelled the food.'], shopping: ['That was supposed to be a five-minute shopping trip.', 'I only came in for one thing, and that was three hours ago.'], broke: ['I promised myself I wouldn’t spend any more money today.', 'I think I spent my lunch money.'], brokearcade: ['I accidentally spent my entire salary at the arcade.'],
     price: ['It’s lovely, but it’s a bit too expensive for me.', 'Maybe after payday.'], noise: ['Why is there {N} next to my room?', 'Can somebody turn that down, please?'], lift: ['I’ve been waiting for this elevator forever.', 'Next time I’ll take the stairs.'],
-    full: ['I couldn’t get a seat. Maybe tomorrow.', 'It’s full again! It must be good.'], fullfood: ['This restaurant really needs more tables.'], worn: ['It’s nice here, but it needs a good clean.'], night: ['Good night! See you at breakfast.'], morning: ['Good morning! What’s for breakfast?', 'I can walk to work from here!']
+    full: ['I couldn’t get a seat. Maybe tomorrow.', 'It’s full again! It must be good.'], fullfood: ['This restaurant really needs more tables.'], worn: ['It’s nice here, but it needs a good clean.'], night: ['Good night! See you at breakfast.'],
+    'wx-sunny': ['What a beautiful day!', 'Sunshine makes everything better.', 'I should have brought my sunglasses.'], 'wx-dust': ['At last, some clean air!', 'I’m not going back out in that dust.', 'Even my glasses are dusty.'], 'wx-rain1': ['I love the sound of rain from in here.', 'A little rain, a warm drink. Perfect.', 'Rainy days are for staying in.'],
+    'wx-rain2': ['Listen to that rain! I’m staying.', 'My umbrella gave up. I didn’t.', 'We can wait for the storm in here.'], 'wx-snow1': ['It’s snowing! Look, look!', 'My hands are warm again.', 'Snow makes the whole city quiet.'], 'wx-snow2': ['The snow is up to my knees out there!', 'Something hot, please. Very hot!', 'I think I’ll stay here tonight.'], morning: ['Good morning! What’s for breakfast?', 'I can walk to work from here!']
   };
-  const RARE = { morning: 0.8, noise: 1, full: 1, fullfood: 1, brokearcade: 1, gymfood: 1, view: 1, night: 1, lift: 0.7, worn: 0.6, back: 0.6, shopping: 0.8, broke: 0.7, handy: 0.5, price: 0.4, good: 0.35 };
+  const RARE = { 'wx-sunny': 0.6, 'wx-dust': 0.6, 'wx-rain1': 0.6, 'wx-rain2': 0.6, 'wx-snow1': 0.6, 'wx-snow2': 0.6, morning: 0.8, noise: 1, full: 1, fullfood: 1, brokearcade: 1, gymfood: 1, view: 1, night: 1, lift: 0.7, worn: 0.6, back: 0.6, shopping: 0.8, broke: 0.7, handy: 0.5, price: 0.4, good: 0.35 };
   const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   function hear(p, r, kind) {
     const d = day; if (d.headless || d.test || p.vip || d.speed > 1 || hidden(p)) return; const T = d.talk || (d.talk = { live: [], used: {}, by: {}, next: 1.2, n: 0, rng: mulberry(d.rooms.length * 977 + d.plan.length) });
@@ -1144,6 +1195,7 @@
     if (tag === 'noise' || tag === 'lift' || tag === 'worn') return hear(p, r, tag); if (!buys) return hear(p, r, 'price');
     if (r.type === 'arcade' && p.money - price < 6 && paid > 1) return hear(p, r, 'brokearcade'); if (p.money - price < 5 && paid > 1) return hear(p, r, 'broke');
     if (lt === 'gym' && ['bakery', 'cafe', 'restaurant', 'sushi'].includes(r.type)) return hear(p, r, 'gymfood'); if (tag === 'view') return hear(p, r, 'view'); if (tag === 'back') return hear(p, r, 'back');
+    if (wxLike(day.wxk, r.type) >= 1.3 && p.n % 3 === 0 && sat >= 0.5) return hear(p, r, 'wx-' + day.wxk);
     if (sat >= 0.6 && paid > 2 && p.trip.length && day.hour - p.trip[0][0] > 3) return hear(p, r, 'shopping'); if (sat >= 0.6 && lt && p.last.floor === r.floor && paid && T_day.has(r.type)) return hear(p, r, 'handy'); if (sat >= 0.62) hear(p, r, 'good');
   }
   const T_day = new Set(['cafe', 'shop', 'bookshop', 'restaurant', 'bakery', 'sushi', 'cinema', 'spa', 'pool']);
@@ -1163,7 +1215,7 @@
   function drawDay() {
     day.every = Math.max(1, Math.ceil(day.people.length / (lowFx ? 60 : 170)));
     const d = day, c = ctx;
-    drawSky(d.hour, d.t); drawWeather(c);
+    drawSky(d.hour, d.t); if (dryFor('heat', d.wxk)) drawWeather(c);
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(layer, 0, 0); world(c);
     stageRooms(c, d.lastDraw === undefined ? 1 : clamp(d.clock - d.lastDraw, 0, 0.3)); d.lastDraw = d.clock || 0;
     drawMoving(c); drawEventBack(c);
@@ -1175,7 +1227,7 @@
     let vp = null; for (const p of d.people) { if (p.vip) { vp = p; continue; } if ((ART.lift && p.state === 'ride') || hidden(p)) continue; drawVisitor(c, p, -levelOf(p) * RH); }
     drawCleaners(c);
     if (vp) { escort(c, vp); drawPerson(c, vp, -levelOf(vp) * RH); }   // Mr. James is drawn in front
-    drawStreet(c);
+    drawStreet(c); drawFront(c, clamp((d.hour - 19) / 2, 0, 1));
     const night = clamp((d.hour - 18.6) / 2.2, 0, 1);
     if (night > 0) {
       // darkness everywhere except in the rooms with their lights on, which get a warm glow
@@ -1200,12 +1252,16 @@
     if (!ctx) return;
     layout(); drawTower();
     if (day) { drawDay(); return; }
-    drawSky(10.5, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer, 0, 0);
+    paintIdle();
     if (flashId && cls) {
       const r = cls.rooms.find(q => q.id === flashId);
       if (r) { world(ctx); ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 + 0.5 * Math.sin(flashT * 12)) + ')'; ctx.lineWidth = 5; ctx.strokeRect(slotX(r.slot) - 1, -(r.floor + 1) * RH - 1, RW * spanOf(r) + 2, RH); }
     }
   }
+  function paintIdle() { drawSky(10.5, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer, 0, 0); drawFront(ctx, 0); }
+  /* between two days only the weather moves: the tower itself is not drawn again. 24 pictures a second, none while a window covers the view, the page is hidden or Simple effects are on */
+  const moving = () => !!(ctx && cls && !day && !lowFx && !flashId && !document.hidden && window.H9Weather && window.H9Weather.moves(idleWx, seasonNow()));
+  let idleAt = 0; function idleTick(now) { requestAnimationFrame(idleTick); if (now - idleAt < 40 || !moving() || document.querySelector('#modalRoot .veil') || !layer.width) return; idleAt = now; paintIdle(); }
   function flash(id) {
     flashId = id; flashT = 0; const t0 = performance.now();
     const tick = now => { if (flashId !== id || day) return; flashT = (now - t0) / 1000; if (flashT > 1.3) { flashId = null; redraw(); return; } redraw(); requestAnimationFrame(tick); };
@@ -1255,13 +1311,14 @@
     } finally { day = keep; }
   }
   function makeDay(rooms, opts) {
-    const infra = opts.infra || 0, season = opts.season || 0, app = {}, meta = {}, gold = opts.gold || []; let w = 0, top = 1;
+    const infra = opts.infra || 0, season = Array.isArray(opts.wx) && opts.wx[0] ? opts.wx[0][2] : opts.season || 0, app = {}, meta = {}, gold = opts.gold || []; let w = 0, top = 1;
     for (const r of rooms) { const a = econ.appeal(r, season, rooms, gold.includes(r.id)).m; app[r.id] = a; if (!HOMES.includes(r.type)) w += a; meta[r.id] = econ.meta(r, rooms); top = Math.max(top, r.floor); }
     for (const r of rooms) if (ALL[r.type].noise > 0) meta[r.id].loud = true;
     const d = { ev: (opts.ev || []).filter(e => EVENTS[e.k]).map(e => ({ k: e.k, h: e.h, def: EVENTS[e.k], n: 0, v: 0, away: 0, stay: 0, rooms: [], told: false })), hot: {}, em: null, review: null, rng: mulberry(opts.seed || 1), step: 0, t: 0, hour: 6, made: 0, bodies: 0, kinds: {}, every: 1, season, meta, occ: {}, seats: {}, votes: {}, buys: {}, full: {}, lost: {}, flow: {}, night: {}, again: {}, gaveUp: 0, plan: [], nextIn: 0, sat: {}, tags: {}, rooms, app, people: [], pops: [], visits: {}, income: {}, cash: 0, total: 0, top, headless: true,
-      infra, calm: infra >= 1 ? 1.3 : 1, cols: CARS + (infra >= 2 ? 1 : 0), used: { esc: 0, sky: 0, car: 0, metro: 0 }, at: liftX, want: Math.round(crowdFor(w) * (opts.buzz || 1) * CROWD[infra] * (rooms.some(r => ALL[r.type].rare === 1) ? 1.18 : 1) * (rooms.some(r => ALL[r.type].rare === 2) ? 1.22 : 1)), q: [], cap: liftCap(crowdFor(w)), back: 0, liftSpeed: liftSpeed(top), cars: Array.from({ length: carsFor(top) + (infra >= 2 ? 1 : 0) }, (_, i) => ({ i, f: 0, dir: 1, pause: 0, riders: [], jobs: [] })), vip: null, vipRes: [], lastHour: 6, onEvent: null };
+      infra, calm: infra >= 1 ? 1.3 : 1, calm0: infra >= 1 ? 1.3 : 1, gold, wx: WEATHER.normal, wxk: 'normal', wxs: { next: [], seen: [], away: 0, stay: 0 }, cols: CARS + (infra >= 2 ? 1 : 0), used: { esc: 0, sky: 0, car: 0, metro: 0 }, at: liftX, want: Math.round(crowdFor(w) * (opts.buzz || 1) * CROWD[infra] * (rooms.some(r => ALL[r.type].rare === 1) ? 1.18 : 1) * (rooms.some(r => ALL[r.type].rare === 2) ? 1.22 : 1)), q: [], cap: liftCap(crowdFor(w)), back: 0, liftSpeed: liftSpeed(top), cars: Array.from({ length: carsFor(top) + (infra >= 2 ? 1 : 0) }, (_, i) => ({ i, f: 0, dir: 1, pause: 0, riders: [], jobs: [] })), vip: null, vipRes: [], lastHour: 6, onEvent: null };
     if (infra >= 5) d.sky = { q: [], cap: d.cap, liftSpeed: d.liftSpeed * 1.8, top, from: expressFrom(top), at: () => EXPRESS_X, cars: [{ i: 0, f: 0, dir: 1, pause: 0, riders: [], jobs: [] }] };
     for (const r of rooms) d.seats[r.id] = econ.seats(r);
+    d.wxs.next = (Array.isArray(opts.wx) ? opts.wx : [[0, opts.wx || 'normal', season]]).map(x => x.slice()); while (d.wxs.next.length && d.wxs.next[0][0] <= 0) setWx(d, d.wxs.next.shift());
     /* the owner and the famous star are both Mr. James: when both would come on one day, his one visit does both jobs and the fans follow it */
     const others = rooms.filter(r => r.type !== 'jamesoffice');      // he does not visit his own office
     if (opts.vip && others.length && (!opts.inspect || (opts.vipPlan || []).some(id => others.some(r => r.id === id)))) d.starBoss = d.ev.find(e => e.def.star) || null;
@@ -1275,7 +1332,7 @@
     return d;
   }
   function resultOf(d) {
-    const res = { visits: d.visits, buys: d.buys, income: d.income, total: d.total, people: d.made, kinds: d.kinds, back: d.back, full: d.full, lost: d.lost, gaveUp: d.gaveUp, used: d.used, night: d.night, live: d.rooms.reduce((n, r) => n + livingIn(r), 0), sat: {}, tags: {}, loyal: {}, flow: [], vip: d.vip && d.vip.done ? d.vipRes : null, ev: d.ev.map(e => ({ k: e.k, h: e.h, n: e.n, v: e.v, away: e.away, stay: e.stay, rooms: e.rooms })), review: d.review };
+    const res = { visits: d.visits, buys: d.buys, income: d.income, total: d.total, people: d.made, kinds: d.kinds, back: d.back, full: d.full, lost: d.lost, gaveUp: d.gaveUp, used: d.used, night: d.night, live: d.rooms.reduce((n, r) => n + livingIn(r), 0), sat: {}, tags: {}, loyal: {}, flow: [], vip: d.vip && d.vip.done ? d.vipRes : null, ev: d.ev.map(e => ({ k: e.k, h: e.h, n: e.n, v: e.v, away: e.away, stay: e.stay, rooms: e.rooms })), review: d.review, season: d.season, wx: { k: d.wxk, seen: d.wxs.seen, away: d.wxs.away, stay: d.wxs.stay } };
     for (const id in d.votes) { res.sat[id] = d.sat[id] / d.votes[id]; const tg = d.tags[id] || {}; res.tags[id] = Object.keys(tg).sort((a, b) => tg[b] - tg[a]).slice(0, 3); }
     for (const id in d.again) { const n = Math.round(clamp(d.again[id] * 0.12, 0, (d.visits[id] || 0) * 0.2)); if (n) res.loyal[id] = n; }
     res.flow = Object.keys(d.flow).map(k => k.split('>').concat(d.flow[k])).sort((a, b) => b[2] - a[2]).slice(0, 6);
@@ -1328,7 +1385,7 @@
       cv = canvas; ctx = cv.getContext('2d'); layer = document.createElement('canvas'); lctx = layer.getContext('2d'); onChange = change;
       cv.addEventListener('wheel', e => { if (!maxScroll) return; e.preventDefault(); scroll = clamp(scroll + (e.deltaY < 0 ? 60 : -60), 0, maxScroll); redraw(); }, { passive: false });
       let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(redraw, 120); });
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw); requestAnimationFrame(idleTick);
     },
     setClass(c) { if (cls !== c) scroll = 0; cls = c; redraw(); },
     select(id) { selId = id; redraw(); },
@@ -1356,6 +1413,10 @@
       const r = insp.r, n = day.visits[r.id] || 0;
       return { room: r, visits: n, income: day.income[r.id] || 0, inside: day.occ[r.id] || 0, seats: day.seats[r.id], full: day.full[r.id] || 0, mood: day.votes[r.id] ? day.sat[r.id] / day.votes[r.id] : null, living: livingIn(r), says: topTags(r.id, 2).map(t => econ.phrase(t, r, day.meta[r.id], day.season)) };
     },
+    /* the weather for the class while no day runs */
+    setWeather(k) { k = WEATHER[k] ? k : 'normal'; if (k !== idleWx) { idleWx = k; if (!day) redraw(); } }, weather: () => ({ wx: wxNow(), season: seasonNow() }), moving,
+    /* a change during a day, from the next step on. Returns the line that has to be saved with the day */
+    changeWeather(k, season) { if (!day || !WEATHER[k]) return null; const x = [day.step + 1, k, season], keep = day.season; setWx(day, x); redraw(); void keep; return x; },
     _freeze(v) { if (day) day.frozen = !!v; },
     pos: (f, k) => ({ x: ox + (slotX(k) + RW / 2) * scale, y: gy - (f + 0.5) * RH * scale }),
     running: () => !!day,
