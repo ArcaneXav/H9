@@ -71,13 +71,8 @@
   }
   /* The guard keeps watch from the wall walk beside the gate tower, behind the smithy roof. He is pinned to a spot in the town PICTURE
      (not the screen), so he stays behind the roof line at every screen size; the roof hides his legs. Clicking him = Walk Around Town, and he speaks first. */
-  const POST = { x: 1722, y: 180, h: 214, w: 103, roofL: 0.61, roofR: 0.88 };       // in pixels of the 1920 x 1084 town picture
-  function place() { const st = $('#stage'), g = $('#gateGuard'); if (!st || !g) return; const W = st.clientWidth, H = st.clientHeight, s = Math.max(W / 1920, H / 1084), ox = (W - 1920 * s) * 0.5, oy = (H - 1084 * s) * 0.3;
-    g.style.left = (ox + POST.x * s) + 'px'; g.style.top = (oy + POST.y * s) + 'px'; g.style.height = (POST.h * s) + 'px'; g.style.width = (POST.w * s) + 'px'; }
-  function guard() { const st = $('#stage'); if (!st || $('#gateGuard')) return; const b = document.createElement('button'); b.id = 'gateGuard'; b.dataset.act = 'guard'; b.title = 'Talk to the guard';
-    b.style.clipPath = `polygon(0 0, 100% 0, 100% ${POST.roofR * 100}%, 0 ${POST.roofL * 100}%)`; b.innerHTML = '<img src="art/npc-guard.webp" alt="The guard at the gate">'; st.insertBefore(b, st.children[1] || null); place();
-    window.addEventListener('resize', place); if (window.ResizeObserver) new ResizeObserver(place).observe(st); }
-  guard();
+  /* (2026-12-23, James: "remove the guard from all of the images, he doesn't belong there". The guard no longer stands in the town picture.
+     He still speaks in Walk Around Town, with his portrait in the message window.) */
   function act(a) { if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
   /* leaving the town view (a menu, another class, ending the lesson) puts the remark away */
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-act]'); if (t && ['place', 'endSession', 'home', 'classBtn', 'switchClass', 'settings', 'teams', 'standings'].includes(t.dataset.act)) close(); }, true);

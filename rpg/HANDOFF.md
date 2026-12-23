@@ -1,5 +1,11 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## HEAVIER SNOW, GUARD REMOVED (2026-12-23 08:38 UTC)
+James: "for the heavy snow, there should be more snow in the background image as well" and "remove the guard from all of the images, he doesn't belong there."
+- Guard: the pinned figure #gateGuard is gone from town.js and app.css (all seasons). My reading: he stays as a speaker in Walk Around Town with his portrait (art/npc-guard.webp is still needed). t19 now checks that no guard figure is in the town.
+- Heavy snow (free): town and timer use the winter picture in ANY season, whitened by a CSS filter; sky.js draws a white ground and drifts (P.hsnow.bank). Light snow is unchanged. t23 checks it.
+- Offered, not bought: a painted deep-snow town and timer scene, 212 credits each.
+
 ## SEASON AND WEATHER (2026-12-23, after the Imperial Timer)
 James 07:19 and 07:33 UTC: he chooses season and weather; default follows the real date; real Seoul weather with his OK; looks and town remarks only.
 - sky.js (new). Setting per class in settings.sky: {mode: auto | manual | game, season, wx}. No setting = auto, and old saves are not rewritten until he changes it.

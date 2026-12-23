@@ -112,7 +112,7 @@
     lrain: { n: 110, kind: 'rain', tint: 'rgba(50, 64, 92, .24)', clouds: 6, cloudA: .4, grey: 1 },
     hrain: { n: 340, kind: 'rain', heavy: 1, tint: 'rgba(28, 38, 64, .42)', clouds: 9, cloudA: .5, grey: 1 },
     lsnow: { n: 90, kind: 'snow', tint: 'rgba(220, 232, 250, .12)' },
-    hsnow: { n: 300, kind: 'snow', heavy: 1, tint: 'rgba(226, 236, 250, .30)', haze: 1 }
+    hsnow: { n: 300, kind: 'snow', heavy: 1, tint: 'rgba(226, 236, 250, .30)', haze: 1, bank: 1 }
   };
   let cv = null, ctx = null, parts = [], clouds = [], drawn = '', raf = 0, lastT = 0, W = 0, H = 0, strength = 1, frames = 0;
   const low = () => document.body.classList.contains('lowfx') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -151,6 +151,10 @@
       const col = p.grey ? '120, 128, 146' : '255, 255, 255', g = ctx.createRadialGradient(c.x, c.y, c.r * .15, c.x, c.y, c.r);
       g.addColorStop(0, `rgba(${col}, ${p.cloudA * c.a})`); g.addColorStop(1, `rgba(${col}, 0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c.x, c.y, c.r * 1.9, c.r * .62, 0, 0, 6.3); ctx.fill();
+    }
+    if (p.bank) {                                         // heavy snow lies deep: a white ground, drifts along the bottom and snow settled on the scene
+      const g = ctx.createLinearGradient(0, H * .42, 0, H); g.addColorStop(0, 'rgba(255, 255, 255, 0)'); g.addColorStop(.55, 'rgba(250, 252, 255, .38)'); g.addColorStop(1, 'rgba(255, 255, 255, .78)'); ctx.fillStyle = g; ctx.fillRect(0, H * .42, W, H * .58);
+      for (let i = 0; i < 9; i++) { const x = (i + .5) / 9 * W + Math.sin(i * 2.4) * W * .03, r = W * (.09 + .03 * Math.cos(i * 1.7)), y = H * (1.0 - .015 * (i % 3)), d = ctx.createRadialGradient(x, y, r * .2, x, y, r); d.addColorStop(0, 'rgba(255, 255, 255, .95)'); d.addColorStop(.7, 'rgba(246, 250, 255, .8)'); d.addColorStop(1, 'rgba(246, 250, 255, 0)'); ctx.fillStyle = d; ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .62, 0, 0, 6.3); ctx.fill(); }
     }
     if (p.kind === 'rain') {
       ctx.lineCap = 'round';
