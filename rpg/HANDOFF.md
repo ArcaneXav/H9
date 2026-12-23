@@ -175,3 +175,12 @@ music and sound, gold and shops, real art and background, more dragon specials (
 
 ## Prompt for the next chat
 "Continue Starfall Homeroom (H9 anime RPG). Read /channel_private/rules.md, /channel_private/james-working-rules.md and /mnt/project-files/h9-rpg/HANDOFF.md first. Source is in /mnt/project-files/h9-rpg/ (index.html, app.css, art.js, game.js, battle.js, board.js, quiz.js). Update artifact slug b7e2d7ab-ea1a-4472-af4b-932a739b5bcd after get_artifact for the base version."
+
+## TOWN MAP WITH THE GUARD (2026-12-23 09:30 UTC)
+James: the guard's portrait must show his whole face; the message window must not appear over the normal town background ("there's nothing to click for him"); "there should be a town map, and on the town map he should be located, and when you click on him, that's when the text box appears".
+- Town menu: "Town Map" (`data-act="townmap"`) replaces "Walk Around Town". town.js `openMap`/`closeMap` build `#townMap` (fixed, under the top bar, z 14) with `art/town-map.jpg` (the free concept picture concept-art-v1/townmap.png, 1920 x 1084, held at its bottom edge).
+- `#mapGuard` is pinned to picture point `SPOT` (the gate), so he stays at the gate at every screen size. A click runs `guard`. `show()` returns unless the map is open, so no message window can appear on the class screen. The window sits at the top of the map. Any top-bar button, Close or Esc leaves the map.
+- Portrait: `.rface img` height 212, top 7 (was 250, 3): whole head, helmet to chin.
+- sky.js: the weather canvas is hosted by the map when it is open. The map PICTURE is spring only (no season versions).
+- "Next" in the window still walks through the other speakers' lines (bard, baker and so on), though only the guard stands on the map. Asked James.
+- Tests: t18, t19 (map buttons clicked, guard in the gate at four screen sizes, whole head in frame for seven speakers; plants --plant-spot, --plant-crop), t23 opens the map first. Expectation changed by design: "the + button still works under a remark" became "works after the map".

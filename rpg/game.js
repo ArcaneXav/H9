@@ -787,7 +787,7 @@
   }
   /* ----- places: the older activities live behind three doors ----- */
   const PLACES = {
-    town: ['The Ninth Kingdom', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold'], ['walk', '🚶 Walk Around Town', 'Hear what people are saying. Time does not pass']]],
+    town: ['The Ninth Kingdom', [['roster', '🏛 Guild', 'Roster, guests and jobs'], ['innRest', '🛏 Inn', 'Everyone rests: heals all injuries'], ['shop', '🛒 Shop', 'Buy and sell simple equipment with gold'], ['townmap', '🗺 Town Map', 'Walk around town. Click the guard at the gate to hear the talk of the day']]],
     map: ['World Map', [['raid', '🐉 Dragon’s Lair', 'Battle the Dragon: a trivia fight for teams'], ['dungeon', '🏰 Old Dungeon', 'A five-room run for the end of class'], ['wheel', '🎡 Wheel of Destiny', 'Picks names for teams or turns. Never changes points'], ['timer', '⏳ Imperial Timer', 'A countdown for the class. Never changes points or game time']]],
     arena: ['Arena', [['board', '🏯 Castle Board', 'Teams place castles: five in a row wins'], ['quiz', '📋 Question Board', 'Ask from an imported Jeopardy game']]]
   };

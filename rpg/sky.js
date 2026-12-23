@@ -119,6 +119,7 @@
   /* where the weather shows: the timer view when it is open, the arena, dungeon and castle board, else the town. Other windows (shop, settings) are indoors. */
   function host() {
     const tv = $('#timerView'); if (tv && !tv.hidden) return { el: tv, k: 'timer', s: 1 };
+    const tm = $('#townMap'); if (tm && !tm.hidden && !document.querySelector('.veil')) return { el: tm, k: 'map', s: 1 };
     const veil = document.querySelector('.veil');
     if (veil) { const out = veil.querySelector('.raid, .dun, .cboard'); return out ? { el: out, k: out.className.split(' ')[0], s: out.classList.contains('dun') ? .45 : .7 } : null; }
     if (document.body.classList.contains('home')) return null;
@@ -175,7 +176,7 @@
     if (!h || !wx || !G.cur()) { if (cv) cv.style.display = 'none'; drawn = ''; return; }
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'wxfx'; cv.setAttribute('aria-hidden', 'true'); ctx = cv.getContext('2d'); }
     // in town the weather is behind the students and their score cards, so names and scores stay sharp
-    if (cv.parentNode !== h.el) { if (h.k === 'timer' && h.el.firstChild) h.el.insertBefore(cv, h.el.firstChild); else if (h.k === 'town' && $('#daypill')) h.el.insertBefore(cv, $('#daypill')); else h.el.appendChild(cv); }
+    if (cv.parentNode !== h.el) { if ((h.k === 'timer' || h.k === 'map') && h.el.firstChild) h.el.insertBefore(cv, h.el.firstChild); else if (h.k === 'town' && $('#daypill')) h.el.insertBefore(cv, $('#daypill')); else h.el.appendChild(cv); }
     cv.style.display = ''; cv.dataset.host = h.k; cv.dataset.wx = wx; cv.style.opacity = h.s;
     const r = h.el.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), hh = Math.max(1, Math.round(r.height)), key = wx + '|' + h.k + '|' + w + 'x' + hh + '|' + (low() ? 1 : 0) + '|' + (cur.night ? 1 : 0);
     const p = P[wx];

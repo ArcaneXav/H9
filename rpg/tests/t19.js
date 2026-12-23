@@ -28,13 +28,15 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
   const openWheel = async () => { await p.click('#top [data-k=map]'); await p.click('.modal [data-act=wheel], .modal [data-k=wheel]'); await p.waitForSelector('#wheelCv'); const id = await p.evaluate(() => window.__game.cur().heroes.map(h => h.id)); for (const i of [0, 1, 2]) await p.click(`.wrow[data-wid="${id[i]}"] [data-act=wheelToggle]`); await p.click('[data-act=wheelMult][data-v="1"]:not([disabled]) >> nth=0'); };
   const openRemoved = async () => { await openWon(); await p.click('[data-act=wheelRemoveOne]'); await p.waitForSelector('[data-act=wheelReset]:not([disabled])'); };
   const openWon = async () => { await openWheel(); await p.evaluate(() => window.__wheel.spin(true)); await p.waitForSelector('#wheelWinner'); };
-  const openRemark = async () => { await p.evaluate(() => window.TownExt.act('guard')); await p.waitForSelector('#remark .rpgbox'); };
+  const openMap = async () => { await p.click('#top [data-k=town]'); await p.click('.modal [data-act=townmap]'); await p.waitForSelector('#townMap:not([hidden]) #mapGuard'); };
+  const openRemark = async () => { await openMap(); await p.click('#mapGuard'); await p.waitForSelector('#remark .rpgbox'); };
   const openTown = async () => { await p.click('#top [data-k=town]'); await p.waitForSelector('.modal'); };
   const openShop = async () => { await openTown(); await p.click('.modal [data-k=shop], .modal [data-act=shop]'); await p.waitForSelector('#shopList'); await p.click('.modal [data-act=shopGold][data-v="50"]'); };
   const openDock = async () => { await p.evaluate(() => { const h = window.__game.cur().heroes[0]; h.score = 6; h.peak = 6; h.lifetime = 6; window.Game.save(); window.Game.render(); }); await p.click('#party .card >> nth=0 >> .figure', { force: true }); await p.waitForSelector('[data-act=trainOpen]'); };
   const w = await clickAll('Wheel of Destiny', openWheel, '.modal.wheelm'); assert.ok(w.some(l => /wheelMultAll:1/.test(l)) && w.some(l => /wheelAll/.test(l)) && w.some(l => /wheelNone/.test(l)) && w.some(l => /wheelSpin/.test(l)) && w.some(l => /wheelShuffle|noSuchAction/.test(l)), 'the wheel list has the expected buttons: ' + w.join(', '));
   await clickAll('Wheel after a spin', openWon, '.modal.wheelm #wheelTop');
   const w2 = await clickAll('Wheel after removing a name', openRemoved, '.modal.wheelm .wheelleft'); assert.ok(w2.some(l => /wheelReset/.test(l)), 'Put removed names back is clicked');
+  await clickAll('Town Map', openMap, '#townMap');
   await clickAll('Town remark window', openRemark, '#remark');
   await clickAll('Town menu', openTown, '.modal');
   await clickAll('Shop', openShop, '.modal');
@@ -72,15 +74,31 @@ const srv = spawn('python3', ['-m', 'http.server', '8798', '--bind', '127.0.0.1'
   // 2026-12-23 James: the guard is removed from the town picture in every season; he still speaks in the message window
   for (const se of ['Spring', 'Summer', 'Autumn', 'Winter']) { await p.evaluate(se => { window.__game.cur().settings.sky = { mode: 'manual', season: se, wx: 'normal' }; window.Game.render(); }, se); const n = await p.evaluate(() => document.querySelectorAll('#gateGuard, #stage img[src*="npc-guard"]').length); assert.strictEqual(n, 0, 'no guard figure in the town in ' + se); }
   await p.evaluate(() => { delete window.__game.cur().settings.sky; window.Game.render(); });
-  await p.evaluate(() => window.TownExt.act('guard')); assert.strictEqual(await p.getAttribute('#remark', 'data-who'), 'Guard', 'the guard still speaks when asked');
+  await p.evaluate(() => window.TownExt.act('guard')); assert.strictEqual(await p.locator('#remark').count(), 0, 'no message window over the normal town background');
+  await openMap(); assert.strictEqual(await p.locator('#remark').count(), 0, 'the map alone shows no message window');
+  if (process.argv.includes('--plant-spot')) await p.evaluate(() => { window.__town.SPOT.x = 300; window.dispatchEvent(new Event('resize')); });
+  const gate = async (label) => { const g = await p.locator('#mapGuard').boundingBox(), v = await p.locator('#townMap').boundingBox(), s = Math.max(v.width / 1920, v.height / 1084), px = (g.x + g.width / 2 - v.x - (v.width - 1920 * s) / 2) / s, py = (g.y + g.height - v.y - (v.height - 1084 * s)) / s;
+    assert.ok(g.y >= v.y && g.y + g.height <= v.y + v.height && g.x >= v.x && g.x + g.width <= v.x + v.width, 'the guard is fully in view ' + label); assert.ok(px > 1110 && px < 1215 && py > 800 && py < 960, 'the guard stands in the gate of the picture ' + label + ': ' + Math.round(px) + ', ' + Math.round(py)); assert.ok(g.height >= 44, 'big enough to click ' + label); };
+  await gate('at 1366 x 768'); for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await gate('at ' + w + ' x ' + h); } await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(150);
+  await p.click('#mapGuard'); assert.strictEqual(await p.getAttribute('#remark', 'data-who'), 'Guard', 'a click on the guard opens his message window');
+  { const r = await p.locator('#remark .rpgbox').boundingBox(), g = await p.locator('#mapGuard').boundingBox(); assert.ok(r.y + r.height <= g.y || r.y >= g.y + g.height, 'the window does not cover the guard'); }
   assert.ok(await p.locator('#remark .rface img').evaluate(i => i.complete && i.naturalWidth > 50), 'the speaker picture loads');
   const faces = await p.evaluate(async () => { const out = []; for (const w of [...new Set(window.__town.LINES.map(l => l.who))]) { const f = { Guard: 'guard', Bard: 'bard', Scholar: 'scholar', Gatekeeper: 'gatekeeper', Baker: 'baker', Innkeeper: 'innkeeper', 'Flower seller': 'flower' }[w]; const r = f ? await fetch('art/npc-' + f + '.webp') : { ok: false }; out.push([w, r.ok]); } return out; });
   assert.ok(faces.every(f => f[1]) && faces.length >= 7, 'every speaker has a picture: ' + JSON.stringify(faces));
-  const rb = await p.locator('#remark .rpgbox').boundingBox(), day = await p.locator('#daypill').boundingBox(), card = await p.locator('#party .card >> nth=0').boundingBox();
-  assert.ok(rb.x >= day.x + day.width || rb.y >= day.y + day.height, 'the window does not cover the day badge'); assert.ok(rb.y + rb.height < card.y + card.height - 90, 'the window stays above the name plates and score buttons');
+  const rb = await p.locator('#remark .rpgbox').boundingBox();
+  // the whole head of every speaker shows in the frame: the top of the picture (helmet or hair) and the chin are inside it
+  const heads = await p.evaluate(async () => { const out = [], fr = document.querySelector('#remark .rface'), im = fr.querySelector('img'), F = fr.getBoundingClientRect();
+    for (const f of ['guard', 'bard', 'scholar', 'gatekeeper', 'baker', 'innkeeper', 'flower']) { im.src = 'art/npc-' + f + '.webp'; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
+      let top = -1, l = c.width, r = 0; for (let y = 0; y < c.height && top < 0; y++) for (let q = 0; q < c.width; q++) if (d[(y * c.width + q) * 4 + 3] > 40) { top = y; break; }
+      const hh = Math.round(c.height * 0.42); for (let y = top; y < hh; y++) for (let q = 0; q < c.width; q++) if (d[(y * c.width + q) * 4 + 3] > 40) { if (q < l) l = q; if (q > r) r = q; }
+      const R = im.getBoundingClientRect(), k = R.height / c.height; out.push([f, Math.round(R.top + top * k - F.top), Math.round(F.bottom - (R.top + hh * k)), Math.round(R.left + l * k - F.left), Math.round(F.right - (R.left + r * k))]); }
+    im.src = 'art/npc-guard.webp'; return out; });
+  if (process.argv.includes('--plant-crop')) heads[0][1] = -12;
+  for (const h of heads) assert.ok(h[1] >= 0 && h[2] >= 0, 'the whole head of the ' + h[0] + ' is inside the frame, top to chin: ' + JSON.stringify(h));
+  console.log('  portraits [who, gap above head, room below face, left, right]: ' + JSON.stringify(heads));
   if (process.argv.includes('--plant-face')) await p.evaluate(() => { const f = document.querySelector('#remark .rface'); f.style.top = '-30px'; });
   const fb = await p.locator('#remark .rface').boundingBox(); assert.ok(fb.x >= rb.x && fb.y >= rb.y && fb.x + fb.width <= rb.x + rb.width && fb.y + fb.height <= rb.y + rb.height, "the speaker's picture is fully inside the window: " + JSON.stringify([fb, rb]));
-  await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(200); assert.strictEqual(await p.locator('#stage img[src*="npc-guard"]:not(#remark img)').count(), 0, 'no guard figure at 1920 x 1080 either'); await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(200);
+  await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(200); assert.strictEqual(await p.locator('#stage img[src*="npc-guard"]').count(), 0, 'no guard figure in the town at 1920 x 1080 either'); await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(200);
   if (SHOTS) await p.screenshot({ path: SHOTS + 'remark.png' });
   await reset(); assert.strictEqual(await p.evaluate(() => { window.Game && document.querySelector('[data-act=home]'); return 1; }), 1);
   assert.deepStrictEqual(errs, [], 'no page errors'); console.log('ALL STAGE 6 CHECKS PASSED'); await b.close(); process.exit(0);

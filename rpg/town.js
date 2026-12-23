@@ -59,13 +59,13 @@
   /* An RPG message window: the speaker's picture and name plate, the line typed out letter by letter, a "next" mark.
      The whole line is in the page from the start (the untyped part is only invisible), so the window never changes size. */
   function show(who) {
-    const c = G.cur(); if (!c) return; close(); const l = next(c, who);
+    const c = G.cur(), map = $('#townMap'); if (!c || !map || map.hidden) return; close(); const l = next(c, who);      // the message window only ever opens on the Town Map
     const el = document.createElement('div'); el.id = 'remark'; el.dataset.line = l.id; el.dataset.who = l.who;
     const text = '“' + l.text + '”', low = document.body.classList.contains('lowfx');
     el.innerHTML = `<div class="rpgbox" role="status"><div class="rface"><img src="art/npc-${FACE[l.who] || 'guard'}.webp" alt=""></div><b class="rwho">${esc(l.who)}</b>
       <p class="rtext"><span class="rshown">${low ? esc(text) : ''}</span><span class="rhid">${low ? '' : esc(text)}</span></p>
       <div class="rbtns"><button class="btn rnext" data-act="walk" title="Hear another remark">Next <i>▼</i></button><button class="btn rclose" data-act="remarkClose" title="Put the remark away">Close ✕</button></div></div>`;
-    ($('#stage') || document.body).appendChild(el);
+    map.appendChild(el);
     if (!low) { let i = 0; const a = el.querySelector('.rshown'), b = el.querySelector('.rhid');
       typing = setInterval(() => { i = Math.min(text.length, i + 2); a.textContent = text.slice(0, i); b.textContent = text.slice(i); if (i >= text.length) clearInterval(typing); }, 28); }
   }
@@ -73,9 +73,23 @@
      (not the screen), so he stays behind the roof line at every screen size; the roof hides his legs. Clicking him = Walk Around Town, and he speaks first. */
   /* (2026-12-23, James: "remove the guard from all of the images, he doesn't belong there". The guard no longer stands in the town picture.
      He still speaks in Walk Around Town, with his portrait in the message window.) */
-  function act(a) { if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
+  /* The Town Map: a painted view of the Ninth Kingdom from above. The guard stands at the gate; a click on him opens the message window.
+     He is pinned to a spot in the PICTURE (it is 1920 x 1084 and always covers the view), so he stays at the gate at every screen size. */
+  const SPOT = { x: 1139, y: 740, h: 110 };
+  function placeMap() { const v = $('#townMap'), g = $('#mapGuard'), top = $('#top'); if (!v || v.hidden) return; v.style.top = (top ? top.getBoundingClientRect().bottom : 56) + 'px';
+    const W = v.clientWidth, H = v.clientHeight, s = Math.max(W / 1920, H / 1084), ox = (W - 1920 * s) / 2, oy = H - 1084 * s;      // the picture is held at its bottom edge, so the gate is never cut off
+    g.style.left = (ox + SPOT.x * s) + 'px'; g.style.top = (oy + SPOT.y * s) + 'px'; g.style.height = (SPOT.h * s) + 'px'; g.style.width = (SPOT.h * s * 211 / 440) + 'px'; }
+  function openMap() { if (!G.cur()) return; if ($('#modalRoot .modal')) G.closeModal(); let v = $('#townMap');
+    if (!v) { v = document.createElement('section'); v.id = 'townMap'; v.setAttribute('aria-label', 'Town Map');
+      v.innerHTML = '<div class="tmaptitle"><b>The Ninth Kingdom</b><span>Click the guard at the gate</span></div><button class="btn tmapclose" data-act="townmapClose" title="Back to the class">Close ✕</button><button id="mapGuard" data-act="guard" title="Talk to the guard"><img src="art/npc-guard.webp" alt="The guard at the gate"><i></i></button>';
+      document.body.appendChild(v); window.addEventListener('resize', placeMap); }
+    v.hidden = false; placeMap(); }
+  function closeMap() { close(); const v = $('#townMap'); if (v) v.hidden = true; }
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#top [data-act]'); if (t && $('#townMap') && !$('#townMap').hidden) closeMap(); }, true);     // any top-bar button leaves the map
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#townMap') && !$('#townMap').hidden && !$('#modalRoot .modal')) closeMap(); });
+  function act(a) { if (a === 'townmap') openMap(); else if (a === 'townmapClose') closeMap(); else if (a === 'walk' || a === 'guard') { if ($('#modalRoot .modal')) G.closeModal(); show(a === 'guard' ? 'Guard' : ''); } else if (a === 'remarkClose') close(); }
   /* leaving the town view (a menu, another class, ending the lesson) puts the remark away */
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-act]'); if (t && ['place', 'endSession', 'home', 'classBtn', 'switchClass', 'settings', 'teams', 'standings'].includes(t.dataset.act)) close(); }, true);
   window.TownExt = { act };
-  window.__town = { LINES, eventLines, skyLines, next, reset: () => { used = {}; lastWho = ''; turn = 0; } };       // for testing
+  window.__town = { LINES, eventLines, skyLines, next, openMap, closeMap, SPOT, reset: () => { used = {}; lastWho = ''; turn = 0; } };       // for testing
 })();

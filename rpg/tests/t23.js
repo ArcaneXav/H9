@@ -97,7 +97,7 @@ const srv = spawn('python3', ['-m', 'http.server', '8795', '--bind', '127.0.0.1'
   f = await fx(); assert.strictEqual(f.host, 'town', 'back over the town afterwards');
 
   // 5. town remarks follow the weather and the season
-  const said = await p.evaluate(async () => { const out = []; for (let i = 0; i < 40; i++) { document.querySelector('[data-act=walk]') ? document.querySelector('[data-act=walk]').click() : window.TownExt.act('walk'); const r = document.querySelector('#remark'); if (r) out.push(r.dataset.line); } const r = document.querySelector('#remark'); if (r) r.remove(); return out; });
+  await p.evaluate(() => window.__town.openMap()); const said = await p.evaluate(async () => { const out = []; for (let i = 0; i < 40; i++) { document.querySelector('[data-act=walk]') ? document.querySelector('[data-act=walk]').click() : window.TownExt.act('walk'); const r = document.querySelector('#remark'); if (r) out.push(r.dataset.line); } const r = document.querySelector('#remark'); if (r) r.remove(); window.__town.closeMap(); return out; });
   assert.ok(said.includes('sky-lrain') && said.includes('sky-Autumn'), 'someone in town talks about the light rain and about fall: ' + said.filter(x => /sky/.test(x))); assert.ok(!said.some(x => /^sky-/.test(x) && x !== 'sky-lrain' && x !== 'sky-Autumn'), 'and about no other weather');
 
   // 6. the chooser on the day badge; game calendar; back to automatic
