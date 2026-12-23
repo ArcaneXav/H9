@@ -1,4 +1,4 @@
-/* Highrise Homeroom: sound effects made in the browser (Web Audio). Three sounds (cash register, building, crowd) use recorded-style samples from sfx.js when they load; the rest are synthesized. */
+/* H9 Tower: sound effects made in the browser (Web Audio). Three sounds (cash register, building, crowd) use recorded-style samples from sfx.js when they load; the rest are synthesized. */
 (function () {
   'use strict';
   let ctx = null, master = null, crowdGain = null, noiseBuf = null, on = true, vol = 0.6, lastCoin = 0;
