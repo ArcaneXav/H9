@@ -237,7 +237,10 @@
     ultima: { body: 'url(#ugrad)', belly: '#ffffff', wing: 'url(#ugrad2)', eye: '#ffffff', deco: 'ultima', line: '#2a1b4d' }
   };
 
+  /* Painted dragons (2026-12-24, James: "We need the assets"). A kind listed here shows its picture art/dragon-<key>.webp; the others still use the drawn dragon below. */
+  const DRAGON_ART = { dragon: 1, fire: 1 };
   function dragonSVG(key) {
+    if (DRAGON_ART[key]) return `<span class="dragon-svg dragon-pic" data-k="${key}"><img src="art/dragon-${key}.webp" alt="" draggable="false"></span>`;
     const L = DRAGON_LOOKS[key] || DRAGON_LOOKS.dragon;
     const ln = L.line || '#2f2433';
     const s = `stroke="${ln}" stroke-width="3" stroke-linejoin="round"`;
@@ -314,5 +317,5 @@
 
   /* drawn (older) art for the three mage paths: the mage outfit in another cloth colour */
   OUTFITS.wmage = Object.assign({}, OUTFITS.mage, { top: '#eef0f7' }); OUTFITS.dmage = Object.assign({}, OUTFITS.mage, { top: '#2b2340' }); OUTFITS.rmage = Object.assign({}, OUTFITS.mage, { top: '#b3312f' });
-  window.Art = { HAIR_COLORS, EYE_COLORS, SKINS, HAIR_STYLES, heroSVG, dragonSVG, monsterSVG, CLASS_KEYS: Object.keys(OUTFITS) };
+  window.Art = { DRAGON_ART, HAIR_COLORS, EYE_COLORS, SKINS, HAIR_STYLES, heroSVG, dragonSVG, monsterSVG, CLASS_KEYS: Object.keys(OUTFITS) };
 })();

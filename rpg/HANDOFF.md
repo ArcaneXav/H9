@@ -1,5 +1,13 @@
 # HABIT NINE KINGDOMS, STAGE 1 (2026-12-22, read this first)
 
+## PAINTED DRAGONS, PROOF OF TWO (2026-12-24 07:16 UTC, PREVIEW ONLY, not on the public link)
+James: "The dragon image is not in the actual game. Where is it? We need the assets." Then: "Yes do 1. Make sure that it is very cleanly done. So the background can either be green or magenta or something."
+- Step 1 only: one picture with the young green Dragon and the Fire Dragon on MAGENTA (a green dragon cannot sit on green). Seedream 5.5, 16:9 2K, one reference (the dragon sample node vd0v1A5eWXuYRMAZRkyB, style only), 212 credits, one take. Source h9-rpg-town-preview/proofs-hnk-10/dragons-proof-green-fire.png. Ledger 13,986 of 40,000; account counter 36,283 (36,071 before, +212).
+- Cutting: rpg/artbuild/cut_dragons.py. Background share per pixel = (min(R,B) - G) / the same for the background colour; alpha from that, colour un-mixed from the background, only the two large bodies kept. Result art/dragon-dragon.webp and art/dragon-fire.webp (820 px). No magenta pixel left (t30 measures it). The far wing, far legs and the tail tip of the Fire Dragon are painted darker and duller by the AI; they are solid, not see-through.
+- Game: art.js `DRAGON_ART = { dragon: 1, fire: 1 }`; dragonSVG(key) returns `<span class="dragon-svg dragon-pic"><img src="art/dragon-<key>.webp"></span>` for these, the drawn dragon for the other seven. Add a key there when its picture exists. CSS `.dragon-pic` at the end of app.css.
+- NOT done (waits for his OK on this proof): the other 7 dragons (4 pictures, about 212 each with the style reference) and a lair background (about 164 to 212). Dungeon monsters are still drawn.
+- Test t30 (new); 4 planted faults caught (missing file, magenta rim, dragon not listed, picture too small). All 26 tests pass. Sheet 41. Stills only, no checker.
+
 ## BIG SHOP PICTURE, MEADOW CASTLE BOARD, PAINTED RAIN AND SNOW WORLD MAPS (2026-12-23 15:57 UTC, PREVIEW ONLY, not on the public link)
 James (15:50): the shop should be the big picture from sample 5 and "simpler ... at a glance"; the World Map picture itself should show snow and a cloudy rainy sky; the Castle Board should be the grass board from sample 8. (15:57): "make that new with the old person instead of the young boy ... Number two, do what you need to do ... number three ... I will allow it as well. Go."
 - Why they were missing: samples 5 and 8 on starfall-screen-concepts-v1.jpg were never built; I had not told him plainly. Said so.
