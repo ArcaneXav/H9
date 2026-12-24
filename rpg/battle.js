@@ -194,12 +194,12 @@
     G.modal(`<div class="raid">
       <div class="rd"><div class="rdh"><b>${B.name}</b><span class="rtag" style="--rc:${RARITY[c.grp].color}">${GROUP[c.grp]}</span></div>
         <div class="hpbar big"><i id="dhp" style="width:${B.hp / B.maxHp * 100}%"></i></div><div class="tphp" id="dhpTxt">${Math.round(B.hp)} / ${B.maxHp} HP</div>
-        <div class="dwrap ${B.hp <= 0 ? 'dead' : ''}" id="dwrap">${A.dragonSVG(B.key)}<div id="dfloat"></div></div>
+        <div class="dwrap ${B.hp <= 0 ? 'dead' : ''}" id="dwrap">${A.dragonSVG(B.key, 'b')}<div id="dfloat"></div></div>
         <div class="tricks">${c.tricks.map(k => `<span title="${TRICKS[k][1]}">${TRICKS[k][0]}</span>`).join('') || '<span>No tricks</span>'}${c.regen ? '<span title="Heals every round">Regenerates</span>' : ''}${c.physResist ? '<span title="Strength damage is halved">Stone hide</span>' : ''}</div></div>
       <div class="rq">${mid}</div>
       <div class="rt" style="--n:${B.teams.length}">${B.teams.map(teamPanel).join('')}</div>
       <button class="btn sm leave" data-act="raidLeave">${B.phase === 'over' ? 'Close' : B.leaveArmed ? 'Click again to leave the fight' : 'Leave fight'}</button>
-    </div>`, 'arena locked');
+    </div>`, 'arena cave locked');
     if (B.phase === 'ask' && !B.picking) {
       const q = $('#rq'), a = $('#ra'), s = $('#rs');
       q.value = B.q; a.value = B.a;
