@@ -725,3 +725,20 @@ body[data-wx=hsnow] #worldMap { background-image: url(art/world-map-snow.jpg); b
 .dragon-pic { display: block; width: 100%; aspect-ratio: 4 / 3; position: relative; }
 .dragon-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .45)); pointer-events: none; user-select: none; }
 .rd .dwrap:has(.dragon-pic) { width: 100%; } .rd .dragon-pic { aspect-ratio: 1 / 1; }
+
+/* ---- 2026-12-24 all nine painted dragons, hidden outlines on the wheel, cave battle map (James 07:42 UTC) ---- */
+/* The wheel: while it shuffles every dragon is only a black shape with a glowing outline and no name. The chosen one is revealed when the wheel lands. */
+#wheel { background: radial-gradient(closest-side, rgba(74, 63, 143, .55), rgba(20, 16, 48, .9)), url(art/lair.jpg) center / cover; }
+#wheel:not(.landed) .wslot .dragon-pic > img { filter: brightness(0) drop-shadow(0 0 1.5px #e6dcff) drop-shadow(0 0 7px #9d7bff); }
+#wheel:not(.landed) .wslot b { font-size: 0; } #wheel:not(.landed) .wslot b::after { content: '? ? ?'; font-size: 26px; color: #cfc4ff; }
+#wheel.landed .wslot.on .dragon-pic > img { animation: dreveal .9s ease-out; }
+@keyframes dreveal { 0%, 25% { filter: brightness(0) drop-shadow(0 0 1.5px #e6dcff) drop-shadow(0 0 9px #ffd16a); } 100% { filter: brightness(1) drop-shadow(0 6px 8px rgba(0, 0, 0, .45)); } }
+.lowfx #wheel:not(.landed) .wslot .dragon-pic > img { filter: brightness(0) drop-shadow(0 0 3px #cbbcff); } .lowfx #wheel.landed .wslot.on .dragon-pic > img { animation: none; }
+/* The fight: the dragon's cave is the battle map; the dragon stands on the cave floor in its battle pose. */
+.modal.arena.cave { background: #120d1c url(art/lair.jpg) center / cover; border-color: #8a5a2c; }
+.modal.arena.cave::before { content: ''; position: absolute; inset: 0; background: rgba(10, 6, 16, .62); pointer-events: none; border-radius: inherit; }
+.modal.arena.cave > .raid { z-index: 1; grid-template-columns: minmax(300px, 38%) 1fr; }
+.cave .raid .rd { background: linear-gradient(rgba(12, 8, 20, .78), rgba(12, 8, 20, 0) 26%, rgba(12, 8, 20, 0) 84%, rgba(12, 8, 20, .6)), url(art/lair.jpg) 38% 60% / cover; border: 2px solid #8a5a2c; box-shadow: inset 0 0 40px rgba(0, 0, 0, .55); overflow: hidden; }
+.cave .rd .dwrap:has(.dragon-pic) { width: min(100%, 43vh); margin: auto auto 0; } .cave .rd .tricks { margin-top: 6px; flex: none; } .cave .rd .hpbar, .cave .rd .rdh, .cave .rd .tphp { flex: none; } .cave .rd .tphp { color: #e8e2ff; }
+.cave .rd .dragon-pic > img { filter: drop-shadow(0 10px 10px rgba(0, 0, 0, .75)); }
+.cave .rq { background: rgba(27, 23, 64, .9); } .cave .tp { background: rgba(27, 23, 64, .92); }

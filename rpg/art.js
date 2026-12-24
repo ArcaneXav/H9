@@ -237,10 +237,11 @@
     ultima: { body: 'url(#ugrad)', belly: '#ffffff', wing: 'url(#ugrad2)', eye: '#ffffff', deco: 'ultima', line: '#2a1b4d' }
   };
 
-  /* Painted dragons (2026-12-24, James: "We need the assets"). A kind listed here shows its picture art/dragon-<key>.webp; the others still use the drawn dragon below. */
-  const DRAGON_ART = { dragon: 1, fire: 1 };
-  function dragonSVG(key) {
-    if (DRAGON_ART[key]) return `<span class="dragon-svg dragon-pic" data-k="${key}"><img src="art/dragon-${key}.webp" alt="" draggable="false"></span>`;
+  /* Painted dragons (2026-12-24, James: "We need the assets"). All nine kinds are painted since 2026-12-24 (second round). A kind listed here shows its picture art/dragon-<key>.webp; a kind not listed falls back to the drawn dragon below. */
+  const DRAGON_ART = { dragon: 1, earth: 1, fire: 1, water: 1, wind: 1, super: 1, ultimate: 1, death: 1, ultima: 1 };
+  /* pose 'b' = the battle picture (reared up, roaring) art/dragon-<key>-b.webp; no pose = the calm lair picture */
+  function dragonSVG(key, pose) {
+    if (DRAGON_ART[key]) return `<span class="dragon-svg dragon-pic${pose === 'b' ? ' battle' : ''}" data-k="${key}"><img src="art/dragon-${key}${pose === 'b' ? '-b' : ''}.webp" alt="" draggable="false"></span>`;
     const L = DRAGON_LOOKS[key] || DRAGON_LOOKS.dragon;
     const ln = L.line || '#2f2433';
     const s = `stroke="${ln}" stroke-width="3" stroke-linejoin="round"`;
